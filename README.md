@@ -9,3 +9,17 @@ Markdown tasks can be commited to git.
 
 Tasks can be linked together.
 Tasks can be in any number of states/swim-lanes/columns.
+
+## Usage
+
+### Run the program
+
+```bash
+go run ./main.go
+```
+
+### Run the tests
+
+```bash
+go test ./...
+```
