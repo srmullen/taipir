@@ -23,3 +23,12 @@ go run ./main.go
 ```bash
 go test ./...
 ```
+
+# Feature ideas
+
+- MCP proxy: give agents consistent access to tools with a central place to manage auth tokens.
+
+- Build containers that agents can run in. 
+   * This allows strict control over what agents have access to. (Github PATs, API keys) Maybe this is already handled by mcp. Need to investigate.
+   * Will be able to run an agent anywhere, in a k8ts cluster for example.
+   * Moving tasks can lauch docker containers to complete the task.
