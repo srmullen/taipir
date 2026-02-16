@@ -22,10 +22,13 @@ Settle on the exact YAML frontmatter fields, which are required vs optional, and
 name: unique-task-id          # string, must be unique across all tasks
                               # convention: lowercase-kebab-case
                               # doubles as the "slug" / primary key
-status: backlog               # string, must match a value defined in .taipir.toml
+lane: backlog                 # string, the board column this task lives in
+                              # must match a value defined in .taipir.toml
 
 # === Recommended fields ===
 description: Short summary     # string, one-liner shown in listings
+status: blocked                # string, arbitrary (e.g. "blocked", "in progress",
+                              # "waiting on review"). Not tied to lane.
 tags: backend, database        # comma-separated list
 created-at: 2026-02-16         # date (YYYY-MM-DD) or datetime
 created-by: Sean Mullen        # free text
@@ -40,18 +43,24 @@ related: task-05               # comma-separated names of related tasks
 # === Optional metadata ===
 due-date: 2026-03-01           # date
 updated-at: 2026-02-17         # date/datetime, updated on sync
-column: in-progress            # Kanban column / swim-lane (defaults to status)
 estimate: 3h                   # free text time estimate
 ---
 ```
 
-### Status Values
+### Lane vs Status
 
-Status values are **not hardcoded**. They are defined in `.taipir.toml` as an ordered list:
+These are two distinct concepts:
+
+- **`lane`** (required) — The board column this task occupies. Lanes are defined in `.taipir.toml` as an ordered list and represent the workflow stages a task moves through (like columns on a Kanban board). A task is in exactly one lane at a time.
+- **`status`** (optional) — An arbitrary free-text string describing the task's current condition. Examples: `"blocked"`, `"in progress"`, `"waiting on review"`, `"paused"`. Status is informational and is **not** tied to the lane — a task in the `"doing"` lane could have a status of `"blocked"`.
+
+### Lane Values
+
+Lane values are **not hardcoded**. They are defined in `.taipir.toml` as an ordered list:
 
 ```toml
 # .taipir.toml
-statuses = [
+lanes = [
     "backlog",
     "todo",
     "in-progress",
@@ -63,14 +72,14 @@ statuses = [
 
 **Key rules:**
 
-- The list order defines the workflow progression (leftmost = earliest, rightmost = most complete). This ordering is used by `taipir list` for default sort order and could drive future Kanban board rendering.
-- Projects can add, remove, or rename statuses freely to match their workflow (e.g. `["idea", "planned", "doing", "testing", "shipped"]`).
-- If `.taipir.toml` is missing or has no `statuses` key, a sensible default list is used: `["backlog", "todo", "in-progress", "review", "done", "cancelled"]`.
-- Validation during `taipir build` warns if a task's `status` value does not appear in the configured list.
+- The list order defines the workflow progression (leftmost = earliest, rightmost = most complete). This ordering is used by `taipir list` for default sort order and drives Kanban board column rendering.
+- Projects can add, remove, or rename lanes freely to match their workflow (e.g. `["idea", "planned", "doing", "testing", "shipped"]`).
+- If `.taipir.toml` is missing or has no `lanes` key, a sensible default list is used: `["backlog", "todo", "in-progress", "review", "done", "cancelled"]`.
+- Validation during `taipir build` warns if a task's `lane` value does not appear in the configured list.
 
 ### Required vs Optional
 
-Only **`name`** and **`status`** are required. Everything else is optional. The parser should emit a clear error if a file is missing a required field.
+Only **`name`** and **`lane`** are required. Everything else is optional. The parser should emit a clear error if a file is missing a required field.
 
 ## Markdown Body Conventions
 

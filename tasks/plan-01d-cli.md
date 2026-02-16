@@ -28,9 +28,9 @@ tasks_dir = "tasks"
 # Path to the SQLite index database (relative to project root)
 db_path = ".taipir/index.db"
 
-# Ordered list of allowed statuses. Order defines workflow progression
+# Ordered list of board lanes. Order defines workflow progression
 # (first = earliest stage, last = most complete).
-statuses = [
+lanes = [
     "backlog",
     "todo",
     "in-progress",
@@ -50,7 +50,7 @@ package config
 type Config struct {
     TasksDir string   `toml:"tasks_dir"`
     DBPath   string   `toml:"db_path"`
-    Statuses []string `toml:"statuses"`
+    Lanes    []string `toml:"lanes"`
 }
 
 // Load reads .taipir.toml from the given root directory.
@@ -60,7 +60,7 @@ func Load(rootDir string) (*Config, error)
 // Defaults
 // TasksDir = "tasks"
 // DBPath   = ".taipir/index.db"
-// Statuses = ["backlog", "todo", "in-progress", "review", "done", "cancelled"]
+// Lanes    = ["backlog", "todo", "in-progress", "review", "done", "cancelled"]
 ```
 
 New dependency: `github.com/BurntSushi/toml`
@@ -100,15 +100,15 @@ Implementation in `cmd/sync.go`:
 4. Call `db.Open(config.DBPath)` then `store.Upsert(t)`.
 5. Print confirmation.
 
-### `taipir list [--status <status>] [--assigned <person>]`
+### `taipir list [--lane <lane>] [--status <status>] [--assigned <person>]`
 
 Queries the database and prints a table of tasks. This is a convenience command for quick lookups.
 
 ```
-$ taipir list --status in-progress
-NAME          STATUS        ASSIGNED    PRIORITY
-task-03       in-progress   agent-1     high
-task-07       in-progress   Sean        medium
+$ taipir list --lane in-progress
+NAME          LANE          STATUS      ASSIGNED    PRIORITY
+task-03       in-progress   blocked     agent-1     high
+task-07       in-progress               Sean        medium
 ```
 
 Implementation in `cmd/list.go`:
@@ -123,7 +123,8 @@ Prints full details of a single task (frontmatter fields + body preview).
 ```
 $ taipir show task-01
 Name:        task-01
-Status:      backlog
+Lane:        backlog
+Status:
 Description: Create task markdown file structure
 Tags:        markdown
 Created:     2026-02-16

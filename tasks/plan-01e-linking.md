@@ -20,7 +20,7 @@ Define how tasks reference each other and how those links are stored, queried, a
 | Field | Cardinality | Meaning |
 |-------|-------------|---------|
 | `parent` | 0..1 | This task is a subtask of `parent`. A task has at most one parent. |
-| `depends-on` | 0..N | This task is **blocked by** the listed tasks. It cannot start until they are `done`. |
+| `depends-on` | 0..N | This task is **blocked by** the listed tasks. It cannot start until they reach a completed lane (e.g. `done`). |
 | `related` | 0..N | Informational link — "see also". No blocking semantics. |
 
 ### Why these three?
@@ -55,23 +55,27 @@ This means:
 
 ## Querying Links
 
-With the flat schema from Phase 3, link queries use string matching on the `parent`, `depends_on`, and `related` columns.
-
-### Common Queries
+Link queries are defined as sqlc-annotated SQL in `pkg/store/sqlite/queries.sql` (see Phase 3). The key queries already defined there:
 
 ```sql
--- Find all children of a task
-SELECT * FROM tasks WHERE parent = 'epic-security';
+-- name: ListTasksByParent :many
+SELECT * FROM tasks WHERE parent = ? ORDER BY name;
 
--- Find all tasks blocked by a specific task
-SELECT * FROM tasks WHERE depends_on LIKE '%design-auth-api%';
-
--- Find all blockers for a task (parse depends_on in Go)
-SELECT depends_on FROM tasks WHERE name = 'implement-auth';
-
--- Find unblocked tasks (depends_on is empty or all dependencies are done)
--- This is best done in Go: load depends_on, check each dependency's status.
+-- name: ListTasksWithDependency :many
+SELECT * FROM tasks WHERE ',' || depends_on || ',' LIKE '%,' || ? || ',%' ORDER BY name;
 ```
+
+Additional queries to add for this phase:
+
+```sql
+-- name: GetDependsOn :one
+SELECT depends_on FROM tasks WHERE name = ?;
+
+-- name: ListUnblockedTasks :many
+SELECT * FROM tasks WHERE depends_on IS NULL OR depends_on = '' ORDER BY name;
+```
+
+For `Unblocked()` (tasks whose dependencies are all in a completed lane), the full check is done in Go: fetch tasks with non-empty `depends_on`, resolve each dependency's lane, and filter. What counts as "completed" is determined by configuration — e.g. the last N lanes in the ordered list, or a configurable `completed_lanes` set in `.taipir.toml`.
 
 ### Go Helper Functions
 
@@ -86,7 +90,7 @@ Children(parentName string) ([]*task.Task, error)
 Blockers(taskName string) ([]*task.Task, error)
 
 // Unblocked returns tasks whose depends-on list is empty
-// or whose dependencies are all in "done" status.
+// or whose dependencies are all in a completed lane (e.g. "done").
 Unblocked() ([]*task.Task, error)
 ```
 
@@ -111,7 +115,8 @@ Circular dependency detection uses a simple DFS from each task, tracking visited
 
 ## Implementation Steps
 
-1. Add `Children`, `Blockers`, and `Unblocked` to the `store.Store` interface and implement in `pkg/store/sqlite/`.
-2. Write tests for each query method.
+1. Add `GetDependsOn`, `ListUnblockedTasks` queries to `pkg/store/sqlite/queries.sql` and re-run `sqlc generate`.
+2. Add `Children`, `Blockers`, and `Unblocked` to the `store.Store` interface and implement in `pkg/store/sqlite/sqlite.go` using the generated query functions.
+3. Write tests for each query method (add cases to the contract test suite).
 3. Add link validation to `taipir build` (circular dependency detection).
 4. Add a `--check` flag to `taipir build` that only validates without writing the database.

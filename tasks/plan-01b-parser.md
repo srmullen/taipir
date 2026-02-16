@@ -33,7 +33,7 @@ pkg/
     testdata/
       valid-task.md
       missing-name.md
-      missing-status.md
+      missing-lane.md
       bad-yaml.md
       with-links.md
 ```
@@ -49,11 +49,12 @@ import "time"
 
 type Task struct {
     // Required
-    Name   string `yaml:"name"`
-    Status string `yaml:"status"`
+    Name string `yaml:"name"`
+    Lane string `yaml:"lane"` // board column (must match a configured lane)
 
     // Recommended
-    Description string `yaml:"description"`
+    Description string   `yaml:"description"`
+    Status      string   `yaml:"status"` // arbitrary free-text (e.g. "blocked", "in progress")
     Tags        []string // parsed from comma-separated string
     CreatedAt   time.Time `yaml:"created-at"`
     CreatedBy   string    `yaml:"created-by"`
@@ -68,7 +69,6 @@ type Task struct {
     // Optional
     DueDate   *time.Time `yaml:"due-date"`
     UpdatedAt *time.Time `yaml:"updated-at"`
-    Column    string     `yaml:"column"`
     Estimate  string     `yaml:"estimate"`
 
     // Not from frontmatter
@@ -98,8 +98,8 @@ func (t *Task) Validate() []error
 | Rule | Error message |
 |------|--------------|
 | `name` is empty | `"name" is required` |
-| `status` is empty | `"status" is required` |
-| `status` not in allowed set | `"status" must be one of: backlog, todo, in-progress, review, done, cancelled` |
+| `lane` is empty | `"lane" is required` |
+| `lane` not in configured lanes | `"lane" must be one of: ...` (warning, values from .taipir.toml) |
 | `name` contains spaces or uppercase | warning (not an error), suggest kebab-case |
 | `parent` references a name not found in the directory | warning at LoadDir level |
 

@@ -24,7 +24,13 @@ go run ./main.go
 go test ./...
 ```
 
-# Feature ideas
+## Tech
+
+- sqlc
+- htmx frontend
+- openapi
+
+## Feature ideas
 
 - MCP proxy: give agents consistent access to tools with a central place to manage auth tokens.
 
