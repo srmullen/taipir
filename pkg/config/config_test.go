@@ -1,0 +1,67 @@
+package config
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestLoad_Defaults(t *testing.T) {
+	dir := t.TempDir()
+
+	cfg, err := Load(dir)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+
+	if cfg.TasksDir != "tasks" {
+		t.Errorf("TasksDir = %q, want %q", cfg.TasksDir, "tasks")
+	}
+	if cfg.DBPath != filepath.Join(".taipir", "index.db") {
+		t.Errorf("DBPath = %q, want %q", cfg.DBPath, filepath.Join(".taipir", "index.db"))
+	}
+	if len(cfg.Lanes) != 6 {
+		t.Errorf("Lanes = %v, want 6 default lanes", cfg.Lanes)
+	}
+}
+
+func TestLoad_CustomConfig(t *testing.T) {
+	dir := t.TempDir()
+
+	configContent := `
+tasks_dir = "my-tasks"
+db_path = "data/tasks.db"
+lanes = ["idea", "doing", "shipped"]
+`
+	os.WriteFile(filepath.Join(dir, ".taipir.toml"), []byte(configContent), 0644)
+
+	cfg, err := Load(dir)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+
+	if cfg.TasksDir != "my-tasks" {
+		t.Errorf("TasksDir = %q, want %q", cfg.TasksDir, "my-tasks")
+	}
+	if cfg.DBPath != "data/tasks.db" {
+		t.Errorf("DBPath = %q, want %q", cfg.DBPath, "data/tasks.db")
+	}
+	if len(cfg.Lanes) != 3 || cfg.Lanes[0] != "idea" {
+		t.Errorf("Lanes = %v, want [idea doing shipped]", cfg.Lanes)
+	}
+}
+
+func TestResolve(t *testing.T) {
+	cfg := &Config{
+		TasksDir: "tasks",
+		DBPath:   filepath.Join(".taipir", "index.db"),
+	}
+	cfg.Resolve("/project")
+
+	if cfg.TasksDir != filepath.Join("/project", "tasks") {
+		t.Errorf("TasksDir = %q, want %q", cfg.TasksDir, filepath.Join("/project", "tasks"))
+	}
+	if cfg.DBPath != filepath.Join("/project", ".taipir", "index.db") {
+		t.Errorf("DBPath = %q, want %q", cfg.DBPath, filepath.Join("/project", ".taipir", "index.db"))
+	}
+}

@@ -4,15 +4,28 @@ import (
 	"fmt"
 	"os"
 
+	"srmullen/taipir/pkg/config"
+	"srmullen/taipir/pkg/store"
+	"srmullen/taipir/pkg/store/sqlite"
+
 	"github.com/spf13/cobra"
 )
 
 func NewRootCommand() *cobra.Command {
-	return &cobra.Command{
+	rootCmd := &cobra.Command{
 		Use:   "taipir",
 		Short: "A task manager for agents and humans",
-		Long:  "Taipir is a task manager for agents and humans. Tasks are represented as Markdown files with Git-based persistence and Kanban-style states.",
+		Long:  "Taipir is a task manager for agents and humans. Tasks are represented as Markdown files with Git-based persistence and Kanban-style lanes.",
 	}
+
+	rootCmd.PersistentFlags().String("tasks-dir", "", "override tasks directory")
+
+	rootCmd.AddCommand(newBuildCmd())
+	rootCmd.AddCommand(newSyncCmd())
+	rootCmd.AddCommand(newListCmd())
+	rootCmd.AddCommand(newShowCmd())
+
+	return rootCmd
 }
 
 func Execute() {
@@ -20,4 +33,30 @@ func Execute() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+}
+
+// loadConfig loads the config and resolves paths relative to cwd.
+// If --tasks-dir is set, it overrides the config value.
+func loadConfig(cmd *cobra.Command) (*config.Config, error) {
+	cwd, err := os.Getwd()
+	if err != nil {
+		return nil, fmt.Errorf("getting cwd: %w", err)
+	}
+
+	cfg, err := config.Load(cwd)
+	if err != nil {
+		return nil, err
+	}
+
+	if dir, _ := cmd.Flags().GetString("tasks-dir"); dir != "" {
+		cfg.TasksDir = dir
+	}
+
+	cfg.Resolve(cwd)
+	return cfg, nil
+}
+
+// openStore creates a store from the config.
+func openStore(cfg *config.Config) (store.Store, error) {
+	return sqlite.Open(cfg.DBPath)
 }
