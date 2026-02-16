@@ -29,6 +29,7 @@ go test ./...
 - sqlc
 - htmx frontend
 - openapi
+- diataxis for documentation
 
 ## Feature ideas
 
