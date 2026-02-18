@@ -39,3 +39,7 @@ go test ./...
    * This allows strict control over what agents have access to. (Github PATs, API keys) Maybe this is already handled by mcp. Need to investigate.
    * Will be able to run an agent anywhere, in a k8ts cluster for example.
    * Moving tasks can lauch docker containers to complete the task.
+
+# FIXME
+
+- Link validation does not appear to be working. Show a warning with "build". Does not warn with "sync"
