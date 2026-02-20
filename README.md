@@ -12,10 +12,13 @@ Tasks can be in any number of states/swim-lanes/columns.
 
 ## TODO
 
-- API
 - Frontend
 - An agent should be able to create tasks and determine what needs to be worked on next.
 - The ./taipir.toml config file should be able to list typically used statuses and tags.
+- Should probably have different skills depending on the type of work to be done, (ex backend dev, planning, qa) rather than just execute task. Execute task could do the delegation.
+- Alerting/notifications for when tasks move or end in certain states.
+- Alerting for running out of tokens.
+- Automatically pick up a task when tokens become available.
 
 ## Usage
 
