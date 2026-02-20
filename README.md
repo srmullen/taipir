@@ -40,6 +40,8 @@ go test ./...
    * Will be able to run an agent anywhere, in a k8ts cluster for example.
    * Moving tasks can lauch docker containers to complete the task.
 
+- May need an mcp server for updating tasks. At least if the tasks are kept in a different repo.
+
 # FIXME
 
 - Link validation does not appear to be working. Show a warning with "build". Does not warn with "sync"
