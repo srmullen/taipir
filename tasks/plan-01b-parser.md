@@ -1,7 +1,7 @@
 ---
 name: plan-01b-parser
 description: Build the Go package that parses task markdown files
-status: backlog
+status: complete
 tags: plan, task-01
 created-at: 2026-02-16
 created-by: Claude
