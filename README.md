@@ -10,6 +10,11 @@ Markdown tasks can be commited to git.
 Tasks can be linked together.
 Tasks can be in any number of states/swim-lanes/columns.
 
+## TODO
+
+- API
+- Frontend
+
 ## Usage
 
 ### Run the program
