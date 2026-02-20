@@ -5,3 +5,15 @@ metadata:
     author: Sean Mullen
     version: 0.0.1
 ---
+
+---
+name: your-skill
+description: [--.]
+---
+
+# Your Skill Name
+
+## Instructions
+
+### Step 1: [First Major Step]
+Clear explanation of what happens.
