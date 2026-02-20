@@ -1,6 +1,7 @@
 ---
 name: task-01
 description: Create task markdown file structure.
+lane: done
 status: complete
 tags: markdown
 created-at: 2026-02-16 00:38:11

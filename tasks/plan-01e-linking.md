@@ -1,6 +1,7 @@
 ---
 name: plan-01e-linking
 description: Task linking design (parent/child/related)
+lane: done
 status: complete
 tags: plan, task-01
 created-at: 2026-02-16

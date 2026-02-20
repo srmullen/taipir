@@ -1,6 +1,7 @@
 ---
 name: plan-01d-cli
 description: CLI commands (build, sync, config)
+lane: done
 status: complete
 tags: plan, task-01
 created-at: 2026-02-16
