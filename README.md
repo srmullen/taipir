@@ -14,6 +14,7 @@ Tasks can be in any number of states/swim-lanes/columns.
 
 - API
 - Frontend
+- An agent should be able to create tasks and determine what needs to be worked on next.
 
 ## Usage
 

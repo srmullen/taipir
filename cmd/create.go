@@ -3,8 +3,11 @@ package cmd
 import (
 	"bufio"
 	"fmt"
+	"io"
 	"os"
+	"os/user"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -27,6 +30,7 @@ func newCreateCmd() *cobra.Command {
 			name, _ := flags.GetString("name")
 			description, _ := flags.GetString("description")
 			lane, _ := flags.GetString("lane")
+			createdBy, _ := flags.GetString("created-by")
 			tags, _ := flags.GetString("tags")
 			priority, _ := flags.GetString("priority")
 			assignedTo, _ := flags.GetString("assigned-to")
@@ -47,13 +51,20 @@ func newCreateCmd() *cobra.Command {
 				name = strings.TrimSpace(name)
 			}
 
-			if lane == "" {
-				fmt.Fprintf(cmd.OutOrStdout(), "Lane %v: ", cfg.Lanes)
-				lane, err = reader.ReadString('\n')
-				if err != nil {
-					return fmt.Errorf("reading lane: %w", err)
+			if description == "" {
+				fmt.Fprint(cmd.OutOrStdout(), "Description (optional): ")
+				line, err := reader.ReadString('\n')
+				if err != nil && err != io.EOF {
+					return fmt.Errorf("reading description: %w", err)
 				}
-				lane = strings.TrimSpace(lane)
+				description = strings.TrimSpace(line)
+			}
+
+			if lane == "" {
+				lane, err = promptLane(cmd, reader, cfg.Lanes)
+				if err != nil {
+					return err
+				}
 			}
 
 			// Validate lane is in the configured set
@@ -70,10 +81,18 @@ func newCreateCmd() *cobra.Command {
 				}
 			}
 
+			// Default created-by to current OS username
+			if createdBy == "" {
+				if u, err := user.Current(); err == nil {
+					createdBy = u.Username
+				}
+			}
+
 			t := &task.Task{
 				Name:        name,
 				Description: description,
 				Lane:        lane,
+				CreatedBy:   createdBy,
 				Tags:        tags,
 				Priority:    priority,
 				AssignedTo:  assignedTo,
@@ -121,6 +140,7 @@ func newCreateCmd() *cobra.Command {
 	cmd.Flags().StringP("name", "n", "", "task name")
 	cmd.Flags().StringP("description", "d", "", "short description")
 	cmd.Flags().StringP("lane", "l", "", "kanban lane")
+	cmd.Flags().String("created-by", "", "task creator (defaults to current user)")
 	cmd.Flags().String("tags", "", "comma-separated tags")
 	cmd.Flags().String("priority", "", "priority level")
 	cmd.Flags().String("assigned-to", "", "assignee")
@@ -131,4 +151,26 @@ func newCreateCmd() *cobra.Command {
 	cmd.Flags().String("due-date", "", "due date in ISO format")
 
 	return cmd
+}
+
+// promptLane shows a numbered list of lanes and returns the selected one.
+func promptLane(cmd *cobra.Command, reader *bufio.Reader, lanes []string) (string, error) {
+	out := cmd.OutOrStdout()
+	fmt.Fprintln(out, "Lane:")
+	for i, l := range lanes {
+		fmt.Fprintf(out, "  %d. %s\n", i+1, l)
+	}
+	fmt.Fprint(out, "Select: ")
+
+	input, err := reader.ReadString('\n')
+	if err != nil {
+		return "", fmt.Errorf("reading lane: %w", err)
+	}
+	input = strings.TrimSpace(input)
+
+	n, err := strconv.Atoi(input)
+	if err != nil || n < 1 || n > len(lanes) {
+		return "", fmt.Errorf("invalid selection %q, enter a number between 1 and %d", input, len(lanes))
+	}
+	return lanes[n-1], nil
 }
