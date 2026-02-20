@@ -185,6 +185,29 @@ func ContractTests(t *testing.T, newStore func(t *testing.T) store.Store) {
 		}
 	})
 
+	t.Run("Delete", func(t *testing.T) {
+		s := newStore(t)
+		defer s.Close()
+
+		tk := &task.Task{Name: "to-delete", Lane: "todo", FilePath: "del.md"}
+		if err := s.Upsert(tk); err != nil {
+			t.Fatalf("Upsert: %v", err)
+		}
+
+		if err := s.Delete("to-delete"); err != nil {
+			t.Fatalf("Delete: %v", err)
+		}
+
+		if _, err := s.QueryByName("to-delete"); err == nil {
+			t.Error("expected error after Delete, got nil")
+		}
+
+		// idempotent second delete
+		if err := s.Delete("to-delete"); err != nil {
+			t.Fatalf("second Delete: %v", err)
+		}
+	})
+
 	t.Run("Unblocked", func(t *testing.T) {
 		s := newStore(t)
 		defer s.Close()

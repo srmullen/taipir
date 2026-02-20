@@ -31,4 +31,7 @@ type Store interface {
 	// Unblocked returns tasks with no dependencies or whose dependencies
 	// are all in one of the completed lanes.
 	Unblocked(completedLanes []string) ([]*task.Task, error)
+
+	// Delete removes a task by name. Returns nil if the task did not exist.
+	Delete(name string) error
 }

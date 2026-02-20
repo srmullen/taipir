@@ -1,7 +1,7 @@
 ---
 name: server-scaffold
 description: Create the pkg/server package with Server struct, JSON types, and route wiring.
-lane: todo
+lane: done
 tags: server
 created-at: 2026-02-20
 created-by: Claude

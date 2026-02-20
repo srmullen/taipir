@@ -26,6 +26,7 @@ func NewRootCommand() *cobra.Command {
 	rootCmd.AddCommand(newListCmd())
 	rootCmd.AddCommand(newShowCmd())
 	rootCmd.AddCommand(newCreateCmd())
+	rootCmd.AddCommand(newServerCmd())
 
 	return rootCmd
 }

@@ -1,7 +1,7 @@
 ---
 name: server-write-handlers
 description: Implement POST, PUT, PATCH, and DELETE handlers in pkg/server/handlers.go.
-lane: todo
+lane: done
 tags: server
 created-at: 2026-02-20
 created-by: Claude

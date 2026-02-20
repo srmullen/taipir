@@ -1,7 +1,7 @@
 ---
 name: server-read-handlers
 description: Implement GET handlers for /health, /api/lanes, /api/tasks, and /api/tasks/{name}.
-lane: todo
+lane: done
 tags: server
 created-at: 2026-02-20
 created-by: Claude

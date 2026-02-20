@@ -1,0 +1,352 @@
+package server
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"srmullen/taipir/pkg/config"
+	"srmullen/taipir/pkg/store/sqlite"
+	"srmullen/taipir/pkg/task"
+)
+
+func newTestServer(t *testing.T) (*Server, string) {
+	t.Helper()
+	dir := t.TempDir()
+	s, err := sqlite.Open(":memory:")
+	if err != nil {
+		t.Fatalf("sqlite.Open: %v", err)
+	}
+	t.Cleanup(func() { s.Close() })
+	cfg := &config.Config{
+		TasksDir: dir,
+		DBPath:   ":memory:",
+		Lanes:    config.DefaultLanes,
+	}
+	return New(cfg, s), dir
+}
+
+func do(t *testing.T, srv *Server, method, path, body string) *httptest.ResponseRecorder {
+	t.Helper()
+	var bodyReader *strings.Reader
+	if body != "" {
+		bodyReader = strings.NewReader(body)
+	} else {
+		bodyReader = strings.NewReader("")
+	}
+	req := httptest.NewRequest(method, path, bodyReader)
+	if body != "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	w := httptest.NewRecorder()
+	srv.ServeHTTP(w, req)
+	return w
+}
+
+// seedTask writes a task file and upserts it into the store.
+func seedTask(t *testing.T, srv *Server, dir string, tk *task.Task) {
+	t.Helper()
+	tk.FilePath = filepath.Join(dir, tk.Name+".md")
+	if err := os.WriteFile(tk.FilePath, []byte(task.Format(*tk)), 0644); err != nil {
+		t.Fatalf("seedTask WriteFile: %v", err)
+	}
+	if err := srv.store.Upsert(tk); err != nil {
+		t.Fatalf("seedTask Upsert: %v", err)
+	}
+}
+
+// --- GET /health ---
+
+func TestHandleHealth(t *testing.T) {
+	srv, _ := newTestServer(t)
+	w := do(t, srv, http.MethodGet, "/health", "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", w.Code)
+	}
+	var body map[string]bool
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if !body["ok"] {
+		t.Error(`expected {"ok":true}`)
+	}
+}
+
+// --- GET /api/lanes ---
+
+func TestHandleGetLanes(t *testing.T) {
+	srv, _ := newTestServer(t)
+	w := do(t, srv, http.MethodGet, "/api/lanes", "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", w.Code)
+	}
+	var body map[string][]string
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if len(body["lanes"]) == 0 {
+		t.Error("expected non-empty lanes")
+	}
+}
+
+// --- GET /api/tasks ---
+
+func TestHandleListTasks_empty(t *testing.T) {
+	srv, _ := newTestServer(t)
+	w := do(t, srv, http.MethodGet, "/api/tasks", "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", w.Code)
+	}
+	var body map[string][]TaskResponse
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if body["tasks"] == nil || len(body["tasks"]) != 0 {
+		t.Errorf("expected empty tasks array, got %v", body["tasks"])
+	}
+}
+
+func TestHandleListTasks_returnsAll(t *testing.T) {
+	srv, dir := newTestServer(t)
+	seedTask(t, srv, dir, &task.Task{Name: "alpha", Lane: "backlog"})
+	seedTask(t, srv, dir, &task.Task{Name: "beta", Lane: "done"})
+
+	w := do(t, srv, http.MethodGet, "/api/tasks", "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", w.Code)
+	}
+	var body map[string][]TaskResponse
+	json.Unmarshal(w.Body.Bytes(), &body)
+	if len(body["tasks"]) != 2 {
+		t.Errorf("want 2 tasks, got %d", len(body["tasks"]))
+	}
+}
+
+func TestHandleListTasks_filterByLane(t *testing.T) {
+	srv, dir := newTestServer(t)
+	seedTask(t, srv, dir, &task.Task{Name: "alpha", Lane: "backlog"})
+	seedTask(t, srv, dir, &task.Task{Name: "beta", Lane: "done"})
+
+	w := do(t, srv, http.MethodGet, "/api/tasks?lane=backlog", "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", w.Code)
+	}
+	var body map[string][]TaskResponse
+	json.Unmarshal(w.Body.Bytes(), &body)
+	if len(body["tasks"]) != 1 || body["tasks"][0].Name != "alpha" {
+		t.Errorf("want 1 backlog task, got %v", body["tasks"])
+	}
+}
+
+func TestHandleListTasks_filterByStatus(t *testing.T) {
+	srv, dir := newTestServer(t)
+	seedTask(t, srv, dir, &task.Task{Name: "alpha", Lane: "backlog", Status: "blocked"})
+	seedTask(t, srv, dir, &task.Task{Name: "beta", Lane: "backlog", Status: ""})
+
+	w := do(t, srv, http.MethodGet, "/api/tasks?status=blocked", "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", w.Code)
+	}
+	var body map[string][]TaskResponse
+	json.Unmarshal(w.Body.Bytes(), &body)
+	if len(body["tasks"]) != 1 || body["tasks"][0].Name != "alpha" {
+		t.Errorf("want 1 blocked task, got %v", body["tasks"])
+	}
+}
+
+// --- GET /api/tasks/{name} ---
+
+func TestHandleGetTask_found(t *testing.T) {
+	srv, dir := newTestServer(t)
+	seedTask(t, srv, dir, &task.Task{Name: "my-task", Lane: "todo"})
+
+	w := do(t, srv, http.MethodGet, "/api/tasks/my-task", "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", w.Code)
+	}
+	var tr TaskResponse
+	json.Unmarshal(w.Body.Bytes(), &tr)
+	if tr.Name != "my-task" {
+		t.Errorf("name = %q, want %q", tr.Name, "my-task")
+	}
+}
+
+func TestHandleGetTask_notFound(t *testing.T) {
+	srv, _ := newTestServer(t)
+	w := do(t, srv, http.MethodGet, "/api/tasks/nope", "")
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, want 404", w.Code)
+	}
+}
+
+// --- POST /api/tasks ---
+
+func TestHandleCreateTask_success(t *testing.T) {
+	srv, dir := newTestServer(t)
+	body := `{"name":"new-task","lane":"backlog","description":"hello"}`
+	w := do(t, srv, http.MethodPost, "/api/tasks", body)
+	if w.Code != http.StatusCreated {
+		t.Fatalf("status = %d, want 201; body: %s", w.Code, w.Body.String())
+	}
+	var tr TaskResponse
+	json.Unmarshal(w.Body.Bytes(), &tr)
+	if tr.Name != "new-task" {
+		t.Errorf("name = %q, want new-task", tr.Name)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "new-task.md")); err != nil {
+		t.Errorf("expected file on disk: %v", err)
+	}
+}
+
+func TestHandleCreateTask_missingName(t *testing.T) {
+	srv, _ := newTestServer(t)
+	w := do(t, srv, http.MethodPost, "/api/tasks", `{"lane":"backlog"}`)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400", w.Code)
+	}
+}
+
+func TestHandleCreateTask_missingLane(t *testing.T) {
+	srv, _ := newTestServer(t)
+	w := do(t, srv, http.MethodPost, "/api/tasks", `{"name":"x"}`)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400", w.Code)
+	}
+}
+
+func TestHandleCreateTask_invalidLane(t *testing.T) {
+	srv, _ := newTestServer(t)
+	w := do(t, srv, http.MethodPost, "/api/tasks", `{"name":"x","lane":"fantasy"}`)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400", w.Code)
+	}
+}
+
+func TestHandleCreateTask_conflict(t *testing.T) {
+	srv, dir := newTestServer(t)
+	seedTask(t, srv, dir, &task.Task{Name: "exists", Lane: "backlog"})
+
+	w := do(t, srv, http.MethodPost, "/api/tasks", `{"name":"exists","lane":"backlog"}`)
+	if w.Code != http.StatusConflict {
+		t.Fatalf("status = %d, want 409", w.Code)
+	}
+}
+
+// --- PUT /api/tasks/{name} ---
+
+func TestHandleUpdateTask_success(t *testing.T) {
+	srv, dir := newTestServer(t)
+	seedTask(t, srv, dir, &task.Task{Name: "t1", Lane: "backlog"})
+
+	body := `{"name":"t1","lane":"in-progress","description":"updated"}`
+	w := do(t, srv, http.MethodPut, "/api/tasks/t1", body)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200; body: %s", w.Code, w.Body.String())
+	}
+	var tr TaskResponse
+	json.Unmarshal(w.Body.Bytes(), &tr)
+	if tr.Lane != "in-progress" {
+		t.Errorf("lane = %q, want in-progress", tr.Lane)
+	}
+}
+
+func TestHandleUpdateTask_nameMismatch(t *testing.T) {
+	srv, dir := newTestServer(t)
+	seedTask(t, srv, dir, &task.Task{Name: "t1", Lane: "backlog"})
+
+	body := `{"name":"other","lane":"backlog"}`
+	w := do(t, srv, http.MethodPut, "/api/tasks/t1", body)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400", w.Code)
+	}
+}
+
+func TestHandleUpdateTask_notFound(t *testing.T) {
+	srv, _ := newTestServer(t)
+	body := `{"name":"ghost","lane":"backlog"}`
+	w := do(t, srv, http.MethodPut, "/api/tasks/ghost", body)
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, want 404", w.Code)
+	}
+}
+
+// --- PATCH /api/tasks/{name} ---
+
+func TestHandlePatchTask_success(t *testing.T) {
+	srv, dir := newTestServer(t)
+	seedTask(t, srv, dir, &task.Task{Name: "p1", Lane: "backlog", Description: "orig"})
+
+	w := do(t, srv, http.MethodPatch, "/api/tasks/p1", `{"lane":"todo"}`)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200; body: %s", w.Code, w.Body.String())
+	}
+	var tr TaskResponse
+	json.Unmarshal(w.Body.Bytes(), &tr)
+	if tr.Lane != "todo" {
+		t.Errorf("lane = %q, want todo", tr.Lane)
+	}
+	if tr.Description != "orig" {
+		t.Errorf("description = %q, want orig (should be preserved)", tr.Description)
+	}
+}
+
+func TestHandlePatchTask_notFound(t *testing.T) {
+	srv, _ := newTestServer(t)
+	w := do(t, srv, http.MethodPatch, "/api/tasks/ghost", `{"lane":"todo"}`)
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, want 404", w.Code)
+	}
+}
+
+// --- DELETE /api/tasks/{name} ---
+
+func TestHandleDeleteTask_success(t *testing.T) {
+	srv, dir := newTestServer(t)
+	seedTask(t, srv, dir, &task.Task{Name: "del-me", Lane: "backlog"})
+
+	w := do(t, srv, http.MethodDelete, "/api/tasks/del-me", "")
+	if w.Code != http.StatusNoContent {
+		t.Fatalf("status = %d, want 204", w.Code)
+	}
+
+	// File should be gone
+	if _, err := os.Stat(filepath.Join(dir, "del-me.md")); !os.IsNotExist(err) {
+		t.Error("expected file to be deleted")
+	}
+
+	// Subsequent GET should 404
+	w2 := do(t, srv, http.MethodGet, "/api/tasks/del-me", "")
+	if w2.Code != http.StatusNotFound {
+		t.Fatalf("after delete, GET status = %d, want 404", w2.Code)
+	}
+}
+
+func TestHandleDeleteTask_notFound(t *testing.T) {
+	srv, _ := newTestServer(t)
+	w := do(t, srv, http.MethodDelete, "/api/tasks/ghost", "")
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, want 404", w.Code)
+	}
+}
+
+// --- CORS ---
+
+func TestCORSHeaders(t *testing.T) {
+	srv, _ := newTestServer(t)
+	w := do(t, srv, http.MethodGet, "/health", "")
+	if w.Header().Get("Access-Control-Allow-Origin") != "*" {
+		t.Error("expected CORS Allow-Origin: *")
+	}
+}
+
+func TestCORSPreflight(t *testing.T) {
+	srv, _ := newTestServer(t)
+	w := do(t, srv, http.MethodOptions, "/api/tasks", "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("OPTIONS status = %d, want 200", w.Code)
+	}
+}

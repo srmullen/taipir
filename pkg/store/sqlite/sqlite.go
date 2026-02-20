@@ -215,6 +215,12 @@ func (s *SQLiteStore) Unblocked(completedLanes []string) ([]*task.Task, error) {
 	return result, nil
 }
 
+func (s *SQLiteStore) Delete(name string) error {
+	_, err := s.conn.ExecContext(context.Background(),
+		"DELETE FROM tasks WHERE name = ?", name)
+	return err
+}
+
 // --- conversion helpers ---
 
 func toUpsertParams(t *task.Task) db.UpsertTaskParams {

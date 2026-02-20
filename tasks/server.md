@@ -1,7 +1,7 @@
 ---
 name: server
-lane: in-progress
-status: planning
+lane: done
+status: complete
 description: Create an http server for interacting with tasks
 tags: plan
 created-at: 2026-02-20
@@ -159,3 +159,27 @@ taipir server [--port PORT]
 | `server-write-handlers`  | POST, PUT, PATCH, DELETE handlers                  |
 | `server-cmd`             | `cmd/server.go` + register in root.go              |
 | `server-tests`           | httptest-based tests for all endpoints             |
+
+---
+
+## Execution Report
+
+**Date:** 2026-02-20
+
+### Changes
+
+- `pkg/store/store.go`: Added `Delete(name string) error` to the `Store` interface
+- `pkg/store/sqlite/sqlite.go`: Implemented `Delete` using a raw `ExecContext` call (no sqlc-generated files modified)
+- `pkg/store/storetest/contract.go`: Added `Delete` contract test covering upsert→delete→query (not found) and idempotent second delete
+- `pkg/server/types.go`: New file — `TaskResponse`, `CreateRequest`, `UpdateRequest`, `PatchRequest`, `taskToResponse()`, `applyPatch()`
+- `pkg/server/server.go`: New file — `Server` struct, `New()`, `ServeHTTP` with CORS middleware and request logging, `writeJSON`/`writeError` helpers
+- `pkg/server/handlers.go`: New file — all eight handler methods: GET /health, /api/lanes, /api/tasks, /api/tasks/{name}, POST, PUT, PATCH, DELETE
+- `pkg/server/server_test.go`: New file — 22 httptest-based tests covering every endpoint, including error cases and CORS
+- `cmd/server.go`: New file — `taipir server [--port PORT]` Cobra command
+- `cmd/root.go`: Registered `newServerCmd()` alongside existing commands
+
+### Decisions & Trade-offs
+
+- PATCH reads the task file before applying the patch to recover `BodyMD`, which is not persisted in SQLite; this keeps the DB schema unchanged at the cost of one extra file read per PATCH
+- Used `strings.Contains(err.Error(), "not found")` to detect not-found errors from the store; a dedicated sentinel error type would be cleaner but is out of scope
+- `handleListTasks` initialises `responses` to `[]TaskResponse{}` (not nil) so the JSON output is always `[]` rather than `null` for empty results

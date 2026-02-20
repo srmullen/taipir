@@ -1,7 +1,7 @@
 ---
 name: server-store-delete
 description: Add a Delete method to the store.Store interface and implement it in the SQLite store.
-lane: todo
+lane: done
 tags: server
 created-at: 2026-02-20
 created-by: Claude

@@ -1,7 +1,7 @@
 ---
 name: server-tests
 description: Write httptest-based tests for all HTTP server endpoints.
-lane: todo
+lane: done
 tags: server
 created-at: 2026-02-20
 created-by: Claude
