@@ -1,0 +1,202 @@
+package task
+
+import (
+	"bufio"
+	"fmt"
+	"os"
+	"strings"
+
+	"gopkg.in/yaml.v3"
+)
+
+// Task represents a parsed task markdown file.
+type Task struct {
+	// Required
+	Name string `yaml:"name"`
+	Lane string `yaml:"lane"`
+
+	// Recommended
+	Description string `yaml:"description"`
+	Status      string `yaml:"status"`
+	Tags        string `yaml:"tags"`
+	CreatedAt   string `yaml:"created-at"`
+	CreatedBy   string `yaml:"created-by"`
+	AssignedTo  string `yaml:"assigned-to"`
+	Priority    string `yaml:"priority"`
+
+	// Linking
+	Parent    string `yaml:"parent"`
+	DependsOn string `yaml:"depends-on"`
+	Related   string `yaml:"related"`
+
+	// Optional
+	DueDate   string `yaml:"due-date"`
+	UpdatedAt string `yaml:"updated-at"`
+	Estimate  string `yaml:"estimate"`
+
+	// Not from frontmatter
+	FilePath string `yaml:"-"`
+	BodyMD   string `yaml:"-"`
+}
+
+// TagList returns the tags as a slice, splitting on commas and trimming whitespace.
+func (t *Task) TagList() []string {
+	return splitCSV(t.Tags)
+}
+
+// DependsOnList returns the depends-on names as a slice.
+func (t *Task) DependsOnList() []string {
+	return splitCSV(t.DependsOn)
+}
+
+// RelatedList returns the related task names as a slice.
+func (t *Task) RelatedList() []string {
+	return splitCSV(t.Related)
+}
+
+// splitCSV splits a comma-separated string into trimmed, non-empty parts.
+func splitCSV(s string) []string {
+	if strings.TrimSpace(s) == "" {
+		return nil
+	}
+	parts := strings.Split(s, ",")
+	result := make([]string, 0, len(parts))
+	for _, p := range parts {
+		p = strings.TrimSpace(p)
+		if p != "" {
+			result = append(result, p)
+		}
+	}
+	return result
+}
+
+// Validate checks required fields and returns a list of errors.
+func (t *Task) Validate() []error {
+	var errs []error
+	if strings.TrimSpace(t.Name) == "" {
+		errs = append(errs, fmt.Errorf(`"name" is required`))
+	}
+	if strings.TrimSpace(t.Lane) == "" {
+		errs = append(errs, fmt.Errorf(`"lane" is required`))
+	}
+	return errs
+}
+
+// ValidateWithLanes checks required fields and warns if the lane is not in the allowed set.
+// Returns errors (hard failures) and warnings separately.
+func (t *Task) ValidateWithLanes(lanes []string) (errs []error, warnings []string) {
+	errs = t.Validate()
+
+	if len(lanes) > 0 && strings.TrimSpace(t.Lane) != "" {
+		found := false
+		for _, l := range lanes {
+			if l == t.Lane {
+				found = true
+				break
+			}
+		}
+		if !found {
+			warnings = append(warnings, fmt.Sprintf(
+				"%s: lane %q is not in configured lanes %v", t.Name, t.Lane, lanes))
+		}
+	}
+
+	if strings.TrimSpace(t.Name) != "" {
+		if t.Name != strings.ToLower(t.Name) || strings.Contains(t.Name, " ") {
+			warnings = append(warnings, fmt.Sprintf(
+				"%s: name %q should be lowercase-kebab-case", t.Name, t.Name))
+		}
+	}
+
+	return errs, warnings
+}
+
+// ParseFile reads a single .md file and returns a Task.
+func ParseFile(path string) (*Task, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("reading %s: %w", path, err)
+	}
+	return Parse(string(data), path)
+}
+
+// Parse parses a markdown string with YAML frontmatter into a Task.
+func Parse(content string, filePath string) (*Task, error) {
+	frontmatter, body, err := splitFrontmatter(content)
+	if err != nil {
+		return nil, fmt.Errorf("parsing %s: %w", filePath, err)
+	}
+
+	var t Task
+	if err := yaml.Unmarshal([]byte(frontmatter), &t); err != nil {
+		return nil, fmt.Errorf("parsing YAML in %s: %w", filePath, err)
+	}
+
+	t.FilePath = filePath
+	t.BodyMD = body
+
+	return &t, nil
+}
+
+// ParseDir reads all .md files in a directory (non-recursive) and returns Tasks.
+func ParseDir(dir string) ([]*Task, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, fmt.Errorf("reading directory %s: %w", dir, err)
+	}
+
+	var tasks []*Task
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".md") {
+			continue
+		}
+		path := dir + "/" + entry.Name()
+		t, err := ParseFile(path)
+		if err != nil {
+			return nil, err
+		}
+		tasks = append(tasks, t)
+	}
+
+	return tasks, nil
+}
+
+// splitFrontmatter splits content delimited by --- into frontmatter and body.
+func splitFrontmatter(content string) (frontmatter string, body string, err error) {
+	scanner := bufio.NewScanner(strings.NewReader(content))
+
+	// Find opening ---
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "---" {
+			break
+		}
+		if line != "" {
+			return "", "", fmt.Errorf("expected opening '---', got %q", line)
+		}
+	}
+
+	// Collect frontmatter until closing ---
+	var fmLines []string
+	found := false
+	for scanner.Scan() {
+		line := scanner.Text()
+		if strings.TrimSpace(line) == "---" {
+			found = true
+			break
+		}
+		fmLines = append(fmLines, line)
+	}
+
+	if !found {
+		return "", "", fmt.Errorf("no closing '---' found for frontmatter")
+	}
+
+	// Rest is body
+	var bodyLines []string
+	for scanner.Scan() {
+		bodyLines = append(bodyLines, scanner.Text())
+	}
+
+	return strings.Join(fmLines, "\n"), strings.Join(bodyLines, "\n"), nil
+}

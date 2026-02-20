@@ -1,0 +1,10 @@
+tasks_dir = "tasks"
+db_path = ".taipir/index.db"
+lanes = [
+    "backlog",
+    "todo",
+    "in-progress",
+    "review",
+    "done",
+    "cancelled",
+]
