@@ -1,7 +1,8 @@
 ---
 name: plan-01e-linking
 description: Task linking design (parent/child/related)
-status: backlog
+lane: done
+status: complete
 tags: plan, task-01
 created-at: 2026-02-16
 created-by: Claude

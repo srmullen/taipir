@@ -1,7 +1,8 @@
 ---
 name: plan-01d-cli
 description: CLI commands (build, sync, config)
-status: backlog
+lane: done
+status: complete
 tags: plan, task-01
 created-at: 2026-02-16
 created-by: Claude

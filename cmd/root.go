@@ -19,11 +19,13 @@ func NewRootCommand() *cobra.Command {
 	}
 
 	rootCmd.PersistentFlags().String("tasks-dir", "", "override tasks directory")
+	rootCmd.PersistentFlags().String("db-path", "", "override database path")
 
 	rootCmd.AddCommand(newBuildCmd())
 	rootCmd.AddCommand(newSyncCmd())
 	rootCmd.AddCommand(newListCmd())
 	rootCmd.AddCommand(newShowCmd())
+	rootCmd.AddCommand(newCreateCmd())
 
 	return rootCmd
 }
@@ -50,6 +52,9 @@ func loadConfig(cmd *cobra.Command) (*config.Config, error) {
 
 	if dir, _ := cmd.Flags().GetString("tasks-dir"); dir != "" {
 		cfg.TasksDir = dir
+	}
+	if dbPath, _ := cmd.Flags().GetString("db-path"); dbPath != "" {
+		cfg.DBPath = dbPath
 	}
 
 	cfg.Resolve(cwd)
