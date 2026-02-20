@@ -3,6 +3,7 @@ package task
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -190,6 +191,82 @@ func TestSplitCSV(t *testing.T) {
 		if len(got) != tt.want {
 			t.Errorf("splitCSV(%q) = %v (len %d), want len %d", tt.input, got, len(got), tt.want)
 		}
+	}
+}
+
+func TestFormat_MinimalTask(t *testing.T) {
+	task := Task{Name: "my-task", Lane: "backlog"}
+	out := Format(task)
+
+	if !strings.Contains(out, "name: my-task") {
+		t.Errorf("missing name field, got:\n%s", out)
+	}
+	if !strings.Contains(out, "lane: backlog") {
+		t.Errorf("missing lane field, got:\n%s", out)
+	}
+	// Empty optional fields should be omitted
+	if strings.Contains(out, "description:") {
+		t.Errorf("empty description should be omitted, got:\n%s", out)
+	}
+	if strings.Contains(out, "tags:") {
+		t.Errorf("empty tags should be omitted, got:\n%s", out)
+	}
+}
+
+func TestFormat_RoundTrip(t *testing.T) {
+	original := Task{
+		Name:        "my-task",
+		Description: "A test task",
+		Lane:        "backlog",
+		Status:      "blocked",
+		Tags:        "backend, database",
+		CreatedAt:   "2026-02-20",
+		CreatedBy:   "Test User",
+		AssignedTo:  "agent-1",
+		Priority:    "high",
+		Estimate:    "3h",
+		DueDate:     "2026-03-01",
+		Parent:      "epic-01",
+		DependsOn:   "task-00, task-02",
+		Related:     "task-05",
+		BodyMD:      "\n# Body\n\nSome details here.\n",
+	}
+
+	out := Format(original)
+	parsed, err := Parse(out, "test.md")
+	if err != nil {
+		t.Fatalf("Parse(Format(...)) failed: %v\noutput:\n%s", err, out)
+	}
+
+	checks := []struct {
+		field string
+		got   string
+		want  string
+	}{
+		{"Name", parsed.Name, original.Name},
+		{"Description", parsed.Description, original.Description},
+		{"Lane", parsed.Lane, original.Lane},
+		{"Status", parsed.Status, original.Status},
+		{"Tags", parsed.Tags, original.Tags},
+		{"CreatedAt", parsed.CreatedAt, original.CreatedAt},
+		{"CreatedBy", parsed.CreatedBy, original.CreatedBy},
+		{"AssignedTo", parsed.AssignedTo, original.AssignedTo},
+		{"Priority", parsed.Priority, original.Priority},
+		{"Estimate", parsed.Estimate, original.Estimate},
+		{"DueDate", parsed.DueDate, original.DueDate},
+		{"Parent", parsed.Parent, original.Parent},
+		{"DependsOn", parsed.DependsOn, original.DependsOn},
+		{"Related", parsed.Related, original.Related},
+	}
+
+	for _, c := range checks {
+		if c.got != c.want {
+			t.Errorf("%s: got %q, want %q", c.field, c.got, c.want)
+		}
+	}
+
+	if !strings.Contains(parsed.BodyMD, "# Body") {
+		t.Errorf("BodyMD not preserved, got: %q", parsed.BodyMD)
 	}
 }
 

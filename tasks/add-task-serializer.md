@@ -1,7 +1,8 @@
 ---
 name: add-task-serializer
 description: Add a Format function to pkg/task that serializes a Task struct back to markdown with YAML frontmatter.
-lane: todo
+lane: done
+status: complete
 tags: task-01
 created-at: 2026-02-20
 created-by: Claude

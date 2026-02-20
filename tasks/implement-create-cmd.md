@@ -1,7 +1,8 @@
 ---
 name: implement-create-cmd
 description: Implement the `taipir create` CLI command in cmd/create.go.
-lane: todo
+lane: done
+status: complete
 tags: task-01
 created-at: 2026-02-20
 created-by: Claude

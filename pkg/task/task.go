@@ -161,6 +161,52 @@ func ParseDir(dir string) ([]*Task, error) {
 	return tasks, nil
 }
 
+// Format serializes a Task to a taipir markdown string with YAML frontmatter.
+// The output round-trips through Parse without data loss.
+func Format(t Task) string {
+	var sb strings.Builder
+	sb.WriteString("---\n")
+	writeFMField(&sb, "name", t.Name)
+	writeFMField(&sb, "description", t.Description)
+	writeFMField(&sb, "lane", t.Lane)
+	writeFMField(&sb, "status", t.Status)
+	writeFMField(&sb, "tags", t.Tags)
+	writeFMField(&sb, "created-at", t.CreatedAt)
+	writeFMField(&sb, "created-by", t.CreatedBy)
+	writeFMField(&sb, "assigned-to", t.AssignedTo)
+	writeFMField(&sb, "priority", t.Priority)
+	writeFMField(&sb, "estimate", t.Estimate)
+	writeFMField(&sb, "due-date", t.DueDate)
+	writeFMField(&sb, "updated-at", t.UpdatedAt)
+	writeFMField(&sb, "parent", t.Parent)
+	writeFMField(&sb, "depends-on", t.DependsOn)
+	writeFMField(&sb, "related", t.Related)
+	sb.WriteString("---\n")
+
+	if strings.TrimSpace(t.BodyMD) != "" {
+		body := t.BodyMD
+		if !strings.HasPrefix(body, "\n") {
+			sb.WriteString("\n")
+		}
+		sb.WriteString(body)
+		if !strings.HasSuffix(body, "\n") {
+			sb.WriteString("\n")
+		}
+	}
+
+	return sb.String()
+}
+
+// writeFMField writes a single frontmatter key-value line, skipping empty values.
+// Values are yaml-marshaled to handle special characters correctly.
+func writeFMField(sb *strings.Builder, key, value string) {
+	if strings.TrimSpace(value) == "" {
+		return
+	}
+	b, _ := yaml.Marshal(value)
+	fmt.Fprintf(sb, "%s: %s", key, string(b)) // yaml.Marshal includes trailing newline
+}
+
 // splitFrontmatter splits content delimited by --- into frontmatter and body.
 func splitFrontmatter(content string) (frontmatter string, body string, err error) {
 	scanner := bufio.NewScanner(strings.NewReader(content))
