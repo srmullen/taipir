@@ -10,6 +10,35 @@ Markdown tasks can be commited to git.
 Tasks can be linked together.
 Tasks can be in any number of states/swim-lanes/columns.
 
+## Installation
+
+### Linux / macOS (one-liner)
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/srmullen/taipir/main/install.sh | sh
+```
+
+The script detects your OS and CPU architecture, downloads the correct binary from
+the [latest GitHub Release](https://github.com/srmullen/taipir/releases/latest),
+and installs it to `/usr/local/bin/taipir`. It requires only `curl`, `tar`, and
+standard POSIX tools.
+
+### Windows
+
+Download the latest `.zip` from the
+[Releases page](https://github.com/srmullen/taipir/releases), extract it, and
+add `taipir.exe` to your `PATH`.
+
+### Build from source
+
+Requires Go 1.23+.
+
+```sh
+git clone https://github.com/srmullen/taipir.git
+cd taipir
+go build -o taipir .
+```
+
 ## TODO
 
 - Frontend
@@ -19,6 +48,10 @@ Tasks can be in any number of states/swim-lanes/columns.
 - Alerting/notifications for when tasks move or end in certain states.
 - Alerting for running out of tokens.
 - Automatically pick up a task when tokens become available.
+- CI/CD pipeline
+- Should be able to see parent/child relationships / dependencies between tasks with the list command.
+- Taipir should be able to move tasks between columns with a command. When the task is moved it should be able to kick off a relevant process to execute the task.
+   - That should mean turning execute-task into a script/command rather than a skill.
 
 ## Usage
 
