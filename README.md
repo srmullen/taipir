@@ -19,6 +19,7 @@ Tasks can be in any number of states/swim-lanes/columns.
 - Alerting/notifications for when tasks move or end in certain states.
 - Alerting for running out of tokens.
 - Automatically pick up a task when tokens become available.
+- CI/CD pipeline
 
 ## Usage
 
