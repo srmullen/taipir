@@ -4,7 +4,7 @@ description: Instructs the agent in how to execute a taipir task and update its 
 argument-hint: "[task-name]"
 metadata:
     author: Sean Mullen
-    version: 0.1.0
+    version: 0.2.0
 ---
 
 # Execute Task
@@ -15,25 +15,48 @@ The argument to this skill is the task name (the `name` field from its frontmatt
 
 ---
 
+## Step 0 — Discover project configuration
+
+Determine `$TASKS_DIR`, `$LANES`, `$IN_PROGRESS_LANE`, and `$DONE_LANE` before doing anything else.
+
+**If `taipir config` is available** (run `taipir config --help` to check), run it and read `tasks_dir` and `lanes` from the output.
+
+**Otherwise**, read `.taipir.toml` if it exists:
+
+```bash
+cat .taipir.toml 2>/dev/null || echo "(no config file)"
+```
+
+Extract `tasks_dir` and `lanes`. If the file is absent or a field is missing, use defaults:
+- `$TASKS_DIR` → `tasks`
+- `$LANES` → `["backlog", "todo", "in-progress", "review", "done", "cancelled"]`
+
+From `$LANES`, determine:
+- **`$IN_PROGRESS_LANE`**: the lane that means "work has started". Look for a lane whose name contains `progress`, `doing`, `active`, or `started`. If none match, use the lane at index 2 (third lane).
+- **`$DONE_LANE`**: the lane that means "work is complete". Look for a lane whose name contains `done`, `complete`, `finished`, or `shipped`. If none match, use the last lane.
+- **Intake lanes**: the first two lanes in `$LANES` — used in Step 1 to find unstarted work.
+
+---
+
 ## Step 1 — Identify the task
 
 **If a task name was provided as the argument**, skip to Step 2 using that name.
 
-**If no task name was provided**, run:
+**If no task name was provided**, list tasks from the intake lanes. Try the second lane first (typically where ready-to-start tasks live), then the first:
 
 ```bash
-taipir list --lane todo
+taipir list --lane <second lane from $LANES>
 ```
 
-If that returns nothing, also try:
+If that returns nothing:
 
 ```bash
-taipir list --lane backlog
+taipir list --lane <first lane from $LANES>
 ```
 
 Pick the first task in the list (topmost row). That is the task you will execute. Note its name.
 
-> If neither lane has any tasks, tell the user "No tasks found in 'todo' or 'backlog' lanes." and stop.
+If neither lane has any tasks, tell the user which lanes were checked and stop.
 
 ---
 
@@ -48,23 +71,23 @@ taipir show <task-name>
 Then read the full task file:
 
 ```
-tasks/<task-name>.md
+$TASKS_DIR/<task-name>.md
 ```
 
 Study the **Goals**, acceptance criteria, and any other content in the markdown body. You must understand exactly what needs to be built before touching any code.
 
-Also check if the task lists child tasks or `depends-on` links. If any dependency task is not in the `done` lane, tell the user which tasks are blocking and stop.
+Also check if the task lists child tasks or `depends-on` links. If any dependency task is not in `$DONE_LANE`, tell the user which tasks are blocking and stop.
 
 ---
 
 ## Step 3 — Move the task to in-progress
 
-Edit `tasks/<task-name>.md` and change the `lane` field in the frontmatter to `in-progress`. Do **not** change any other frontmatter fields.
+Edit `$TASKS_DIR/<task-name>.md` and change the `lane` field in the frontmatter to `$IN_PROGRESS_LANE`. Do **not** change any other frontmatter fields.
 
 Then sync the change to the database:
 
 ```bash
-taipir sync tasks/<task-name>.md
+taipir sync $TASKS_DIR/<task-name>.md
 ```
 
 Confirm the lane changed by running `taipir show <task-name>`.
@@ -77,9 +100,8 @@ Do the work described in the task file. Follow these principles:
 
 - Make only changes that are described in the task. Do not scope-creep.
 - Work in small, logical increments.
-- Run tests after each meaningful change: `go test ./...`
-- Fix any test failures before continuing.
-- Run `go vet ./...` before declaring the work done.
+- Run the project's test suite after each meaningful change and fix any failures before continuing.
+- If the task's acceptance criteria specify particular build or test commands, use those. Otherwise use whatever is appropriate for the project's language and toolchain.
 
 If the task references child tasks (listed in a "Child Tasks" table or `depends-on` field), execute them in dependency order, updating each child task's lane as you go.
 
@@ -87,25 +109,18 @@ If the task references child tasks (listed in a "Child Tasks" table or `depends-
 
 ## Step 5 — Verify the work
 
-Run the full test suite:
-
-```bash
-go test ./...
-go vet ./...
-```
-
-All tests must pass. If they do not, fix the failures and re-run until clean.
+Run the project's full build and test suite. All checks must pass. If the task's acceptance criteria list specific commands, run those. Fix any failures and re-run until clean before proceeding.
 
 ---
 
 ## Step 6 — Move the task to done
 
-Edit `tasks/<task-name>.md` and change the `lane` field to `done`. Also set `status: complete`.
+Edit `$TASKS_DIR/<task-name>.md` and change the `lane` field to `$DONE_LANE`. Also set `status: complete`.
 
 Sync the change:
 
 ```bash
-taipir sync tasks/<task-name>.md
+taipir sync $TASKS_DIR/<task-name>.md
 ```
 
 Confirm with `taipir show <task-name>`.
@@ -114,7 +129,7 @@ Confirm with `taipir show <task-name>`.
 
 ## Step 7 — Append the execution report to the task file
 
-Append a report section to the end of `tasks/<task-name>.md`. The report must follow this format exactly:
+Append a report section to the end of `$TASKS_DIR/<task-name>.md`. The report must follow this format exactly:
 
 ```markdown
 ---
@@ -142,7 +157,7 @@ Append a report section to the end of `tasks/<task-name>.md`. The report must fo
 After appending the report, sync the file so the database reflects the latest content:
 
 ```bash
-taipir sync tasks/<task-name>.md
+taipir sync $TASKS_DIR/<task-name>.md
 ```
 
 Then present the same report to the user in chat.
