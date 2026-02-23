@@ -1,7 +1,8 @@
 ---
 name: cli-list-by-arbitrary-flag-http
 description: Add ?tags, ?priority, and ?parent query params to GET /api/tasks.
-lane: todo
+lane: done
+status: complete
 tags: enhancement, task
 created-at: "2026-02-23"
 created-by: Claude

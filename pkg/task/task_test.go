@@ -175,6 +175,30 @@ func TestValidateWithLanes_ValidLane(t *testing.T) {
 	}
 }
 
+func TestContainsValue(t *testing.T) {
+	tests := []struct {
+		csv    string
+		target string
+		want   bool
+	}{
+		{"enhancement, planning", "planning", true},
+		{"enhancement, planning", "Planning", true}, // case-insensitive
+		{"enhancement, planning", "ENHANCEMENT", true},
+		{"enhancement, planning", "bug", false},
+		{"", "anything", false},
+		{"solo", "solo", true},
+		{"a, b, c", "", false}, // empty target
+		{"a, b, c", "b", true},
+		{"a, b, c", "d", false},
+	}
+	for _, tt := range tests {
+		got := ContainsValue(tt.csv, tt.target)
+		if got != tt.want {
+			t.Errorf("ContainsValue(%q, %q) = %v, want %v", tt.csv, tt.target, got, tt.want)
+		}
+	}
+}
+
 func TestSplitCSV(t *testing.T) {
 	tests := []struct {
 		input string

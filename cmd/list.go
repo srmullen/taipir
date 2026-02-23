@@ -37,16 +37,28 @@ func newListCmd() *cobra.Command {
 				return fmt.Errorf("querying tasks: %w", err)
 			}
 
-			// Filter by status and assigned if specified
+			// Filter by any specified attributes
 			statusFilter, _ := cmd.Flags().GetString("status")
 			assignedFilter, _ := cmd.Flags().GetString("assigned")
-			if statusFilter != "" || assignedFilter != "" {
+			tagsFilter, _ := cmd.Flags().GetString("tags")
+			priorityFilter, _ := cmd.Flags().GetString("priority")
+			parentFilter, _ := cmd.Flags().GetString("parent")
+			if statusFilter != "" || assignedFilter != "" || tagsFilter != "" || priorityFilter != "" || parentFilter != "" {
 				var filtered []*task.Task
 				for _, t := range tasks {
 					if statusFilter != "" && t.Status != statusFilter {
 						continue
 					}
 					if assignedFilter != "" && t.AssignedTo != assignedFilter {
+						continue
+					}
+					if tagsFilter != "" && !task.ContainsValue(t.Tags, tagsFilter) {
+						continue
+					}
+					if priorityFilter != "" && t.Priority != priorityFilter {
+						continue
+					}
+					if parentFilter != "" && t.Parent != parentFilter {
 						continue
 					}
 					filtered = append(filtered, t)
@@ -69,5 +81,8 @@ func newListCmd() *cobra.Command {
 	cmd.Flags().String("lane", "", "filter by lane")
 	cmd.Flags().String("status", "", "filter by status")
 	cmd.Flags().String("assigned", "", "filter by assigned person")
+	cmd.Flags().String("tags", "", "filter by tag (CSV-aware, e.g. --tags planning)")
+	cmd.Flags().String("priority", "", "filter by priority (exact match)")
+	cmd.Flags().String("parent", "", "filter by parent task name (exact match)")
 	return cmd
 }
