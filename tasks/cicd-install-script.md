@@ -1,7 +1,8 @@
 ---
 name: cicd-install-script
 description: Shell install script and README install instructions so users can easily download and install taipir
-lane: todo
+lane: done
+status: complete
 tags: cicd, release
 created-at: 2026-02-23
 created-by: Claude
@@ -109,3 +110,25 @@ go build -o taipir .
 - Running the script on Linux (amd64) and macOS (arm64) installs the binary correctly (manual test after a real release exists)
 - `README.md` has an Installation section covering script, Windows manual, and source build paths
 - The one-liner in the README actually works end-to-end once a release is published
+
+---
+
+## Execution Report
+
+**Date:** 2026-02-23
+
+### Changes
+
+- `install.sh`: Replaced the previous local build-and-install script with a proper curl-based installer. Detects OS (`linux`/`darwin`) and arch (`amd64`/`arm64`), fetches the latest GitHub release tag via the API using `grep`/`sed` (no `jq`), downloads the matching `.tar.gz`, extracts it to a temp dir, and moves the binary to `/usr/local/bin/taipir` (with `sudo` only when needed). Uses `trap` for temp dir cleanup.
+- `README.md`: Added an **Installation** section near the top covering: one-liner curl install for Linux/macOS, manual `.zip` download for Windows, and `git clone` + `go build` for building from source.
+
+### Decisions & Trade-offs
+
+- Replaced the existing `install.sh` (which ran `go build` locally) rather than creating a second file, since the new script supersedes it for the release workflow.
+- `shellcheck` was not available locally; the script is written to strict POSIX sh (`#!/usr/bin/env sh`) and avoids bashisms.
+- The `go install srmullen/taipir@latest` shortcut was omitted from the README because the module path uses a bare username without a host (not a valid Go module proxy path); `git clone && go build` is used instead.
+
+### Follow-up Tasks
+
+- Run `shellcheck install.sh` in CI once shellcheck is available (e.g. via the CI workflow).
+- End-to-end test of the install script against a real published release.

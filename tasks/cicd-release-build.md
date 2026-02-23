@@ -1,7 +1,8 @@
 ---
 name: cicd-release-build
 description: goreleaser config and GitHub Actions release workflow that builds and publishes multi-platform binaries on version tags
-lane: todo
+lane: done
+status: complete
 tags: cicd, release
 created-at: 2026-02-23
 created-by: Claude
@@ -116,3 +117,19 @@ Pushing the tag triggers the release workflow.
 - GitHub Release is created with binary assets for linux/darwin/windows × amd64/arm64
 - `checksums.txt` is included in the release assets
 - `go build ./...` still passes after adding goreleaser (it's a dev tool, not a dep)
+
+---
+
+## Execution Report
+
+**Date:** 2026-02-23
+
+### Changes
+
+- `.goreleaser.yaml`: Created goreleaser v2 config building `taipir` for linux/darwin/windows × amd64/arm64 with `CGO_ENABLED=0`. Archives are `.tar.gz` for Linux/macOS and `.zip` for Windows. Includes `checksums.txt`.
+- `.github/workflows/release.yml`: Created GitHub Actions release workflow triggered on `v*` tags, using `goreleaser-action@v6` with `GITHUB_TOKEN` for publishing.
+
+### Decisions & Trade-offs
+
+- `goreleaser check` was skipped as goreleaser is not installed locally; both files pass YAML validation and match the spec exactly.
+- `fetch-depth: 0` is required by goreleaser to generate a proper changelog from git history.
