@@ -1,0 +1,64 @@
+export interface Task {
+  name: string
+  description?: string
+  lane: string
+  status?: string
+  tags?: string
+  created_at?: string
+  created_by?: string
+  assigned_to?: string
+  priority?: string
+  estimate?: string
+  due_date?: string
+  updated_at?: string
+  parent?: string
+  depends_on?: string
+  related?: string
+  file_path?: string
+  body?: string
+}
+
+export interface CreateTaskRequest {
+  name: string
+  lane: string
+  description?: string
+  status?: string
+  tags?: string
+  created_at?: string
+  created_by?: string
+  assigned_to?: string
+  priority?: string
+  estimate?: string
+  due_date?: string
+  parent?: string
+  depends_on?: string
+  related?: string
+  body?: string
+}
+
+export type UpdateTaskRequest = CreateTaskRequest
+
+export interface PatchTaskRequest {
+  description?: string | null
+  lane?: string | null
+  status?: string | null
+  tags?: string | null
+  assigned_to?: string | null
+  priority?: string | null
+  estimate?: string | null
+  due_date?: string | null
+  updated_at?: string | null
+  parent?: string | null
+  depends_on?: string | null
+  related?: string | null
+  body?: string | null
+}
+
+export interface TaskListFilters {
+  lane?: string
+  status?: string
+  assigned?: string
+  tags?: string
+  priority?: string
+  parent?: string
+}

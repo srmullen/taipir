@@ -1,0 +1,68 @@
+import type { Task, CreateTaskRequest, UpdateTaskRequest, PatchTaskRequest, TaskListFilters } from './types'
+
+async function checkResponse(res: Response): Promise<Response> {
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}))
+    throw new Error(body.error ?? `HTTP ${res.status}`)
+  }
+  return res
+}
+
+export async function getLanes(): Promise<string[]> {
+  const res = await checkResponse(await fetch('/api/lanes'))
+  const data = await res.json()
+  return data.lanes as string[]
+}
+
+export async function listTasks(filters?: TaskListFilters): Promise<Task[]> {
+  const params = new URLSearchParams()
+  if (filters) {
+    for (const [key, value] of Object.entries(filters)) {
+      if (value !== undefined) {
+        params.set(key, value)
+      }
+    }
+  }
+  const query = params.toString()
+  const url = query ? `/api/tasks?${query}` : '/api/tasks'
+  const res = await checkResponse(await fetch(url))
+  return res.json()
+}
+
+export async function getTask(name: string): Promise<Task> {
+  const res = await checkResponse(await fetch(`/api/tasks/${encodeURIComponent(name)}`))
+  return res.json()
+}
+
+export async function createTask(req: CreateTaskRequest): Promise<Task> {
+  const res = await checkResponse(await fetch('/api/tasks', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(req),
+  }))
+  return res.json()
+}
+
+export async function updateTask(name: string, req: UpdateTaskRequest): Promise<Task> {
+  const res = await checkResponse(await fetch(`/api/tasks/${encodeURIComponent(name)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(req),
+  }))
+  return res.json()
+}
+
+export async function patchTask(name: string, patch: PatchTaskRequest): Promise<Task> {
+  const res = await checkResponse(await fetch(`/api/tasks/${encodeURIComponent(name)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(patch),
+  }))
+  return res.json()
+}
+
+export async function deleteTask(name: string): Promise<void> {
+  await checkResponse(await fetch(`/api/tasks/${encodeURIComponent(name)}`, {
+    method: 'DELETE',
+  }))
+}
