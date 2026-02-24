@@ -1,7 +1,7 @@
 ---
 name: cicd-planning
 description: Create tasks for implementing a CI/CD workflow.
-lane: todo
+lane: done
 tags: cicd, planning
 created-at: 2026-02-23
 created-by: srmullen

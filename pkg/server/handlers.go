@@ -23,9 +23,12 @@ func (s *Server) handleGetLanes(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleListTasks(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	lane := q.Get("lane")
-	statusFilter := q.Get("status")
+	lane           := q.Get("lane")
+	statusFilter   := q.Get("status")
 	assignedFilter := q.Get("assigned")
+	tagsFilter     := q.Get("tags")
+	priorityFilter := q.Get("priority")
+	parentFilter   := q.Get("parent")
 
 	var tasks []*task.Task
 	var err error
@@ -39,13 +42,22 @@ func (s *Server) handleListTasks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if statusFilter != "" || assignedFilter != "" {
+	if statusFilter != "" || assignedFilter != "" || tagsFilter != "" || priorityFilter != "" || parentFilter != "" {
 		var filtered []*task.Task
 		for _, t := range tasks {
 			if statusFilter != "" && t.Status != statusFilter {
 				continue
 			}
 			if assignedFilter != "" && t.AssignedTo != assignedFilter {
+				continue
+			}
+			if tagsFilter != "" && !task.ContainsValue(t.Tags, tagsFilter) {
+				continue
+			}
+			if priorityFilter != "" && t.Priority != priorityFilter {
+				continue
+			}
+			if parentFilter != "" && t.Parent != parentFilter {
 				continue
 			}
 			filtered = append(filtered, t)

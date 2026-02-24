@@ -1,7 +1,8 @@
 ---
 name: config-cmd
 description: Add a `taipir config` command that prints the resolved configuration
-lane: backlog
+lane: done
+status: complete
 tags: cli, config
 created-at: 2026-02-23
 created-by: Claude
@@ -91,3 +92,19 @@ func newConfigCmd() *cobra.Command {
 - `go build ./...` succeeds
 - `go vet ./...` is clean
 - At least one test in `cmd/` covers both output formats
+
+---
+
+## Execution Report
+
+**Date:** 2026-02-23
+
+### Changes
+
+- `cmd/config.go`: Added `newConfigCmd()` with `printConfigText` and `printConfigJSON` helpers. Loads config via `config.Load(cwd)` directly (without resolving paths to absolute) so output stays readable; applies `--tasks-dir` and `--db-path` flag overrides before printing.
+- `cmd/root.go`: Registered `newConfigCmd()` alongside the other subcommands.
+- `cmd/config_test.go`: Three tests covering text output (keys present), JSON output (valid JSON with all fields), and flag override (`--tasks-dir` reflected in output).
+
+### Decisions & Trade-offs
+
+- Called `config.Load(cwd)` directly instead of `loadConfig(cmd)` to avoid resolving relative paths to absolute. This keeps the output matching what's in `.taipir.toml` (e.g. `tasks` instead of `/home/user/project/tasks`), which is more useful for scripts that need config-relative paths.

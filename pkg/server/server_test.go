@@ -333,6 +333,115 @@ func TestHandleDeleteTask_notFound(t *testing.T) {
 	}
 }
 
+func TestHandleListTasks_filterByTags(t *testing.T) {
+	srv, dir := newTestServer(t)
+	seedTask(t, srv, dir, &task.Task{Name: "task-a", Lane: "backlog", Tags: "enhancement, planning"})
+	seedTask(t, srv, dir, &task.Task{Name: "task-b", Lane: "backlog", Tags: "bug"})
+	seedTask(t, srv, dir, &task.Task{Name: "task-c", Lane: "backlog", Tags: "planning, docs"})
+
+	w := do(t, srv, http.MethodGet, "/api/tasks?tags=planning", "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", w.Code)
+	}
+	var body map[string][]TaskResponse
+	json.Unmarshal(w.Body.Bytes(), &body)
+	if len(body["tasks"]) != 2 {
+		t.Fatalf("want 2 tasks, got %d: %v", len(body["tasks"]), body["tasks"])
+	}
+	for _, tr := range body["tasks"] {
+		if tr.Name == "task-b" {
+			t.Errorf("task-b (tags: bug) should not appear in results")
+		}
+	}
+}
+
+func TestHandleListTasks_filterByTags_caseInsensitive(t *testing.T) {
+	srv, dir := newTestServer(t)
+	seedTask(t, srv, dir, &task.Task{Name: "task-a", Lane: "backlog", Tags: "enhancement, planning"})
+	seedTask(t, srv, dir, &task.Task{Name: "task-b", Lane: "backlog", Tags: "bug"})
+
+	w := do(t, srv, http.MethodGet, "/api/tasks?tags=PLANNING", "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", w.Code)
+	}
+	var body map[string][]TaskResponse
+	json.Unmarshal(w.Body.Bytes(), &body)
+	if len(body["tasks"]) != 1 || body["tasks"][0].Name != "task-a" {
+		t.Errorf("case-insensitive tag filter failed, got %v", body["tasks"])
+	}
+}
+
+func TestHandleListTasks_filterByTags_noMatch(t *testing.T) {
+	srv, dir := newTestServer(t)
+	seedTask(t, srv, dir, &task.Task{Name: "task-a", Lane: "backlog", Tags: "enhancement"})
+
+	w := do(t, srv, http.MethodGet, "/api/tasks?tags=nonexistent", "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", w.Code)
+	}
+	var body map[string][]TaskResponse
+	json.Unmarshal(w.Body.Bytes(), &body)
+	if len(body["tasks"]) != 0 {
+		t.Errorf("expected empty tasks array, got %v", body["tasks"])
+	}
+}
+
+func TestHandleListTasks_filterByPriority(t *testing.T) {
+	srv, dir := newTestServer(t)
+	seedTask(t, srv, dir, &task.Task{Name: "high-task", Lane: "backlog", Priority: "high"})
+	seedTask(t, srv, dir, &task.Task{Name: "low-task", Lane: "backlog", Priority: "low"})
+
+	w := do(t, srv, http.MethodGet, "/api/tasks?priority=high", "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", w.Code)
+	}
+	var body map[string][]TaskResponse
+	json.Unmarshal(w.Body.Bytes(), &body)
+	if len(body["tasks"]) != 1 || body["tasks"][0].Name != "high-task" {
+		t.Errorf("priority filter failed, got %v", body["tasks"])
+	}
+}
+
+func TestHandleListTasks_filterByParent(t *testing.T) {
+	srv, dir := newTestServer(t)
+	seedTask(t, srv, dir, &task.Task{Name: "epic", Lane: "backlog"})
+	seedTask(t, srv, dir, &task.Task{Name: "child-a", Lane: "todo", Parent: "epic"})
+	seedTask(t, srv, dir, &task.Task{Name: "child-b", Lane: "todo", Parent: "epic"})
+	seedTask(t, srv, dir, &task.Task{Name: "other", Lane: "todo"})
+
+	w := do(t, srv, http.MethodGet, "/api/tasks?parent=epic", "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", w.Code)
+	}
+	var body map[string][]TaskResponse
+	json.Unmarshal(w.Body.Bytes(), &body)
+	if len(body["tasks"]) != 2 {
+		t.Fatalf("want 2 child tasks, got %d: %v", len(body["tasks"]), body["tasks"])
+	}
+	for _, tr := range body["tasks"] {
+		if tr.Name == "other" || tr.Name == "epic" {
+			t.Errorf("unexpected task %q in results", tr.Name)
+		}
+	}
+}
+
+func TestHandleListTasks_filterByLaneAndTags(t *testing.T) {
+	srv, dir := newTestServer(t)
+	seedTask(t, srv, dir, &task.Task{Name: "task-a", Lane: "backlog", Tags: "planning"})
+	seedTask(t, srv, dir, &task.Task{Name: "task-b", Lane: "todo", Tags: "planning"})
+	seedTask(t, srv, dir, &task.Task{Name: "task-c", Lane: "backlog", Tags: "bug"})
+
+	w := do(t, srv, http.MethodGet, "/api/tasks?lane=backlog&tags=planning", "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", w.Code)
+	}
+	var body map[string][]TaskResponse
+	json.Unmarshal(w.Body.Bytes(), &body)
+	if len(body["tasks"]) != 1 || body["tasks"][0].Name != "task-a" {
+		t.Errorf("lane+tags filter failed, got %v", body["tasks"])
+	}
+}
+
 // --- CORS ---
 
 func TestCORSHeaders(t *testing.T) {

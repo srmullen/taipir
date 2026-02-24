@@ -4,7 +4,7 @@ description: Instructs the agent in how to execute a taipir task and update its 
 argument-hint: "[task-name]"
 metadata:
     author: Sean Mullen
-    version: 0.2.0
+    version: 0.3.0
 ---
 
 # Execute Task
@@ -161,3 +161,38 @@ taipir sync $TASKS_DIR/<task-name>.md
 ```
 
 Then present the same report to the user in chat.
+
+---
+
+## Step 8 — Create follow-up tasks
+
+If the execution report contains a **Follow-up Tasks** section with one or more items, create a taipir task file for each one.
+
+For each follow-up item:
+
+1. Derive a task name: lowercase-kebab-case, concise (e.g. `list-multi-tag-filter`). Prefix with the completed task's name if the follow-up is tightly scoped to it (e.g. `cli-list-by-arbitrary-flag-multi-tag`).
+2. Create `$TASKS_DIR/<follow-up-name>.md` with this frontmatter and body:
+
+```markdown
+---
+name: <follow-up-name>
+description: <the follow-up item text, as a one-line summary>
+lane: <first lane from $LANES>
+tags: <inherit relevant tags from the completed task>
+created-at: <today's date YYYY-MM-DD>
+created-by: Claude
+parent: <completed task name>
+---
+
+# Goals
+
+- <restate the follow-up item as a concrete goal>
+```
+
+3. Sync each new file to the database:
+
+```bash
+taipir sync $TASKS_DIR/<follow-up-name>.md
+```
+
+4. After creating all follow-up tasks, tell the user which tasks were created and their names.

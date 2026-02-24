@@ -1,7 +1,8 @@
 ---
 name: cli-list-by-arbitrary-flag-cli
 description: Add --tags, --priority, and --parent flags to taipir list.
-lane: todo
+lane: done
+status: complete
 tags: enhancement, task
 created-at: "2026-02-23"
 created-by: Claude

@@ -54,6 +54,22 @@ func (t *Task) RelatedList() []string {
 	return splitCSV(t.Related)
 }
 
+// ContainsValue reports whether target appears in the comma-separated string csv.
+// Matching is case-insensitive and leading/trailing whitespace is ignored.
+// Returns false if target is empty.
+func ContainsValue(csv, target string) bool {
+	target = strings.TrimSpace(target)
+	if target == "" {
+		return false
+	}
+	for _, v := range splitCSV(csv) {
+		if strings.EqualFold(v, target) {
+			return true
+		}
+	}
+	return false
+}
+
 // splitCSV splits a comma-separated string into trimmed, non-empty parts.
 func splitCSV(s string) []string {
 	if strings.TrimSpace(s) == "" {
