@@ -7,9 +7,27 @@ import (
 	"testing"
 )
 
+func TestCreateCmd_NoBuild(t *testing.T) {
+	dir := t.TempDir()
+	dbPath := filepath.Join(dir, "test.db") // DB does not exist yet
+
+	_, _, err := executeCommand([]string{
+		"create",
+		"--tasks-dir", dir,
+		"--db-path", dbPath,
+		"--name", "my-task",
+		"--lane", "backlog",
+	})
+	if err == nil {
+		t.Fatal("expected error when database does not exist, got nil")
+	}
+}
+
 func TestCreateCmd_WithFlags(t *testing.T) {
 	dir := t.TempDir()
 	dbPath := filepath.Join(dir, "test.db")
+
+	initDB(t, dir, dbPath)
 
 	stdout, stderr, err := executeCommand([]string{
 		"create",
@@ -47,6 +65,8 @@ func TestCreateCmd_CreatedByDefault(t *testing.T) {
 	dir := t.TempDir()
 	dbPath := filepath.Join(dir, "test.db")
 
+	initDB(t, dir, dbPath)
+
 	_, stderr, err := executeCommand([]string{
 		"create",
 		"--tasks-dir", dir,
@@ -71,6 +91,8 @@ func TestCreateCmd_CreatedByDefault(t *testing.T) {
 func TestCreateCmd_LaneSelection(t *testing.T) {
 	dir := t.TempDir()
 	dbPath := filepath.Join(dir, "test.db")
+
+	initDB(t, dir, dbPath)
 
 	// stdin: empty description (Enter), then select lane 2 (todo)
 	stdin := strings.NewReader("\n2\n")
@@ -104,6 +126,7 @@ func TestCreateCmd_DuplicateName(t *testing.T) {
 
 	existing := "---\nname: existing\nlane: backlog\n---\n"
 	os.WriteFile(filepath.Join(dir, "existing.md"), []byte(existing), 0644)
+	initDB(t, dir, dbPath)
 
 	_, _, err := executeCommand([]string{
 		"create",
@@ -122,6 +145,8 @@ func TestCreateCmd_InvalidLane(t *testing.T) {
 	dir := t.TempDir()
 	dbPath := filepath.Join(dir, "test.db")
 
+	initDB(t, dir, dbPath)
+
 	_, _, err := executeCommand([]string{
 		"create",
 		"--tasks-dir", dir,
@@ -138,6 +163,8 @@ func TestCreateCmd_InvalidLane(t *testing.T) {
 func TestCreateCmd_MissingName(t *testing.T) {
 	dir := t.TempDir()
 	dbPath := filepath.Join(dir, "test.db")
+
+	initDB(t, dir, dbPath)
 
 	// no --name; stdin will be EOF which causes an error on the name prompt
 	_, _, err := executeCommand([]string{

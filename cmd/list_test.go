@@ -21,6 +21,18 @@ func seedTasks(t *testing.T, dir, dbPath string, files map[string]string) {
 	}
 }
 
+func TestListCmd_NoBuild(t *testing.T) {
+	dir := t.TempDir()
+	dbPath := filepath.Join(dir, "test.db") // DB does not exist yet
+
+	_, _, err := executeCommand([]string{
+		"list", "--tasks-dir", dir, "--db-path", dbPath,
+	})
+	if err == nil {
+		t.Fatal("expected error when database does not exist, got nil")
+	}
+}
+
 func TestListCmd_TagsFilter(t *testing.T) {
 	dir := t.TempDir()
 	dbPath := filepath.Join(dir, "test.db")

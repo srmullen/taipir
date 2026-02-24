@@ -19,6 +19,10 @@ func newListCmd() *cobra.Command {
 				return err
 			}
 
+			if err := requireDB(cfg); err != nil {
+				return err
+			}
+
 			s, err := openStore(cfg)
 			if err != nil {
 				return fmt.Errorf("opening database: %w", err)
