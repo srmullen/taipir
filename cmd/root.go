@@ -13,9 +13,10 @@ import (
 
 func NewRootCommand() *cobra.Command {
 	rootCmd := &cobra.Command{
-		Use:   "taipir",
-		Short: "A task manager for agents and humans",
-		Long:  "Taipir is a task manager for agents and humans. Tasks are represented as Markdown files with Git-based persistence and Kanban-style lanes.",
+		Use:     "taipir",
+		Short:   "A task manager for agents and humans",
+		Long:    "Taipir is a task manager for agents and humans. Tasks are represented as Markdown files with Git-based persistence and Kanban-style lanes.",
+		Version: Version,
 	}
 
 	rootCmd.PersistentFlags().String("tasks-dir", "", "override tasks directory")
@@ -28,6 +29,7 @@ func NewRootCommand() *cobra.Command {
 	rootCmd.AddCommand(newCreateCmd())
 	rootCmd.AddCommand(newServerCmd())
 	rootCmd.AddCommand(newConfigCmd())
+	rootCmd.AddCommand(newVersionCmd())
 
 	return rootCmd
 }
