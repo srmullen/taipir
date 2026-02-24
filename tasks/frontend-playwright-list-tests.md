@@ -1,7 +1,8 @@
 ---
 name: frontend-playwright-list-tests
 description: Playwright tests for the ListView — task rendering, lane/priority filters, sort, and clicking a task to open the detail panel.
-lane: todo
+lane: done
+status: complete
 tags: frontend, svelte, testing
 created-at: 2026-02-24
 created-by: Claude

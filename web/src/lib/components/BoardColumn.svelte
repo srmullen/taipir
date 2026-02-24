@@ -43,6 +43,7 @@
   class="column"
   class:drag-over={dragOver}
   role="list"
+  data-lane={lane}
   on:dragover={onDragOver}
   on:dragleave={onDragLeave}
   on:drop={onDrop}

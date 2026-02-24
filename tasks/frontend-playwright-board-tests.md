@@ -1,7 +1,8 @@
 ---
 name: frontend-playwright-board-tests
 description: Playwright tests for the BoardView — column rendering, task cards, and drag-to-move lane change.
-lane: todo
+lane: done
+status: complete
 tags: frontend, svelte, testing
 created-at: 2026-02-24
 created-by: Claude

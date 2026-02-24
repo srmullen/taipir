@@ -1,7 +1,8 @@
 ---
 name: frontend-playwright-form-tests
 description: Playwright tests for TaskDetail and TaskForm — read-only detail view, create/edit forms, required-field validation, and delete flow.
-lane: todo
+lane: done
+status: complete
 tags: frontend, svelte, testing
 created-at: 2026-02-24
 created-by: Claude

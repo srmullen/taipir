@@ -1,0 +1,51 @@
+import type { Task } from '../../src/lib/api/types'
+
+export const mockTasks: Task[] = [
+  {
+    name: 'task-alpha',
+    description: 'First backlog item',
+    lane: 'backlog',
+    status: 'open',
+    priority: 'low',
+    assigned_to: '',
+    tags: 'infra',
+    created_at: '2026-01-01',
+    created_by: 'alice',
+    parent: '',
+    depends_on: '',
+    related: '',
+    body: '# Task Alpha\n\nSome body text.',
+  },
+  {
+    name: 'task-beta',
+    description: 'In progress item',
+    lane: 'in-progress',
+    status: 'open',
+    priority: 'high',
+    assigned_to: 'bob',
+    tags: 'feature',
+    created_at: '2026-01-02',
+    created_by: 'bob',
+    parent: '',
+    depends_on: '',
+    related: 'task-alpha',
+    body: '# Task Beta\n\nDepends on alpha.',
+  },
+  {
+    name: 'task-gamma',
+    description: 'Completed task',
+    lane: 'done',
+    status: 'complete',
+    priority: 'medium',
+    assigned_to: 'alice',
+    tags: '',
+    created_at: '2026-01-03',
+    created_by: 'alice',
+    parent: '',
+    depends_on: '',
+    related: '',
+    body: '# Task Gamma\n\nAll done.',
+  },
+]
+
+export const mockLanes = ['backlog', 'todo', 'in-progress', 'review', 'done', 'cancelled']

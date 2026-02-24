@@ -1,7 +1,8 @@
 ---
 name: frontend-playwright-mocks
 description: Shared Playwright mock data fixtures and API route-interception helpers used by all test suites.
-lane: todo
+lane: done
+status: complete
 tags: frontend, svelte, testing
 created-at: 2026-02-24
 created-by: Claude
