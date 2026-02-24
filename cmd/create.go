@@ -26,6 +26,10 @@ func newCreateCmd() *cobra.Command {
 				return err
 			}
 
+			if err := requireDB(cfg); err != nil {
+				return err
+			}
+
 			flags := cmd.Flags()
 			name, _ := flags.GetString("name")
 			description, _ := flags.GetString("description")

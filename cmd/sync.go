@@ -19,6 +19,10 @@ func newSyncCmd() *cobra.Command {
 				return err
 			}
 
+			if err := requireDB(cfg); err != nil {
+				return err
+			}
+
 			t, err := task.ParseFile(args[0])
 			if err != nil {
 				return fmt.Errorf("parsing file: %w", err)

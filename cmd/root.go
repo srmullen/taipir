@@ -67,3 +67,17 @@ func loadConfig(cmd *cobra.Command) (*config.Config, error) {
 func openStore(cfg *config.Config) (store.Store, error) {
 	return sqlite.Open(cfg.DBPath)
 }
+
+// requireDB returns an error if the database file does not exist.
+// Commands that query or write to the index require the DB to have been
+// initialised by running 'taipir build'. In-memory databases (used in
+// tests) are always considered present.
+func requireDB(cfg *config.Config) error {
+	if cfg.DBPath == ":memory:" {
+		return nil
+	}
+	if _, err := os.Stat(cfg.DBPath); os.IsNotExist(err) {
+		return fmt.Errorf("taipir database not found at %s; run 'taipir build' to create the index", cfg.DBPath)
+	}
+	return nil
+}
