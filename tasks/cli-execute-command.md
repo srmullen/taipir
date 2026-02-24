@@ -19,3 +19,11 @@ This is probably more of an epic than just a small set of tasks. The ultimate go
 - The repeatable task work should be offloaded to scripts rather than an llm.
 - There should be a way to indicate the task execution environment in the task attributes.
 
+# Child Tasks
+
+| Task name                            | Description                                                                        |
+|--------------------------------------|------------------------------------------------------------------------------------|
+| `cli-execute-command-schema`         | Add executor field to task struct, DB schema, sqlc codegen, and config             |
+| `cli-execute-command-executor-pkg`   | Create pkg/executor/ with Executor interface, Result type, and TaskEnv helper      |
+| `cli-execute-command-local`          | Implement LocalExecutor with script discovery, env injection, and exit code mapping |
+| `cli-execute-command-cmd`            | Add taipir execute command: check blockers, pick executor, run, update lane        |
