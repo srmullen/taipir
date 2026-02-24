@@ -1,7 +1,8 @@
 ---
 name: frontend-bug-tasks-not-iterable-tests
 description: Add regression tests ensuring listTasks() unwraps the envelope and the board renders tasks correctly
-lane: todo
+lane: done
+status: complete
 tags: frontend, bug, testing
 created-at: 2026-02-24
 created-by: Claude

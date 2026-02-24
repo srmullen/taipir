@@ -33,6 +33,17 @@ test('clicking a task card opens the detail panel', async ({ page }) => {
   await expect(page.locator('.detail-panel .task-name')).toHaveText('task-beta')
 })
 
+test('no error banner is shown when tasks load successfully', async ({ page }) => {
+  await expect(page.locator('.error-banner')).not.toBeVisible()
+})
+
+test('each lane column shows the correct number of task cards', async ({ page }) => {
+  await expect(page.locator('[data-lane="backlog"] [role="listitem"]')).toHaveCount(1)
+  await expect(page.locator('[data-lane="in-progress"] [role="listitem"]')).toHaveCount(1)
+  await expect(page.locator('[data-lane="done"] [role="listitem"]')).toHaveCount(1)
+  await expect(page.locator('[data-lane="todo"] [role="listitem"]')).toHaveCount(0)
+})
+
 test('drag a card to a new column sends a PATCH request', async ({ page }) => {
   const card = page.locator('[data-lane="backlog"] [role="listitem"]').first()
   const todoCol = page.locator('[data-lane="todo"]')

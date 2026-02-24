@@ -38,7 +38,7 @@ export async function setupApiMocks(page: Page, opts: MockOptions = {}) {
         return route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify(filtered),
+          body: JSON.stringify({ tasks: filtered }),
         })
       }
       if (method === 'POST') {

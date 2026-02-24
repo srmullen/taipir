@@ -26,7 +26,8 @@ export async function listTasks(filters?: TaskListFilters): Promise<Task[]> {
   const query = params.toString()
   const url = query ? `/api/tasks?${query}` : '/api/tasks'
   const res = await checkResponse(await fetch(url))
-  return res.json()
+  const data = await res.json()
+  return data.tasks as Task[]
 }
 
 export async function getTask(name: string): Promise<Task> {
