@@ -9,6 +9,8 @@ builds:
     binary: taipir
     env:
       - CGO_ENABLED=0
+    ldflags:
+      - -s -w -X srmullen/taipir/cmd.Version={{.Version}}
     goos:
       - linux
       - darwin

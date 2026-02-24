@@ -1,7 +1,8 @@
 ---
 name: cli-version-flag-command
 description: Expose the version string via taipir --version and taipir version using Cobra's built-in support.
-lane: todo
+lane: done
+status: complete
 tags: planning
 created-at: "2026-02-24"
 created-by: Claude
