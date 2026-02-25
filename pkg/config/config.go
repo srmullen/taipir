@@ -10,11 +10,17 @@ import (
 
 var DefaultLanes = []string{"backlog", "todo", "in-progress", "review", "done", "cancelled"}
 
+// ExecutorConfig holds configuration for a named executor.
+type ExecutorConfig struct {
+	ScriptDir string `toml:"script_dir"`
+}
+
 // Config holds the project configuration.
 type Config struct {
-	TasksDir string   `toml:"tasks_dir"`
-	DBPath   string   `toml:"db_path"`
-	Lanes    []string `toml:"lanes"`
+	TasksDir  string                    `toml:"tasks_dir"`
+	DBPath    string                    `toml:"db_path"`
+	Lanes     []string                  `toml:"lanes"`
+	Executors map[string]ExecutorConfig `toml:"executors"`
 }
 
 // Load reads .taipir.toml from the given root directory.

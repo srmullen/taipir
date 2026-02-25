@@ -22,5 +22,6 @@ type Task struct {
 	DueDate     sql.NullString
 	UpdatedAt   sql.NullString
 	Estimate    sql.NullString
+	Executor    sql.NullString
 	FilePath    string
 }

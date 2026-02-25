@@ -30,7 +30,7 @@ func (q *Queries) GetDependsOn(ctx context.Context, name string) (sql.NullString
 }
 
 const getTaskByName = `-- name: GetTaskByName :one
-SELECT name, lane, description, status, tags, created_at, created_by, assigned_to, priority, parent, depends_on, related, due_date, updated_at, estimate, file_path FROM tasks WHERE name = ?
+SELECT name, lane, description, status, tags, created_at, created_by, assigned_to, priority, parent, depends_on, related, due_date, updated_at, estimate, executor, file_path FROM tasks WHERE name = ?
 `
 
 func (q *Queries) GetTaskByName(ctx context.Context, name string) (Task, error) {
@@ -52,13 +52,14 @@ func (q *Queries) GetTaskByName(ctx context.Context, name string) (Task, error) 
 		&i.DueDate,
 		&i.UpdatedAt,
 		&i.Estimate,
+		&i.Executor,
 		&i.FilePath,
 	)
 	return i, err
 }
 
 const listTasks = `-- name: ListTasks :many
-SELECT name, lane, description, status, tags, created_at, created_by, assigned_to, priority, parent, depends_on, related, due_date, updated_at, estimate, file_path FROM tasks ORDER BY name
+SELECT name, lane, description, status, tags, created_at, created_by, assigned_to, priority, parent, depends_on, related, due_date, updated_at, estimate, executor, file_path FROM tasks ORDER BY name
 `
 
 func (q *Queries) ListTasks(ctx context.Context) ([]Task, error) {
@@ -86,6 +87,7 @@ func (q *Queries) ListTasks(ctx context.Context) ([]Task, error) {
 			&i.DueDate,
 			&i.UpdatedAt,
 			&i.Estimate,
+			&i.Executor,
 			&i.FilePath,
 		); err != nil {
 			return nil, err
@@ -99,7 +101,7 @@ func (q *Queries) ListTasks(ctx context.Context) ([]Task, error) {
 }
 
 const listTasksByLane = `-- name: ListTasksByLane :many
-SELECT name, lane, description, status, tags, created_at, created_by, assigned_to, priority, parent, depends_on, related, due_date, updated_at, estimate, file_path FROM tasks WHERE lane = ? ORDER BY name
+SELECT name, lane, description, status, tags, created_at, created_by, assigned_to, priority, parent, depends_on, related, due_date, updated_at, estimate, executor, file_path FROM tasks WHERE lane = ? ORDER BY name
 `
 
 func (q *Queries) ListTasksByLane(ctx context.Context, lane string) ([]Task, error) {
@@ -127,6 +129,7 @@ func (q *Queries) ListTasksByLane(ctx context.Context, lane string) ([]Task, err
 			&i.DueDate,
 			&i.UpdatedAt,
 			&i.Estimate,
+			&i.Executor,
 			&i.FilePath,
 		); err != nil {
 			return nil, err
@@ -140,7 +143,7 @@ func (q *Queries) ListTasksByLane(ctx context.Context, lane string) ([]Task, err
 }
 
 const listTasksByParent = `-- name: ListTasksByParent :many
-SELECT name, lane, description, status, tags, created_at, created_by, assigned_to, priority, parent, depends_on, related, due_date, updated_at, estimate, file_path FROM tasks WHERE parent = ? ORDER BY name
+SELECT name, lane, description, status, tags, created_at, created_by, assigned_to, priority, parent, depends_on, related, due_date, updated_at, estimate, executor, file_path FROM tasks WHERE parent = ? ORDER BY name
 `
 
 func (q *Queries) ListTasksByParent(ctx context.Context, parent sql.NullString) ([]Task, error) {
@@ -168,6 +171,7 @@ func (q *Queries) ListTasksByParent(ctx context.Context, parent sql.NullString) 
 			&i.DueDate,
 			&i.UpdatedAt,
 			&i.Estimate,
+			&i.Executor,
 			&i.FilePath,
 		); err != nil {
 			return nil, err
@@ -181,7 +185,7 @@ func (q *Queries) ListTasksByParent(ctx context.Context, parent sql.NullString) 
 }
 
 const listTasksWithDependency = `-- name: ListTasksWithDependency :many
-SELECT name, lane, description, status, tags, created_at, created_by, assigned_to, priority, parent, depends_on, related, due_date, updated_at, estimate, file_path FROM tasks WHERE ',' || depends_on || ',' LIKE '%,' || ? || ',%' ORDER BY name
+SELECT name, lane, description, status, tags, created_at, created_by, assigned_to, priority, parent, depends_on, related, due_date, updated_at, estimate, executor, file_path FROM tasks WHERE ',' || depends_on || ',' LIKE '%,' || ? || ',%' ORDER BY name
 `
 
 func (q *Queries) ListTasksWithDependency(ctx context.Context, depName string) ([]Task, error) {
@@ -209,6 +213,7 @@ func (q *Queries) ListTasksWithDependency(ctx context.Context, depName string) (
 			&i.DueDate,
 			&i.UpdatedAt,
 			&i.Estimate,
+			&i.Executor,
 			&i.FilePath,
 		); err != nil {
 			return nil, err
@@ -222,7 +227,7 @@ func (q *Queries) ListTasksWithDependency(ctx context.Context, depName string) (
 }
 
 const listTasksWithDeps = `-- name: ListTasksWithDeps :many
-SELECT name, lane, description, status, tags, created_at, created_by, assigned_to, priority, parent, depends_on, related, due_date, updated_at, estimate, file_path FROM tasks WHERE depends_on IS NOT NULL AND depends_on != '' ORDER BY name
+SELECT name, lane, description, status, tags, created_at, created_by, assigned_to, priority, parent, depends_on, related, due_date, updated_at, estimate, executor, file_path FROM tasks WHERE depends_on IS NOT NULL AND depends_on != '' ORDER BY name
 `
 
 func (q *Queries) ListTasksWithDeps(ctx context.Context) ([]Task, error) {
@@ -250,6 +255,7 @@ func (q *Queries) ListTasksWithDeps(ctx context.Context) ([]Task, error) {
 			&i.DueDate,
 			&i.UpdatedAt,
 			&i.Estimate,
+			&i.Executor,
 			&i.FilePath,
 		); err != nil {
 			return nil, err
@@ -266,8 +272,8 @@ const upsertTask = `-- name: UpsertTask :exec
 INSERT INTO tasks (
     name, lane, description, status, tags, created_at, created_by,
     assigned_to, priority, parent, depends_on, related,
-    due_date, updated_at, estimate, file_path
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    due_date, updated_at, estimate, executor, file_path
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(name) DO UPDATE SET
     lane = excluded.lane,
     description = excluded.description,
@@ -283,6 +289,7 @@ ON CONFLICT(name) DO UPDATE SET
     due_date = excluded.due_date,
     updated_at = excluded.updated_at,
     estimate = excluded.estimate,
+    executor = excluded.executor,
     file_path = excluded.file_path
 `
 
@@ -302,6 +309,7 @@ type UpsertTaskParams struct {
 	DueDate     sql.NullString
 	UpdatedAt   sql.NullString
 	Estimate    sql.NullString
+	Executor    sql.NullString
 	FilePath    string
 }
 
@@ -322,6 +330,7 @@ func (q *Queries) UpsertTask(ctx context.Context, arg UpsertTaskParams) error {
 		arg.DueDate,
 		arg.UpdatedAt,
 		arg.Estimate,
+		arg.Executor,
 		arg.FilePath,
 	)
 	return err

@@ -32,6 +32,7 @@ CREATE TABLE IF NOT EXISTS tasks (
     due_date    TEXT,
     updated_at  TEXT,
     estimate    TEXT,
+    executor    TEXT,
     file_path   TEXT NOT NULL,
     FOREIGN KEY (parent) REFERENCES tasks(name)
 );
@@ -240,6 +241,7 @@ func toUpsertParams(t *task.Task) db.UpsertTaskParams {
 		DueDate:     toNullString(t.DueDate),
 		UpdatedAt:   toNullString(t.UpdatedAt),
 		Estimate:    toNullString(t.Estimate),
+		Executor:    toNullString(t.Executor),
 		FilePath:    t.FilePath,
 	}
 }
@@ -261,6 +263,7 @@ func fromRow(row db.Task) *task.Task {
 		DueDate:     nullStr(row.DueDate),
 		UpdatedAt:   nullStr(row.UpdatedAt),
 		Estimate:    nullStr(row.Estimate),
+		Executor:    nullStr(row.Executor),
 		FilePath:    row.FilePath,
 	}
 }
