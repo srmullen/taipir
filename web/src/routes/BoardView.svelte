@@ -43,8 +43,17 @@
   }
 
   async function handleCardMove(task: Task, toLane: string) {
+    // Find the task's actual current lane (task.lane from drag data may be stale after optimistic updates)
+    let fromLane: string | undefined
+    for (const [l, tasks] of taskMap) {
+      if (tasks.some(t => t.name === task.name)) {
+        fromLane = l
+        break
+      }
+    }
+    if (!fromLane || fromLane === toLane) return // task not found or same-column drop
+
     // Optimistic update
-    const fromLane = task.lane
     taskMap = moveCard(taskMap, task, fromLane, toLane)
     try {
       await patchTask(task.name, { lane: toLane })
@@ -57,7 +66,7 @@
       }
     } catch (e: any) {
       // Revert
-      taskMap = moveCard(taskMap, { ...task, lane: toLane }, toLane, fromLane)
+      taskMap = moveCard(taskMap, task, toLane, fromLane)
       toast = e.message ?? 'Move failed'
       setTimeout(() => (toast = ''), 3000)
     }

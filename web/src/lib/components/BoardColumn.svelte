@@ -31,9 +31,7 @@
     const raw = e.dataTransfer?.getData('application/taipir-task')
     if (!raw) return
     const task: Task = JSON.parse(raw)
-    if (task.lane !== lane) {
-      oncardmove?.({ task, toLane: lane })
-    }
+    oncardmove?.({ task, toLane: lane })
   }
 </script>
 
