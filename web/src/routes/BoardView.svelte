@@ -1,16 +1,16 @@
 <script lang="ts">
-  import { onMount, createEventDispatcher } from 'svelte'
+  import { onMount } from 'svelte'
   import { getLanes, listTasks, patchTask } from '../lib/api'
   import type { Task } from '../lib/api'
   import { BoardColumn, Spinner } from '../lib/components'
 
-  const dispatch = createEventDispatcher<{ select: Task }>()
+  let { onselect }: { onselect?: (task: Task) => void } = $props()
 
-  let lanes: string[] = []
-  let taskMap = new Map<string, Task[]>()
-  let loading = true
-  let error = ''
-  let toast = ''
+  let lanes = $state<string[]>([])
+  let taskMap = $state(new Map<string, Task[]>())
+  let loading = $state(true)
+  let error = $state('')
+  let toast = $state('')
 
   onMount(fetchAll)
 
@@ -90,8 +90,8 @@
         <BoardColumn
           {lane}
           tasks={taskMap.get(lane) ?? []}
-          on:cardclick={e => dispatch('select', e.detail)}
-          on:cardmove={e => handleCardMove(e.detail.task, e.detail.toLane)}
+          oncardclick={task => onselect?.(task)}
+          oncardmove={e => handleCardMove(e.task, e.toLane)}
         />
       {/each}
     </div>

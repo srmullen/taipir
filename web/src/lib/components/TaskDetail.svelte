@@ -1,19 +1,17 @@
 <script lang="ts">
-  import { createEventDispatcher } from 'svelte'
   import { marked } from 'marked'
   import DOMPurify from 'dompurify'
   import type { Task } from '../api/types'
   import Button from './Button.svelte'
 
-  export let task: Task
+  let { task, onedit, ondelete, onnavigate }: {
+    task: Task
+    onedit?: (task: Task) => void
+    ondelete?: (task: Task) => void
+    onnavigate?: (name: string) => void
+  } = $props()
 
-  const dispatch = createEventDispatcher<{
-    edit: Task
-    delete: Task
-    navigate: string
-  }>()
-
-  let confirmingDelete = false
+  let confirmingDelete = $state(false)
 
   function renderBody(body?: string): string {
     if (!body) return ''
@@ -22,7 +20,7 @@
   }
 
   function onNavigate(name?: string) {
-    if (name) dispatch('navigate', name)
+    if (name) onnavigate?.(name)
   }
 
   const META_FIELDS: { key: keyof Task; label: string }[] = [
@@ -53,13 +51,13 @@
       {/if}
     </div>
     <div class="header-actions">
-      <Button variant="secondary" on:click={() => dispatch('edit', task)}>Edit</Button>
+      <Button variant="secondary" onclick={() => onedit?.(task)}>Edit</Button>
       {#if !confirmingDelete}
-        <Button variant="danger" on:click={() => (confirmingDelete = true)}>Delete</Button>
+        <Button variant="danger" onclick={() => (confirmingDelete = true)}>Delete</Button>
       {:else}
         <span class="confirm-msg">Are you sure? This cannot be undone.</span>
-        <Button variant="danger" on:click={() => { confirmingDelete = false; dispatch('delete', task) }}>Confirm</Button>
-        <Button variant="secondary" on:click={() => (confirmingDelete = false)}>Cancel</Button>
+        <Button variant="danger" onclick={() => { confirmingDelete = false; ondelete?.(task) }}>Confirm</Button>
+        <Button variant="secondary" onclick={() => (confirmingDelete = false)}>Cancel</Button>
       {/if}
     </div>
   </div>
@@ -83,14 +81,14 @@
       {#if task.parent}
         <div class="link-row">
           <span class="link-label">Parent:</span>
-          <button class="link-btn" on:click={() => onNavigate(task.parent)}>{task.parent}</button>
+          <button class="link-btn" onclick={() => onNavigate(task.parent)}>{task.parent}</button>
         </div>
       {/if}
       {#if task.depends_on}
         <div class="link-row">
           <span class="link-label">Depends on:</span>
           {#each splitLinks(task.depends_on) as name}
-            <button class="link-btn" on:click={() => onNavigate(name)}>{name}</button>
+            <button class="link-btn" onclick={() => onNavigate(name)}>{name}</button>
           {/each}
         </div>
       {/if}
@@ -98,7 +96,7 @@
         <div class="link-row">
           <span class="link-label">Related:</span>
           {#each splitLinks(task.related) as name}
-            <button class="link-btn" on:click={() => onNavigate(name)}>{name}</button>
+            <button class="link-btn" onclick={() => onNavigate(name)}>{name}</button>
           {/each}
         </div>
       {/if}

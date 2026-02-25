@@ -3,7 +3,7 @@ name: frontend-playwright-cicd
 description: Add a Playwright E2E test step to the CI workflow so tests run on every push.
 lane: backlog
 tags: frontend, svelte, testing, cicd
-created-at: 2026-02-24
+created-at: "2026-02-24"
 created-by: Claude
 parent: frontend-playwright-setup
 ---

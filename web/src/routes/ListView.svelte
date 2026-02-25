@@ -1,25 +1,33 @@
 <script lang="ts">
-  import { onMount, createEventDispatcher } from 'svelte'
+  import { onMount } from 'svelte'
   import { getLanes, listTasks } from '../lib/api'
   import type { Task, TaskListFilters } from '../lib/api'
   import { Spinner } from '../lib/components'
 
-  const dispatch = createEventDispatcher<{ select: Task }>()
+  let { onselect }: { onselect?: (task: Task) => void } = $props()
 
-  let tasks: Task[] = []
-  let lanes: string[] = []
-  let loading = true
-  let error = ''
+  let tasks = $state<Task[]>([])
+  let lanes = $state<string[]>([])
+  let loading = $state(true)
+  let error = $state('')
 
-  let laneFilter = ''
-  let statusFilter = ''
-  let assignedFilter = ''
-  let priorityFilter = ''
+  let laneFilter     = $state('')
+  let statusFilter   = $state('')
+  let assignedFilter = $state('')
+  let priorityFilter = $state('')
 
-  let sortCol: keyof Task = 'created_at'
-  let sortAsc = false
+  let sortCol = $state<keyof Task>('created_at')
+  let sortAsc = $state(false)
 
-  let debounceTimer: ReturnType<typeof setTimeout>
+  let debounceTimer = $state<ReturnType<typeof setTimeout> | undefined>(undefined)
+
+  let sorted = $derived([...tasks].sort((a, b) => {
+    const av = a[sortCol] ?? ''
+    const bv = b[sortCol] ?? ''
+    return sortAsc
+      ? String(av).localeCompare(String(bv))
+      : String(bv).localeCompare(String(av))
+  }))
 
   onMount(async () => {
     try {
@@ -63,14 +71,6 @@
     }
   }
 
-  $: sorted = [...tasks].sort((a, b) => {
-    const av = a[sortCol] ?? ''
-    const bv = b[sortCol] ?? ''
-    return sortAsc
-      ? String(av).localeCompare(String(bv))
-      : String(bv).localeCompare(String(av))
-  })
-
   const COLS: { key: keyof Task; label: string }[] = [
     { key: 'name',       label: 'Name' },
     { key: 'lane',       label: 'Lane' },
@@ -83,14 +83,14 @@
 
 <div class="list-view">
   <div class="filter-bar">
-    <select bind:value={laneFilter} on:change={fetchTasks}>
+    <select bind:value={laneFilter} onchange={fetchTasks}>
       <option value="">All lanes</option>
       {#each lanes as lane}
         <option value={lane}>{lane}</option>
       {/each}
     </select>
 
-    <select bind:value={priorityFilter} on:change={fetchTasks}>
+    <select bind:value={priorityFilter} onchange={fetchTasks}>
       <option value="">All priorities</option>
       <option value="high">high</option>
       <option value="medium">medium</option>
@@ -101,14 +101,14 @@
       type="text"
       placeholder="Status…"
       bind:value={statusFilter}
-      on:input={onFilterChange}
+      oninput={onFilterChange}
     />
 
     <input
       type="text"
       placeholder="Assigned…"
       bind:value={assignedFilter}
-      on:input={onFilterChange}
+      oninput={onFilterChange}
     />
   </div>
 
@@ -123,7 +123,7 @@
           {#each COLS as col}
             <th
               class:sorted={sortCol === col.key}
-              on:click={() => toggleSort(col.key)}
+              onclick={() => toggleSort(col.key)}
             >
               {col.label}
               {#if sortCol === col.key}
@@ -140,7 +140,7 @@
           <tr><td colspan={COLS.length} class="center muted">No tasks found.</td></tr>
         {:else}
           {#each sorted as task}
-            <tr on:click={() => dispatch('select', task)}>
+            <tr onclick={() => onselect?.(task)}>
               <td class="name-cell">{task.name}</td>
               <td>{task.lane}</td>
               <td>{task.status ?? ''}</td>

@@ -1,7 +1,8 @@
 ---
 name: frontend-svelte-use-runes-taskdetail
 description: Migrate TaskDetail.svelte to Svelte 5 runes, replacing createEventDispatcher with callback props.
-lane: todo
+lane: done
+status: complete
 tags: frontend
 created-at: "2026-02-25"
 created-by: Claude

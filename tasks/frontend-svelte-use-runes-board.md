@@ -1,7 +1,8 @@
 ---
 name: frontend-svelte-use-runes-board
 description: Migrate BoardColumn.svelte and BoardView.svelte to Svelte 5 runes, updating the event dispatch chain.
-lane: todo
+lane: done
+status: complete
 tags: frontend
 created-at: "2026-02-25"
 created-by: Claude

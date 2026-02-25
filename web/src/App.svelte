@@ -6,19 +6,24 @@
   import ListView from './routes/ListView.svelte'
   import { TaskDetail, TaskForm, Button } from './lib/components'
 
-  let view: 'board' | 'list' = 'board'
-  let selectedTask: Task | null = null
-  let editingTask: Task | null = null
-  let showForm = false
-  let lanes: string[] = []
+  let view = $state<'board' | 'list'>('board')
+  let selectedTask = $state<Task | null>(null)
+  let editingTask = $state<Task | null>(null)
+  let showForm = $state(false)
+  let lanes = $state<string[]>([])
 
-  let boardRef: BoardView
-  let listRef: ListView
+  let boardRef = $state<BoardView>(null!)
+  let listRef = $state<ListView>(null!)
 
   onMount(async () => {
     try {
       lanes = await getLanes()
     } catch {}
+  })
+
+  $effect(() => {
+    window.addEventListener('keydown', onKeydown)
+    return () => window.removeEventListener('keydown', onKeydown)
   })
 
   function openCreate() {
@@ -31,21 +36,19 @@
     editingTask = null
   }
 
-  async function onFormSaved(e: CustomEvent<Task>) {
-    const saved = e.detail
+  async function onFormSaved(saved: Task) {
     showForm = false
     editingTask = null
     selectedTask = saved
     await refresh()
   }
 
-  async function onEdit(e: CustomEvent<Task>) {
-    editingTask = e.detail
+  async function onEdit(task: Task) {
+    editingTask = task
     showForm = true
   }
 
-  async function onDelete(e: CustomEvent<Task>) {
-    const task = e.detail
+  async function onDelete(task: Task) {
     try {
       await deleteTask(task.name)
     } catch {}
@@ -53,14 +56,14 @@
     await refresh()
   }
 
-  async function onNavigate(e: CustomEvent<string>) {
+  async function onNavigate(name: string) {
     try {
-      selectedTask = await getTask(e.detail)
+      selectedTask = await getTask(name)
     } catch {}
   }
 
-  function onSelect(e: CustomEvent<Task>) {
-    selectedTask = e.detail
+  function onSelect(task: Task) {
+    selectedTask = task
   }
 
   async function refresh() {
@@ -76,36 +79,34 @@
   }
 </script>
 
-<svelte:window on:keydown={onKeydown} />
-
 <header class="app-header">
   <span class="app-title">taipir</span>
   <div class="view-toggle">
-    <button class:active={view === 'board'} on:click={() => { view = 'board'; refresh() }}>Board</button>
-    <button class:active={view === 'list'}  on:click={() => { view = 'list';  refresh() }}>List</button>
+    <button class:active={view === 'board'} onclick={() => { view = 'board'; refresh() }}>Board</button>
+    <button class:active={view === 'list'}  onclick={() => { view = 'list';  refresh() }}>List</button>
   </div>
-  <Button variant="primary" on:click={openCreate}>+ New Task</Button>
+  <Button variant="primary" onclick={openCreate}>+ New Task</Button>
 </header>
 
 <div class="app-body">
   <div class="main-content">
     {#if view === 'board'}
-      <BoardView bind:this={boardRef} on:select={onSelect} />
+      <BoardView bind:this={boardRef} onselect={onSelect} />
     {:else}
-      <ListView bind:this={listRef} on:select={onSelect} />
+      <ListView bind:this={listRef} onselect={onSelect} />
     {/if}
   </div>
 
   {#if selectedTask}
-    <!-- svelte-ignore a11y-click-events-have-key-events -->
-    <!-- svelte-ignore a11y-no-static-element-interactions -->
-    <div class="panel-backdrop" on:click|self={() => (selectedTask = null)}>
+    <!-- svelte-ignore a11y_click_events_have_key_events -->
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div class="panel-backdrop" onclick={e => { if (e.target === e.currentTarget) selectedTask = null }}>
       <aside class="detail-panel">
         <TaskDetail
           task={selectedTask}
-          on:edit={onEdit}
-          on:delete={onDelete}
-          on:navigate={onNavigate}
+          onedit={onEdit}
+          ondelete={onDelete}
+          onnavigate={onNavigate}
         />
       </aside>
     </div>
@@ -113,17 +114,17 @@
 </div>
 
 {#if showForm}
-  <!-- svelte-ignore a11y-click-events-have-key-events -->
-  <!-- svelte-ignore a11y-no-static-element-interactions -->
-  <div class="modal-overlay" on:click|self={closeModal}>
+  <!-- svelte-ignore a11y_click_events_have_key_events -->
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div class="modal-overlay" onclick={e => { if (e.target === e.currentTarget) closeModal() }}>
     <div class="modal">
       <h2 class="modal-title">{editingTask ? 'Edit Task' : 'New Task'}</h2>
       <TaskForm
         initial={editingTask ?? {}}
         {lanes}
         mode={editingTask ? 'edit' : 'create'}
-        on:saved={onFormSaved}
-        on:cancel={closeModal}
+        onsaved={onFormSaved}
+        oncancel={closeModal}
       />
     </div>
   </div>

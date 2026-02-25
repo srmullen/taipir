@@ -2,8 +2,10 @@
   import type { Task } from '../api/types'
   import Badge from './Badge.svelte'
 
-  export let task: Task
-  export let onClick: () => void = () => {}
+  let { task, onClick = () => {} }: {
+    task: Task
+    onClick?: () => void
+  } = $props()
 
   function priorityColor(p?: string): 'red' | 'yellow' | 'green' | 'default' {
     if (p === 'high')   return 'red'
@@ -13,7 +15,7 @@
   }
 </script>
 
-<div class="card" role="button" tabindex="0" on:click={onClick} on:keydown={e => e.key === 'Enter' && onClick()}>
+<div class="card" role="button" tabindex="0" onclick={onClick} onkeydown={e => e.key === 'Enter' && onClick()}>
   <div class="card-header">
     <span class="card-title">{task.name}</span>
     <Badge label={task.lane} color="blue" />

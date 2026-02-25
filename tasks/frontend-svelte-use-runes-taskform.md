@@ -1,7 +1,8 @@
 ---
 name: frontend-svelte-use-runes-taskform
 description: Migrate TaskForm.svelte to Svelte 5 runes, converting all form state and event dispatchers.
-lane: todo
+lane: done
+status: complete
 tags: frontend
 created-at: "2026-02-25"
 created-by: Claude

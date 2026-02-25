@@ -1,17 +1,15 @@
 <script lang="ts">
-  import { createEventDispatcher } from 'svelte'
   import type { Task } from '../api/types'
   import TaskCard from './TaskCard.svelte'
 
-  export let lane: string
-  export let tasks: Task[]
+  let { lane, tasks, oncardclick, oncardmove }: {
+    lane: string
+    tasks: Task[]
+    oncardclick?: (task: Task) => void
+    oncardmove?: (payload: { task: Task; toLane: string }) => void
+  } = $props()
 
-  const dispatch = createEventDispatcher<{
-    cardclick: Task
-    cardmove: { task: Task; toLane: string }
-  }>()
-
-  let dragOver = false
+  let dragOver = $state(false)
 
   function onDragStart(e: DragEvent, task: Task) {
     e.dataTransfer?.setData('text/plain', task.name)
@@ -34,7 +32,7 @@
     if (!raw) return
     const task: Task = JSON.parse(raw)
     if (task.lane !== lane) {
-      dispatch('cardmove', { task, toLane: lane })
+      oncardmove?.({ task, toLane: lane })
     }
   }
 </script>
@@ -44,9 +42,9 @@
   class:drag-over={dragOver}
   role="list"
   data-lane={lane}
-  on:dragover={onDragOver}
-  on:dragleave={onDragLeave}
-  on:drop={onDrop}
+  ondragover={onDragOver}
+  ondragleave={onDragLeave}
+  ondrop={onDrop}
 >
   <div class="column-header">
     <span class="lane-name">{lane}</span>
@@ -57,9 +55,9 @@
       <div
         role="listitem"
         draggable="true"
-        on:dragstart={e => onDragStart(e, task)}
+        ondragstart={e => onDragStart(e, task)}
       >
-        <TaskCard {task} onClick={() => dispatch('cardclick', task)} />
+        <TaskCard {task} onClick={() => oncardclick?.(task)} />
       </div>
     {/each}
   </div>

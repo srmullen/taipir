@@ -1,7 +1,8 @@
 ---
 name: frontend-svelte-use-runes-listview
 description: Migrate ListView.svelte to Svelte 5 runes, including the reactive sort expression.
-lane: todo
+lane: done
+status: complete
 tags: frontend
 created-at: "2026-02-25"
 created-by: Claude

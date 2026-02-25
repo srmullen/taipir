@@ -1,34 +1,41 @@
 <script lang="ts">
-  import { createEventDispatcher } from 'svelte'
   import { createTask, patchTask } from '../api'
   import type { Task, PatchTaskRequest } from '../api'
   import Button from './Button.svelte'
   import Spinner from './Spinner.svelte'
 
-  export let initial: Partial<Task> = {}
-  export let lanes: string[] = []
-  export let mode: 'create' | 'edit' = 'create'
-
-  const dispatch = createEventDispatcher<{ saved: Task; cancel: void }>()
+  let {
+    initial = {},
+    lanes = [],
+    mode = 'create',
+    onsaved,
+    oncancel,
+  }: {
+    initial?: Partial<Task>
+    lanes?: string[]
+    mode?: 'create' | 'edit'
+    onsaved?: (task: Task) => void
+    oncancel?: () => void
+  } = $props()
 
   // Form fields
-  let name       = initial.name        ?? ''
-  let lane       = initial.lane        ?? (lanes[0] ?? '')
-  let description = initial.description ?? ''
-  let status     = initial.status      ?? ''
-  let priority   = initial.priority    ?? ''
-  let tags       = initial.tags        ?? ''
-  let assigned_to = initial.assigned_to ?? ''
-  let estimate   = initial.estimate    ?? ''
-  let due_date   = initial.due_date    ?? ''
-  let parent     = initial.parent      ?? ''
-  let depends_on = initial.depends_on  ?? ''
-  let related    = initial.related     ?? ''
-  let body       = initial.body        ?? ''
+  let name        = $state(initial.name        ?? '')
+  let lane        = $state(initial.lane        ?? (lanes[0] ?? ''))
+  let description = $state(initial.description ?? '')
+  let status      = $state(initial.status      ?? '')
+  let priority    = $state(initial.priority    ?? '')
+  let tags        = $state(initial.tags        ?? '')
+  let assigned_to = $state(initial.assigned_to ?? '')
+  let estimate    = $state(initial.estimate    ?? '')
+  let due_date    = $state(initial.due_date    ?? '')
+  let parent      = $state(initial.parent      ?? '')
+  let depends_on  = $state(initial.depends_on  ?? '')
+  let related     = $state(initial.related     ?? '')
+  let body        = $state(initial.body        ?? '')
 
-  let submitting = false
-  let nameError = ''
-  let apiError = ''
+  let submitting = $state(false)
+  let nameError  = $state('')
+  let apiError   = $state('')
 
   function optStr(val: string): string | undefined {
     return val.trim() || undefined
@@ -83,7 +90,7 @@
         if (body        !== (initial.body        ?? '')) patch.body        = optStr(body) ?? null
         saved = await patchTask(initial.name!, patch)
       }
-      dispatch('saved', saved)
+      onsaved?.(saved)
     } catch (e: any) {
       apiError = e.message ?? 'An error occurred'
     } finally {
@@ -92,7 +99,7 @@
   }
 </script>
 
-<form class="task-form" on:submit|preventDefault={onSubmit}>
+<form class="task-form" onsubmit={e => { e.preventDefault(); onSubmit() }}>
   {#if apiError}
     <div class="error-banner">{apiError}</div>
   {/if}
@@ -177,7 +184,7 @@
       {#if submitting}<Spinner />{/if}
       {mode === 'create' ? 'Create' : 'Save'}
     </Button>
-    <Button variant="secondary" on:click={() => dispatch('cancel')}>Cancel</Button>
+    <Button variant="secondary" onclick={() => oncancel?.()}>Cancel</Button>
   </div>
 </form>
 

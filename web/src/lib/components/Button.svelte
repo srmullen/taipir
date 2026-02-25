@@ -1,16 +1,28 @@
 <script lang="ts">
-  export let variant: 'primary' | 'secondary' | 'danger' = 'primary'
-  export let disabled: boolean = false
-  export let type: 'button' | 'submit' = 'button'
+  import type { Snippet } from 'svelte'
+
+  let {
+    variant = 'primary',
+    disabled = false,
+    type = 'button',
+    onclick,
+    children,
+  }: {
+    variant?: 'primary' | 'secondary' | 'danger'
+    disabled?: boolean
+    type?: 'button' | 'submit'
+    onclick?: (e: MouseEvent) => void
+    children?: Snippet
+  } = $props()
 </script>
 
 <button
   {type}
   {disabled}
   class="btn btn-{variant}"
-  on:click
+  {onclick}
 >
-  <slot />
+  {@render children?.()}
 </button>
 
 <style>

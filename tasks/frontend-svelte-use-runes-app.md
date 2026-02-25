@@ -1,7 +1,8 @@
 ---
 name: frontend-svelte-use-runes-app
 description: Migrate App.svelte to Svelte 5 runes after all child components have been updated.
-lane: todo
+lane: done
+status: complete
 tags: frontend
 created-at: "2026-02-25"
 created-by: Claude

@@ -1,6 +1,8 @@
 <script lang="ts">
-  export let label: string
-  export let color: 'default' | 'red' | 'yellow' | 'green' | 'blue' = 'default'
+  let { label, color = 'default' }: {
+    label: string
+    color?: 'default' | 'red' | 'yellow' | 'green' | 'blue'
+  } = $props()
 </script>
 
 <span class="badge badge-{color}">{label}</span>
