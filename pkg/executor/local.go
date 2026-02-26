@@ -14,7 +14,7 @@ import (
 // LocalExecutor runs a task by invoking a shell script on the local machine.
 type LocalExecutor struct {
 	// ScriptDir is the directory containing the run script.
-	// Defaults to ".taipir/executors/local" relative to the working directory.
+	// Defaults to "taipir/executors/local" relative to the working directory.
 	ScriptDir string
 
 	// DoneLane is the lane to move the task to on success.
@@ -67,7 +67,7 @@ func (e *LocalExecutor) Execute(ctx context.Context, t *task.Task) (Result, erro
 func (e *LocalExecutor) findScript() (string, error) {
 	dir := e.ScriptDir
 	if dir == "" {
-		dir = filepath.Join(".taipir", "executors", "local")
+		dir = filepath.Join("taipir", "executors", "local")
 	}
 
 	candidates := []string{filepath.Join(dir, "run.sh")}
