@@ -1,0 +1,83 @@
+import type { Page } from '@playwright/test'
+import type { Task } from '../../src/lib/api/types'
+import { mockTasks, mockLanes } from '../fixtures/tasks'
+
+interface MockOptions {
+  tasks?: Task[]
+  lanes?: string[]
+}
+
+export async function setupApiMocks(page: Page, opts: MockOptions = {}) {
+  const tasks = opts.tasks ?? mockTasks
+  const lanes = opts.lanes ?? mockLanes
+
+  await page.route(/\/api\//, async route => {
+    const url = new URL(route.request().url())
+    const method = route.request().method()
+    const { pathname } = url
+
+    if (pathname === '/api/lanes') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ lanes }),
+      })
+    }
+
+    if (pathname === '/api/tasks') {
+      if (method === 'GET') {
+        const laneParam = url.searchParams.get('lane')
+        const assignedParam = url.searchParams.get('assigned')
+        const priorityParam = url.searchParams.get('priority')
+        const statusParam = url.searchParams.get('status')
+        let filtered = tasks
+        if (laneParam) filtered = filtered.filter(t => t.lane === laneParam)
+        if (assignedParam) filtered = filtered.filter(t => t.assigned_to === assignedParam)
+        if (priorityParam) filtered = filtered.filter(t => t.priority === priorityParam)
+        if (statusParam) filtered = filtered.filter(t => t.status === statusParam)
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ tasks: filtered }),
+        })
+      }
+      if (method === 'POST') {
+        const body = JSON.parse(route.request().postData() ?? '{}')
+        const newTask: Task = { ...tasks[0], ...body }
+        return route.fulfill({
+          status: 201,
+          contentType: 'application/json',
+          body: JSON.stringify(newTask),
+        })
+      }
+    }
+
+    if (pathname.startsWith('/api/tasks/')) {
+      const name = decodeURIComponent(pathname.slice('/api/tasks/'.length))
+      if (method === 'GET') {
+        const task = tasks.find(t => t.name === name)
+        if (task) {
+          return route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify(task),
+          })
+        }
+        return route.fulfill({ status: 404, body: JSON.stringify({ error: 'not found' }) })
+      }
+      if (method === 'DELETE') {
+        return route.fulfill({ status: 204 })
+      }
+      if (method === 'PATCH' || method === 'PUT') {
+        const task = tasks.find(t => t.name === name) ?? tasks[0]
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(task),
+        })
+      }
+    }
+
+    return route.continue()
+  })
+}

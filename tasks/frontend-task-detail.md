@@ -1,7 +1,8 @@
 ---
 name: frontend-task-detail
 description: Read-only task detail panel showing all task fields, rendered Markdown body, and links to parent/related tasks.
-lane: todo
+lane: done
+status: complete
 tags: frontend, svelte
 created-at: 2026-02-24
 created-by: Claude

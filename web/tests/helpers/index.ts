@@ -1,0 +1,1 @@
+export { setupApiMocks } from './api'

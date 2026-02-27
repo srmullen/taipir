@@ -1,7 +1,8 @@
 ---
 name: frontend-app-shell
 description: App shell composing all views — header with board/list toggle, slide-in detail panel, create/edit modal, and delete wiring.
-lane: todo
+lane: done
+status: complete
 tags: frontend, svelte
 created-at: 2026-02-24
 created-by: Claude

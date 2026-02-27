@@ -1,7 +1,8 @@
 ---
 name: frontend-shared-components
 description: TaskCard and shared UI primitives (Badge, Button, Spinner) used by both list and board views.
-lane: todo
+lane: done
+status: complete
 tags: frontend, svelte
 created-at: 2026-02-24
 created-by: Claude

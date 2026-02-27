@@ -1,7 +1,8 @@
 ---
 name: frontend-task-forms
 description: Create and edit task forms covering all frontmatter fields, wired to POST and PATCH endpoints.
-lane: todo
+lane: done
+status: complete
 tags: frontend, svelte
 created-at: 2026-02-24
 created-by: Claude
