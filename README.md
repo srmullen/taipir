@@ -85,6 +85,16 @@ go test ./...
 
 - May need an mcp server for updating tasks. At least if the tasks are kept in a different repo.
 
-# FIXME
+## FIXME
 
-- Link validation does not appear to be working. Show a warning with "build". Does not warn with "sync"
+## Actor model
+
+An actor has its own internal, encapsulated state that can only be updated by the actor itself. An actor my choose to update its internal state in response to a message it recieves, but it cannot be updated by any other entity. Messages are sent and recieved asynchronously. That means that each actor is an individual process. This is something that should be separate from taipir.
+
+Central orchestrator / message bus? NATS?
+
+Need to make a POC with state machines running on NATS. done!
+
+taipir is a configurable task manager that an agent can use to understand what it needs to work on. All tasks are stored in version control.
+
+How can a task board be represented as a FSM?
