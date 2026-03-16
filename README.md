@@ -97,4 +97,4 @@ Need to make a POC with state machines running on NATS. done!
 
 taipir is a configurable task manager that an agent can use to understand what it needs to work on. All tasks are stored in version control.
 
-How can a task board be represented as a FSM?
+
