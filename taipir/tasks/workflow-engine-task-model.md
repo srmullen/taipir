@@ -1,7 +1,8 @@
 ---
 name: workflow-engine-task-model
 description: Update task frontmatter and markdown structure — replace `lane` with `state`, add `type` and `verify` fields, add structured Agent Log section.
-lane: todo
+lane: done
+status: complete
 tags: task-model, statecharts, workflow
 created-at: 2026-03-16
 created-by: Claude

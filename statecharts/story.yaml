@@ -1,0 +1,65 @@
+version: "1"
+
+display:
+  columns: [backlog, in-progress, review, done]
+
+states:
+  backlog:
+    display: backlog
+    on:
+      START:
+        target: in-progress
+
+  in-progress:
+    display: in-progress
+    on:
+      SUBMIT:
+        target: review
+
+  review:
+    display: review
+    type: parallel
+    states:
+      code-review:
+        initial: pending
+        states:
+          pending:
+            on:
+              APPROVE:
+                target: approved
+              REJECT:
+                target: rejected
+          approved:
+            type: final
+          rejected:
+            type: final
+      qa:
+        initial: pending
+        states:
+          pending:
+            on:
+              PASS:
+                target: passed
+              FAIL:
+                target: failed
+          passed:
+            type: final
+          failed:
+            type: final
+    on:
+      # Fires when all parallel regions reach a final state and both approved
+      ALL_DONE:
+        target: done
+        guard:
+          type: command
+          run: "{{task.verify}}"
+      ANY_REJECT:
+        target: in-progress
+
+  done:
+    display: done
+    type: final
+
+  cancelled:
+    display: done
+    type: final

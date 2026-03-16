@@ -1,7 +1,8 @@
 ---
 name: workflow-engine-state-api
 description: Wire the statechart engine into the HTTP API — accept transition events via a new endpoint, evaluate the statechart, persist the new state, and publish results to the EventBus.
-lane: todo
+lane: done
+status: complete
 tags: api, statecharts, events, workflow
 created-at: 2026-03-16
 created-by: Claude

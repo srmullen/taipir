@@ -1,7 +1,8 @@
 ---
 name: workflow-engine-statechart-executor
 description: Implement the statechart execution engine — given a current state and an event, compute the next state(s), evaluate guards, and collect actions.
-lane: todo
+lane: done
+status: complete
 tags: statecharts, workflow
 created-at: 2026-03-16
 created-by: Claude

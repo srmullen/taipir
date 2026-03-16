@@ -1,7 +1,8 @@
 ---
 name: workflow-engine-event-bus
 description: Define the EventBus Go interface and an in-memory implementation for use in tests and single-process deployments.
-lane: todo
+lane: done
+status: complete
 tags: events, nats, workflow
 created-at: 2026-03-16
 created-by: Claude

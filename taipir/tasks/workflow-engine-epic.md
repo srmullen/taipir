@@ -1,7 +1,8 @@
 ---
 name: workflow-engine-epic
 description: Replace lane-based task state with declarative statecharts, NATS messaging, and automated verification — making Taipir a configurable workflow engine for agents and humans.
-lane: todo
+lane: done
+status: complete
 tags: epic, architecture, statecharts, nats, workflow
 created-at: 2026-03-16
 created-by: srmullen
@@ -175,3 +176,51 @@ Agents append to the Agent Log. They never overwrite prior entries. State transi
 - Replacing Git as the storage mechanism for task definitions and agent logs
 - A visual statechart editor (the YAML files are the authoring surface)
 - Multi-tenancy or per-user NATS namespacing
+
+---
+
+## Execution Report
+
+**Date:** 2026-03-16
+
+### Changes
+
+- `statecharts/story.yaml`: Canonical example statechart with parallel review states (code-review + QA) and a command guard on the done transition.
+- `statecharts/default.yaml`: Simple linear default statechart (backlog → in-progress → review → done).
+- `statecharts/README.md`: Full schema reference including state types, transitions, guards, actions, and NATS subject conventions.
+- `pkg/task/task.go`: Added `Type`, `State`, and `Verify` fields to the `Task` struct. `Parse()` now back-fills `State` from `Lane` for legacy files. `Format()` writes `state:` for tasks with a statechart state, `lane:` as fallback for legacy files. `Validate()` accepts either `state` or `lane`.
+- `pkg/config/config.go`: Added `TaskTypes map[string]string`, `NATSConfig`, `AgentConfig`, and `Agents []AgentConfig` to `Config`. Added `StatechartPath()` helper. Defaults include `"default" → "statecharts/default.yaml"` and NATS at `nats://localhost:4222`.
+- `pkg/bus/bus.go`: `EventBus` interface (Publish/Subscribe with wildcard support).
+- `pkg/bus/event.go`: `TaskEvent` struct and `EventType` constants; NATS subject scheme documented.
+- `pkg/bus/memory.go`: `MemoryBus` in-memory implementation with NATS-style `*` / `>` wildcard matching.
+- `pkg/bus/memory_test.go`: Tests for publish/subscribe, wildcard matching, and subscription cancellation.
+- `pkg/bus/nats.go`: `NATSBus` NATS+JetStream adapter satisfying `EventBus`; auto-reconnect, `EnsureStream`, durable consumers.
+- `pkg/bus/nats_test.go`: Integration test (build tag `integration`) for end-to-end NATS publish/receive.
+- `pkg/statechart/schema.go`: Go structs mirroring the YAML statechart schema.
+- `pkg/statechart/loader.go`: `Load()` reads and validates statechart YAML files; `Validate()` checks targets, guard types, action types, and structural invariants.
+- `pkg/statechart/loader_test.go`: Tests covering story.yaml loading, unknown targets, unsupported guard types, and minimal final-state statecharts.
+- `pkg/statechart/machine.go`: `Machine.Send()` drives state transitions for simple, parallel, and final states; evaluates command guards with template interpolation; collects actions.
+- `pkg/statechart/machine_test.go`: Tests for linear transitions, unknown events, passing/failing command guards, parallel sub-state routing, and template interpolation.
+- `pkg/server/server.go`: Added `Bus bus.EventBus`, `statechartCache sync.Map` to `Server`. `New()` accepts a bus (nil → MemoryBus). Added `StartAgents()` to subscribe declarative agents from config. Added `POST /api/tasks/{name}/events` route.
+- `pkg/server/handlers.go`: Added `handleTaskEvent` handler — loads statechart, evaluates transition, persists new state, publishes TaskEvent, executes actions asynchronously.
+- `pkg/server/types.go`: Added `Type`, `State`, `Verify` to `TaskResponse`; added `SendEventRequest` and `SendEventResponse`.
+- `pkg/store/sqlite/sqlite.go`: `toUpsertParams` now uses `State` (falls back to `Lane`) for the DB lane column. `fromRow` populates both `Lane` and `State` from DB.
+- `cmd/server.go`: Wires `NATSBus` (with fallback to `MemoryBus`) and calls `StartAgents()` on server startup.
+- `cmd/notify.go`: New `taipir notify <task> <event>` command; publishes to NATS or falls back to HTTP API.
+- `cmd/root.go`: Registered `newNotifyCmd()`.
+- `go.mod` / `go.sum`: Added `github.com/nats-io/nats.go`; upgraded Go toolchain to 1.24.
+
+### Decisions & Trade-offs
+
+- **`Lane` kept in sync with `State`**: The DB schema still uses a `lane TEXT NOT NULL` column. Rather than a schema migration, `State` is written to the `lane` column and `fromRow` back-populates both fields. This avoids a breaking migration while keeping the existing `--lane` filter working.
+- **Format() prefers `state:` over `lane:`**: For tasks that have a `State` set (new/updated via the workflow engine), `Format()` emits `state:` frontmatter. Legacy tasks with only `Lane` still get `lane:` so old tooling and file watchers continue to work.
+- **Statechart cache per server process**: Statecharts are cached by file path in a `sync.Map`. This avoids re-reading on every request without requiring file-watching complexity.
+- **Command guard only in executor; event guards deferred**: `machine.Send()` evaluates `command`-type guards synchronously. `event`-type guards (waiting for a NATS message) are not evaluated in the machine — the task description notes they are handled by the server layer waiting for a NATS message. This layer is not yet fully wired; event guards will silently pass through.
+- **NATS `go.mod` upgrade**: `github.com/nats-io/nats.go@v1.49.0` requires Go ≥ 1.24; `go.mod` was upgraded from 1.23.4 → 1.24.0.
+
+### Follow-up Tasks
+
+- `workflow-engine-event-guard`: Implement event-type guards — server waits for a NATS acknowledgment before completing a transition to a guarded state.
+- `workflow-engine-parallel-completion`: Implement full parallel state completion tracking — detect when all sub-regions are in final states and auto-fire `ALL_DONE` or `ANY_REJECT` events on the parent parallel state.
+- `workflow-engine-db-migration`: Add `state` and `type` columns to the SQLite schema to avoid overloading the `lane` column; provide a migration path.
+- `workflow-engine-server-test-events`: Add server integration tests covering the `POST /api/tasks/{name}/events` endpoint (state transition, guard failure, unknown task).

@@ -27,7 +27,7 @@ func newTestServer(t *testing.T) (*Server, string) {
 		DBPath:   ":memory:",
 		Lanes:    config.DefaultLanes,
 	}
-	return New(cfg, s), dir
+	return New(cfg, s, nil), dir
 }
 
 func do(t *testing.T, srv *Server, method, path, body string) *httptest.ResponseRecorder {

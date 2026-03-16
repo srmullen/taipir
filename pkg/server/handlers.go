@@ -1,15 +1,19 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
+	"os/exec"
 	"os/user"
 	"path/filepath"
 	"strings"
 	"time"
 
+	"srmullen/taipir/pkg/bus"
+	"srmullen/taipir/pkg/statechart"
 	"srmullen/taipir/pkg/task"
 )
 
@@ -292,6 +296,155 @@ func (s *Server) handleDeleteTask(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) handleTaskEvent(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("name")
+
+	// 1. Load the task.
+	t, err := s.store.QueryByName(name)
+	if err != nil {
+		if strings.Contains(err.Error(), "not found") {
+			writeError(w, http.StatusNotFound, fmt.Sprintf("task %q not found", name))
+			return
+		}
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	var req SendEventRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid JSON body")
+		return
+	}
+	if strings.TrimSpace(req.Event) == "" {
+		writeError(w, http.StatusBadRequest, `"event" is required`)
+		return
+	}
+
+	// 2. Resolve the statechart.
+	taskType := t.Type
+	if taskType == "" {
+		taskType = "default"
+	}
+	scPath, ok := s.cfg.StatechartPath(taskType)
+	if !ok {
+		writeError(w, http.StatusInternalServerError, fmt.Sprintf("no statechart configured for task type %q", taskType))
+		return
+	}
+	// Resolve relative path from config base dir (tasks dir parent).
+	if !filepath.IsAbs(scPath) {
+		scPath = filepath.Join(filepath.Dir(s.cfg.TasksDir), scPath)
+	}
+
+	sc, err := s.loadStatechart(scPath)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, fmt.Sprintf("loading statechart: %v", err))
+		return
+	}
+
+	// 3. Build template vars.
+	taskVars := map[string]string{
+		"task.name":     t.Name,
+		"task.state":    t.State,
+		"task.type":     t.Type,
+		"task.verify":   t.Verify,
+		"task.assigned": t.AssignedTo,
+	}
+
+	// 4. Evaluate the transition.
+	m := statechart.NewMachine(sc)
+	fromState := t.State
+	result := m.Send(r.Context(), fromState, req.Event, taskVars)
+
+	evt := bus.TaskEvent{
+		TaskName:  name,
+		FromState: fromState,
+		ToState:   result.NextState,
+		Trigger:   req.Event,
+		Timestamp: time.Now().UTC(),
+	}
+
+	if !result.Accepted {
+		evt.Type = bus.EventTaskTransitionRejected
+		evt.Error = result.GuardError
+		publishEvent(r.Context(), s.bus, "taipir.tasks."+name+".state", evt)
+		writeJSON(w, http.StatusUnprocessableEntity, SendEventResponse{
+			Task:     name,
+			From:     fromState,
+			Accepted: false,
+			Error:    result.GuardError,
+		})
+		return
+	}
+
+	// 5. Persist the new state.
+	// Re-read the full file so we preserve BodyMD.
+	full, err := task.ParseFile(t.FilePath)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to read task file")
+		return
+	}
+	full.State = result.NextState
+	full.Lane = result.NextState // keep Lane in sync for backward compat
+
+	if err := os.WriteFile(full.FilePath, []byte(task.Format(*full)), 0644); err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to write task file")
+		return
+	}
+	if err := s.store.Upsert(full); err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to sync task to database")
+		return
+	}
+
+	// 6. Publish state-changed event.
+	evt.Type = bus.EventTaskStateChanged
+	publishEvent(r.Context(), s.bus, "taipir.tasks."+name+".state", evt)
+	// Per-destination-state convenience subject.
+	publishEvent(r.Context(), s.bus, "taipir.tasks."+name+".state."+result.NextState, evt)
+
+	// 7. Execute actions asynchronously.
+	go executeActions(result.Actions, taskVars, s.bus)
+
+	writeJSON(w, http.StatusOK, SendEventResponse{
+		Task:     name,
+		From:     fromState,
+		To:       result.NextState,
+		Accepted: true,
+	})
+}
+
+// publishEvent marshals evt and publishes it to subject, logging on error.
+func publishEvent(ctx context.Context, b bus.EventBus, subject string, evt bus.TaskEvent) {
+	data, err := marshalJSON(evt)
+	if err != nil {
+		return
+	}
+	_ = b.Publish(ctx, subject, data)
+}
+
+// executeActions runs all statechart actions after a transition, non-blocking.
+func executeActions(actions []statechart.Action, taskVars map[string]string, b bus.EventBus) {
+	for _, a := range actions {
+		switch a.Type {
+		case "publish":
+			data := []byte(a.Payload)
+			_ = b.Publish(context.Background(), a.Subject, data)
+		case "run":
+			cmd := exec.CommandContext(context.Background(), "sh", "-c", a.Command)
+			_ = cmd.Run()
+		}
+	}
+}
+
+// marshalJSON encodes v to JSON bytes.
+func marshalJSON(v any) ([]byte, error) {
+	var buf strings.Builder
+	enc := json.NewEncoder(&buf)
+	if err := enc.Encode(v); err != nil {
+		return nil, err
+	}
+	return []byte(buf.String()), nil
 }
 
 // laneValid returns true if lane is in the configured lanes list.

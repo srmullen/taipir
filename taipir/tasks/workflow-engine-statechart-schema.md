@@ -1,7 +1,8 @@
 ---
 name: workflow-engine-statechart-schema
 description: Define the YAML statechart definition format — states, transitions, parallel regions, guards, and actions.
-lane: todo
+lane: done
+status: complete
 tags: architecture, statecharts, workflow
 created-at: 2026-03-16
 created-by: Claude

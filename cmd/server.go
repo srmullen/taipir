@@ -2,8 +2,10 @@ package cmd
 
 import (
 	"fmt"
+	"log"
 	"net/http"
 
+	"srmullen/taipir/pkg/bus"
 	"srmullen/taipir/pkg/server"
 
 	"github.com/spf13/cobra"
@@ -28,7 +30,28 @@ func newServerCmd() *cobra.Command {
 			port, _ := cmd.Flags().GetInt("port")
 			addr := fmt.Sprintf(":%d", port)
 
-			srv := server.New(cfg, s)
+			// Set up EventBus: try NATS, fall back to in-memory.
+			var eventBus bus.EventBus
+			if cfg.NATS.URL != "" {
+				nb, err := bus.NewNATSBus(cfg.NATS.URL)
+				if err != nil {
+					log.Printf("NATS unavailable (%v), falling back to in-memory bus", err)
+					eventBus = bus.NewMemoryBus()
+				} else {
+					if err := nb.EnsureStream(cfg.NATS.Stream, cfg.NATS.Subjects); err != nil {
+						log.Printf("NATS EnsureStream: %v", err)
+					}
+					eventBus = nb
+				}
+			} else {
+				eventBus = bus.NewMemoryBus()
+			}
+
+			srv := server.New(cfg, s, eventBus)
+
+			// Start declarative agent subscriptions from config.
+			cancelAgents := srv.StartAgents()
+			defer cancelAgents()
 
 			fmt.Fprintf(cmd.OutOrStdout(), "Listening on http://localhost%s\n", addr)
 			return http.ListenAndServe(addr, srv)

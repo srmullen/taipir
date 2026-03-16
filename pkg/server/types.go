@@ -6,7 +6,10 @@ import "srmullen/taipir/pkg/task"
 type TaskResponse struct {
 	Name        string `json:"name"`
 	Description string `json:"description,omitempty"`
-	Lane        string `json:"lane"`
+	Type        string `json:"type,omitempty"`
+	State       string `json:"state,omitempty"`
+	Lane        string `json:"lane,omitempty"`
+	Verify      string `json:"verify,omitempty"`
 	Status      string `json:"status,omitempty"`
 	Tags        string `json:"tags,omitempty"`
 	CreatedAt   string `json:"created_at,omitempty"`
@@ -21,6 +24,20 @@ type TaskResponse struct {
 	Related     string `json:"related,omitempty"`
 	FilePath    string `json:"file_path,omitempty"`
 	Body        string `json:"body,omitempty"`
+}
+
+// SendEventRequest is the body for POST /api/tasks/{name}/events.
+type SendEventRequest struct {
+	Event string `json:"event"`
+}
+
+// SendEventResponse is the response from POST /api/tasks/{name}/events.
+type SendEventResponse struct {
+	Task     string `json:"task"`
+	From     string `json:"from,omitempty"`
+	To       string `json:"to,omitempty"`
+	Accepted bool   `json:"accepted"`
+	Error    string `json:"error,omitempty"`
 }
 
 // CreateRequest is the body for POST /api/tasks.
@@ -68,7 +85,10 @@ func taskToResponse(t *task.Task) TaskResponse {
 	return TaskResponse{
 		Name:        t.Name,
 		Description: t.Description,
+		Type:        t.Type,
+		State:       t.State,
 		Lane:        t.Lane,
+		Verify:      t.Verify,
 		Status:      t.Status,
 		Tags:        t.Tags,
 		CreatedAt:   t.CreatedAt,

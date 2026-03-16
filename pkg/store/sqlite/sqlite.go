@@ -225,9 +225,14 @@ func (s *SQLiteStore) Delete(name string) error {
 // --- conversion helpers ---
 
 func toUpsertParams(t *task.Task) db.UpsertTaskParams {
+	// Prefer State (statechart state) as the canonical lane value; fall back to Lane for migration.
+	lane := t.State
+	if lane == "" {
+		lane = t.Lane
+	}
 	return db.UpsertTaskParams{
 		Name:        t.Name,
-		Lane:        t.Lane,
+		Lane:        lane,
 		Description: toNullString(t.Description),
 		Status:      toNullString(t.Status),
 		Tags:        toNullString(t.Tags),
@@ -250,6 +255,7 @@ func fromRow(row db.Task) *task.Task {
 	return &task.Task{
 		Name:        row.Name,
 		Lane:        row.Lane,
+		State:       row.Lane, // DB lane column holds the canonical state
 		Description: nullStr(row.Description),
 		Status:      nullStr(row.Status),
 		Tags:        nullStr(row.Tags),

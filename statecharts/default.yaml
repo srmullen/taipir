@@ -1,0 +1,33 @@
+version: "1"
+
+display:
+  columns: [backlog, in-progress, review, done]
+
+states:
+  backlog:
+    display: backlog
+    on:
+      START:
+        target: in-progress
+
+  in-progress:
+    display: in-progress
+    on:
+      SUBMIT:
+        target: review
+
+  review:
+    display: review
+    on:
+      APPROVE:
+        target: done
+      REJECT:
+        target: in-progress
+
+  done:
+    display: done
+    type: final
+
+  cancelled:
+    display: cancelled
+    type: final

@@ -1,7 +1,8 @@
 ---
 name: workflow-engine-agent-subjects
 description: Define NATS subject conventions for agent subscriptions and add a declarative agent subscription config to .taipir.toml.
-lane: todo
+lane: done
+status: complete
 tags: events, nats, agents, workflow
 created-at: 2026-03-16
 created-by: Claude

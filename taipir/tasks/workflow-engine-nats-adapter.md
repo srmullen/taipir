@@ -1,7 +1,8 @@
 ---
 name: workflow-engine-nats-adapter
 description: Implement the NATS + JetStream adapter for the EventBus interface.
-lane: todo
+lane: done
+status: complete
 tags: events, nats, workflow
 created-at: 2026-03-16
 created-by: Claude

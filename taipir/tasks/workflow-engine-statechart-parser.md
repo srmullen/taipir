@@ -1,7 +1,8 @@
 ---
 name: workflow-engine-statechart-parser
 description: Parse and validate statechart YAML definition files into Go structs.
-lane: todo
+lane: done
+status: complete
 tags: statecharts, workflow
 created-at: 2026-03-16
 created-by: Claude

@@ -1,7 +1,8 @@
 ---
 name: workflow-engine-task-types-config
 description: Add task type declarations to .taipir.toml config — each type references a statechart YAML file.
-lane: todo
+lane: done
+status: complete
 tags: config, statecharts, workflow
 created-at: 2026-03-16
 created-by: Claude

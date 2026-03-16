@@ -31,6 +31,7 @@ func NewRootCommand() *cobra.Command {
 	rootCmd.AddCommand(newConfigCmd())
 	rootCmd.AddCommand(newVersionCmd())
 	rootCmd.AddCommand(newExecuteCmd())
+	rootCmd.AddCommand(newNotifyCmd())
 
 	return rootCmd
 }

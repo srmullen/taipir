@@ -13,7 +13,12 @@ import (
 type Task struct {
 	// Required
 	Name string `yaml:"name"`
-	Lane string `yaml:"lane"`
+	Lane string `yaml:"lane,omitempty"` // deprecated: use State; kept for migration
+
+	// Workflow
+	Type   string `yaml:"type,omitempty"`   // task type referencing a statechart definition
+	State  string `yaml:"state,omitempty"`  // current statechart state (compound path e.g. "review.code-review")
+	Verify string `yaml:"verify,omitempty"` // shell command used as a completion guard
 
 	// Recommended
 	Description string `yaml:"description"`
@@ -93,7 +98,7 @@ func (t *Task) Validate() []error {
 	if strings.TrimSpace(t.Name) == "" {
 		errs = append(errs, fmt.Errorf(`"name" is required`))
 	}
-	if strings.TrimSpace(t.Lane) == "" {
+	if strings.TrimSpace(t.State) == "" && strings.TrimSpace(t.Lane) == "" {
 		errs = append(errs, fmt.Errorf(`"lane" is required`))
 	}
 	return errs
@@ -104,17 +109,23 @@ func (t *Task) Validate() []error {
 func (t *Task) ValidateWithLanes(lanes []string) (errs []error, warnings []string) {
 	errs = t.Validate()
 
-	if len(lanes) > 0 && strings.TrimSpace(t.Lane) != "" {
+	effective := t.State
+	if effective == "" {
+		effective = t.Lane
+	}
+	if len(lanes) > 0 && strings.TrimSpace(effective) != "" {
+		// For compound states (e.g. "review.code-review"), check the top-level segment.
+		topLevel := strings.SplitN(effective, ".", 2)[0]
 		found := false
 		for _, l := range lanes {
-			if l == t.Lane {
+			if l == topLevel {
 				found = true
 				break
 			}
 		}
 		if !found {
 			warnings = append(warnings, fmt.Sprintf(
-				"%s: lane %q is not in configured lanes %v", t.Name, t.Lane, lanes))
+				"%s: lane %q is not in configured lanes %v", t.Name, effective, lanes))
 		}
 	}
 
@@ -147,6 +158,11 @@ func Parse(content string, filePath string) (*Task, error) {
 	var t Task
 	if err := yaml.Unmarshal([]byte(frontmatter), &t); err != nil {
 		return nil, fmt.Errorf("parsing YAML in %s: %w", filePath, err)
+	}
+
+	// Backward-compat: if state is absent but lane is present, promote lane to state.
+	if t.State == "" && t.Lane != "" {
+		t.State = t.Lane
 	}
 
 	t.FilePath = filePath
@@ -185,7 +201,14 @@ func Format(t Task) string {
 	sb.WriteString("---\n")
 	writeFMField(&sb, "name", t.Name)
 	writeFMField(&sb, "description", t.Description)
-	writeFMField(&sb, "lane", t.Lane)
+	writeFMField(&sb, "type", t.Type)
+	// Prefer state: for new/updated tasks; fall back to lane: for legacy tasks without State.
+	if t.State != "" {
+		writeFMField(&sb, "state", t.State)
+	} else {
+		writeFMField(&sb, "lane", t.Lane)
+	}
+	writeFMField(&sb, "verify", t.Verify)
 	writeFMField(&sb, "status", t.Status)
 	writeFMField(&sb, "tags", t.Tags)
 	writeFMField(&sb, "created-at", t.CreatedAt)
