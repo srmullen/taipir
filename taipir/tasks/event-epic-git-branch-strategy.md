@@ -1,7 +1,7 @@
 ---
 name: event-epic-git-branch-strategy
 description: Research and document how Git branching affects event semantics and propose a cross-branch strategy
-lane: todo
+lane: cancelled
 tags: events, git, design, architecture
 created-at: 2026-02-26
 created-by: Claude

@@ -1,7 +1,7 @@
 ---
 name: event-epic-state-design
 description: Design the task state machine — valid states, valid transitions, and how the config is persisted in version control
-lane: todo
+lane: cancelled
 tags: events, state-machine, design
 created-at: 2026-02-26
 created-by: Claude

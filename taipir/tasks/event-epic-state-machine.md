@@ -1,7 +1,7 @@
 ---
 name: event-epic-state-machine
 description: Implement state machine validation in Go and integrate it into the task write path
-lane: todo
+lane: cancelled
 tags: events, state-machine, go
 created-at: 2026-02-26
 created-by: Claude

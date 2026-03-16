@@ -1,7 +1,7 @@
 ---
 name: event-epic-emit-on-change
 description: Wire event emission into the sync command and HTTP handlers so events fire on every task change
-lane: todo
+lane: cancelled
 tags: events, go, integration
 created-at: 2026-02-26
 created-by: Claude

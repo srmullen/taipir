@@ -1,7 +1,7 @@
 ---
 name: event-epic-handler-system
 description: Design and implement a configurable handler system — TOML config mapping event kinds to built-in actions
-lane: todo
+lane: cancelled
 tags: events, go, config, handlers
 created-at: 2026-02-26
 created-by: Claude

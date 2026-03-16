@@ -1,7 +1,7 @@
 ---
 name: event-epic-event-schema
 description: Define the Go event types and schema for task lifecycle events
-lane: todo
+lane: cancelled
 tags: events, go, schema
 created-at: 2026-02-26
 created-by: Claude

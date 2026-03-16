@@ -1,7 +1,7 @@
 ---
 name: event-epic-event-bus
 description: Define the EventBus interface and implement an in-memory synchronous event bus
-lane: todo
+lane: cancelled
 tags: events, go, interface
 created-at: 2026-02-26
 created-by: Claude

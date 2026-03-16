@@ -1,7 +1,7 @@
 ---
 name: event-epic
 description: Need to raise events when task state changes. Plan out the tools, technology, and workflows needed.
-lane: todo
+lane: cancelled
 tags: epic, events, planning
 created-at: 2026-02-26
 created-by: srmullen

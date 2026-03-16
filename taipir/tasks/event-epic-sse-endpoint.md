@@ -1,7 +1,7 @@
 ---
 name: event-epic-sse-endpoint
 description: Add a Server-Sent Events endpoint to the HTTP server for real-time task change streaming
-lane: todo
+lane: cancelled
 tags: events, go, http, sse, frontend
 created-at: 2026-02-26
 created-by: Claude

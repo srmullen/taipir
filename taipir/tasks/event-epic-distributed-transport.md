@@ -1,7 +1,7 @@
 ---
 name: event-epic-distributed-transport
 description: Research and implement a distributed event transport adapter behind the Bus interface
-lane: todo
+lane: cancelled
 tags: events, go, distributed, nats
 created-at: 2026-02-26
 created-by: Claude
