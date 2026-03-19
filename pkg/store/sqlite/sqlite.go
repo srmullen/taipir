@@ -33,6 +33,8 @@ CREATE TABLE IF NOT EXISTS tasks (
     updated_at  TEXT,
     estimate    TEXT,
     executor    TEXT,
+    state       TEXT,
+    type        TEXT,
     file_path   TEXT NOT NULL,
     FOREIGN KEY (parent) REFERENCES tasks(name)
 );
@@ -40,6 +42,15 @@ CREATE INDEX IF NOT EXISTS idx_tasks_lane ON tasks(lane);
 CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status);
 CREATE INDEX IF NOT EXISTS idx_tasks_parent ON tasks(parent);
 CREATE INDEX IF NOT EXISTS idx_tasks_assigned ON tasks(assigned_to);
+CREATE INDEX IF NOT EXISTS idx_tasks_state ON tasks(state);
+`
+
+// migrate adds columns to existing databases that predate the state/type columns.
+// SQLite does not support ALTER TABLE ADD COLUMN IF NOT EXISTS, so we catch the
+// "duplicate column name" error from a second run and treat it as a no-op.
+const migrate = `
+ALTER TABLE tasks ADD COLUMN state TEXT;
+ALTER TABLE tasks ADD COLUMN type  TEXT;
 `
 
 // SQLiteStore implements store.Store using SQLite.
@@ -67,6 +78,21 @@ func Open(dbPath string) (*SQLiteStore, error) {
 	if _, err := conn.ExecContext(context.Background(), schema); err != nil {
 		conn.Close()
 		return nil, fmt.Errorf("creating schema: %w", err)
+	}
+
+	// Apply additive migrations for databases created before state/type columns existed.
+	for _, stmt := range strings.Split(migrate, ";") {
+		stmt = strings.TrimSpace(stmt)
+		if stmt == "" {
+			continue
+		}
+		if _, err := conn.ExecContext(context.Background(), stmt); err != nil {
+			// SQLite returns an error when the column already exists; treat it as a no-op.
+			if !strings.Contains(err.Error(), "duplicate column name") {
+				conn.Close()
+				return nil, fmt.Errorf("migrating schema: %w", err)
+			}
+		}
 	}
 
 	return &SQLiteStore{
@@ -181,10 +207,12 @@ func (s *SQLiteStore) Unblocked(completedLanes []string) ([]*task.Task, error) {
 		return nil, err
 	}
 
-	// Build a map of task name -> lane for quick lookup
-	laneByName := make(map[string]string)
+	// Build a map of task name -> state for quick lookup.
+	// Falls back to lane for rows that predate the state column.
+	stateByName := make(map[string]string)
 	for _, t := range allTasks {
-		laneByName[t.Name] = t.Lane
+		tk := fromRow(t)
+		stateByName[t.Name] = tk.State
 	}
 
 	completedSet := make(map[string]bool)
@@ -202,8 +230,8 @@ func (s *SQLiteStore) Unblocked(completedLanes []string) ([]*task.Task, error) {
 
 		allDone := true
 		for _, dep := range deps {
-			lane, exists := laneByName[dep]
-			if !exists || !completedSet[lane] {
+			state, exists := stateByName[dep]
+			if !exists || !completedSet[state] {
 				allDone = false
 				break
 			}
@@ -225,7 +253,7 @@ func (s *SQLiteStore) Delete(name string) error {
 // --- conversion helpers ---
 
 func toUpsertParams(t *task.Task) db.UpsertTaskParams {
-	// Prefer State (statechart state) as the canonical lane value; fall back to Lane for migration.
+	// lane is kept populated from state for backward-compat tooling that reads the lane column.
 	lane := t.State
 	if lane == "" {
 		lane = t.Lane
@@ -247,15 +275,23 @@ func toUpsertParams(t *task.Task) db.UpsertTaskParams {
 		UpdatedAt:   toNullString(t.UpdatedAt),
 		Estimate:    toNullString(t.Estimate),
 		Executor:    toNullString(t.Executor),
+		State:       toNullString(t.State),
+		Type:        toNullString(t.Type),
 		FilePath:    t.FilePath,
 	}
 }
 
 func fromRow(row db.Task) *task.Task {
+	state := nullStr(row.State)
+	// For rows migrated before the state column existed, fall back to lane.
+	if state == "" {
+		state = row.Lane
+	}
 	return &task.Task{
 		Name:        row.Name,
 		Lane:        row.Lane,
-		State:       row.Lane, // DB lane column holds the canonical state
+		State:       state,
+		Type:        nullStr(row.Type),
 		Description: nullStr(row.Description),
 		Status:      nullStr(row.Status),
 		Tags:        nullStr(row.Tags),

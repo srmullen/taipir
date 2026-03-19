@@ -15,6 +15,8 @@ CREATE TABLE IF NOT EXISTS tasks (
     updated_at  TEXT,
     estimate    TEXT,
     executor    TEXT,
+    state       TEXT,
+    type        TEXT,
     file_path   TEXT NOT NULL,
     FOREIGN KEY (parent) REFERENCES tasks(name)
 );
@@ -23,3 +25,4 @@ CREATE INDEX IF NOT EXISTS idx_tasks_lane ON tasks(lane);
 CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status);
 CREATE INDEX IF NOT EXISTS idx_tasks_parent ON tasks(parent);
 CREATE INDEX IF NOT EXISTS idx_tasks_assigned ON tasks(assigned_to);
+CREATE INDEX IF NOT EXISTS idx_tasks_state ON tasks(state);

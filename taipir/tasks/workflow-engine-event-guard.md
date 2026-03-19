@@ -1,7 +1,7 @@
 ---
 name: workflow-engine-event-guard
 description: Implement event-type statechart guards — the server waits for an inbound NATS message before completing a transition to a guarded state.
-lane: backlog
+lane: todo
 tags: statecharts, nats, workflow
 created-at: 2026-03-16
 created-by: Claude

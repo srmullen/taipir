@@ -1,7 +1,7 @@
 ---
 name: workflow-engine-server-test-events
 description: Add server integration tests for the POST /api/tasks/{name}/events endpoint.
-lane: backlog
+lane: todo
 tags: testing, api, workflow
 created-at: 2026-03-16
 created-by: Claude

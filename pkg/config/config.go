@@ -32,6 +32,7 @@ type AgentConfig struct {
 
 // Config holds the project configuration.
 type Config struct {
+	RootDir   string                    `toml:"-"`          // absolute path to project root; set by Load, not from file
 	TasksDir  string                    `toml:"tasks_dir"`
 	DBPath    string                    `toml:"db_path"`
 	Lanes     []string                  `toml:"lanes"`
@@ -45,6 +46,7 @@ type Config struct {
 // Returns defaults if the file doesn't exist.
 func Load(rootDir string) (*Config, error) {
 	cfg := &Config{
+		RootDir:   rootDir,
 		TasksDir:  "tasks",
 		DBPath:    filepath.Join(".taipir", "index.db"),
 		Lanes:     DefaultLanes,

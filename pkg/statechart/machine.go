@@ -71,11 +71,37 @@ func (m *Machine) Send(ctx context.Context, currentState string, eventName strin
 		}
 	}
 
+	nextState := tr.Target
+	// If the target is a parallel state, initialize the compound path to the
+	// first region's initial sub-state so subsequent events can be routed.
+	if target, ok := m.sc.States[tr.Target]; ok && target.Type == "parallel" {
+		nextState = m.initialParallelState(tr.Target, target)
+	}
+
 	return TransitionResult{
 		Accepted:  true,
-		NextState: tr.Target,
+		NextState: nextState,
 		Actions:   interpolateActions(tr.Actions, taskVars),
 	}
+}
+
+// initialParallelState returns the compound path for the first region of a
+// parallel state, e.g. "review.code-review.pending".
+func (m *Machine) initialParallelState(stateName string, state *State) string {
+	for regionName, region := range state.States {
+		sub := region.Initial
+		if sub == "" {
+			for subName := range region.States {
+				sub = subName
+				break
+			}
+		}
+		if sub != "" {
+			return fmt.Sprintf("%s.%s.%s", stateName, regionName, sub)
+		}
+		return fmt.Sprintf("%s.%s", stateName, regionName)
+	}
+	return stateName
 }
 
 // sendParallel handles events on parallel states.

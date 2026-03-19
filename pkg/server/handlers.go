@@ -301,14 +301,20 @@ func (s *Server) handleDeleteTask(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleTaskEvent(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
 
-	// 1. Load the task.
-	t, err := s.store.QueryByName(name)
+	// 1. Load the task. Query the store for FilePath, then parse the markdown
+	// file for the full task (Type, State, Verify etc. are not stored in the DB).
+	stub, err := s.store.QueryByName(name)
 	if err != nil {
 		if strings.Contains(err.Error(), "not found") {
 			writeError(w, http.StatusNotFound, fmt.Sprintf("task %q not found", name))
 			return
 		}
 		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	t, err := task.ParseFile(stub.FilePath)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to read task file")
 		return
 	}
 
@@ -332,9 +338,9 @@ func (s *Server) handleTaskEvent(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, fmt.Sprintf("no statechart configured for task type %q", taskType))
 		return
 	}
-	// Resolve relative path from config base dir (tasks dir parent).
+	// Resolve relative path from the project root.
 	if !filepath.IsAbs(scPath) {
-		scPath = filepath.Join(filepath.Dir(s.cfg.TasksDir), scPath)
+		scPath = filepath.Join(s.cfg.RootDir, scPath)
 	}
 
 	sc, err := s.loadStatechart(scPath)
@@ -379,20 +385,14 @@ func (s *Server) handleTaskEvent(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 5. Persist the new state.
-	// Re-read the full file so we preserve BodyMD.
-	full, err := task.ParseFile(t.FilePath)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to read task file")
-		return
-	}
-	full.State = result.NextState
-	full.Lane = result.NextState // keep Lane in sync for backward compat
+	t.State = result.NextState
+	t.Lane = result.NextState // keep Lane in sync for backward compat
 
-	if err := os.WriteFile(full.FilePath, []byte(task.Format(*full)), 0644); err != nil {
+	if err := os.WriteFile(t.FilePath, []byte(task.Format(*t)), 0644); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to write task file")
 		return
 	}
-	if err := s.store.Upsert(full); err != nil {
+	if err := s.store.Upsert(t); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to sync task to database")
 		return
 	}

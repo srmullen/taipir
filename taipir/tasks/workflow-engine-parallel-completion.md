@@ -1,7 +1,7 @@
 ---
 name: workflow-engine-parallel-completion
 description: Implement full parallel state completion tracking — detect when all sub-regions are in final states and auto-fire ALL_DONE or ANY_REJECT events.
-lane: backlog
+lane: todo
 tags: statecharts, workflow
 created-at: 2026-03-16
 created-by: Claude

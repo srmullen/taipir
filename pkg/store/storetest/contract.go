@@ -208,6 +208,50 @@ func ContractTests(t *testing.T, newStore func(t *testing.T) store.Store) {
 		}
 	})
 
+	t.Run("State roundtrips", func(t *testing.T) {
+		s := newStore(t)
+		defer s.Close()
+
+		if err := s.Build(nil); err != nil {
+			t.Fatalf("Build: %v", err)
+		}
+
+		tk := &task.Task{Name: "state-task", Lane: "in-progress", State: "in-progress", FilePath: "st.md"}
+		if err := s.Upsert(tk); err != nil {
+			t.Fatalf("Upsert: %v", err)
+		}
+
+		got, err := s.QueryByName("state-task")
+		if err != nil {
+			t.Fatalf("QueryByName: %v", err)
+		}
+		if got.State != "in-progress" {
+			t.Errorf("State = %q, want %q", got.State, "in-progress")
+		}
+	})
+
+	t.Run("Type roundtrips", func(t *testing.T) {
+		s := newStore(t)
+		defer s.Close()
+
+		if err := s.Build(nil); err != nil {
+			t.Fatalf("Build: %v", err)
+		}
+
+		tk := &task.Task{Name: "typed-task", Lane: "todo", State: "todo", Type: "story", FilePath: "tt.md"}
+		if err := s.Upsert(tk); err != nil {
+			t.Fatalf("Upsert: %v", err)
+		}
+
+		got, err := s.QueryByName("typed-task")
+		if err != nil {
+			t.Fatalf("QueryByName: %v", err)
+		}
+		if got.Type != "story" {
+			t.Errorf("Type = %q, want %q", got.Type, "story")
+		}
+	})
+
 	t.Run("Unblocked", func(t *testing.T) {
 		s := newStore(t)
 		defer s.Close()

@@ -16,3 +16,7 @@ lanes = [
     "done",
     "cancelled",
 ]
+
+[task_types]
+default = "statecharts/default.yaml"
+story = "statecharts/story.yaml"

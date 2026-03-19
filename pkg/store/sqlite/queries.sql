@@ -11,25 +11,27 @@ SELECT * FROM tasks WHERE lane = ? ORDER BY name;
 INSERT INTO tasks (
     name, lane, description, status, tags, created_at, created_by,
     assigned_to, priority, parent, depends_on, related,
-    due_date, updated_at, estimate, executor, file_path
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    due_date, updated_at, estimate, executor, state, type, file_path
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(name) DO UPDATE SET
-    lane = excluded.lane,
+    lane        = excluded.lane,
     description = excluded.description,
-    status = excluded.status,
-    tags = excluded.tags,
-    created_at = excluded.created_at,
-    created_by = excluded.created_by,
+    status      = excluded.status,
+    tags        = excluded.tags,
+    created_at  = excluded.created_at,
+    created_by  = excluded.created_by,
     assigned_to = excluded.assigned_to,
-    priority = excluded.priority,
-    parent = excluded.parent,
-    depends_on = excluded.depends_on,
-    related = excluded.related,
-    due_date = excluded.due_date,
-    updated_at = excluded.updated_at,
-    estimate = excluded.estimate,
-    executor = excluded.executor,
-    file_path = excluded.file_path;
+    priority    = excluded.priority,
+    parent      = excluded.parent,
+    depends_on  = excluded.depends_on,
+    related     = excluded.related,
+    due_date    = excluded.due_date,
+    updated_at  = excluded.updated_at,
+    estimate    = excluded.estimate,
+    executor    = excluded.executor,
+    state       = excluded.state,
+    type        = excluded.type,
+    file_path   = excluded.file_path;
 
 -- name: DeleteAllTasks :exec
 DELETE FROM tasks;
