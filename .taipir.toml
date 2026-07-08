@@ -1,7 +1,7 @@
 # Taipir configuration
 
 # Directory containing task markdown files (relative to project root)
-tasks_dir = "tasks"
+tasks_dir = "taipir/tasks"
 
 # Path to the SQLite index database (relative to project root)
 db_path = ".taipir/index.db"

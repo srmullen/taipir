@@ -33,6 +33,7 @@ type Task struct {
 	DueDate   string `yaml:"due-date"`
 	UpdatedAt string `yaml:"updated-at"`
 	Estimate  string `yaml:"estimate"`
+	Executor  string `yaml:"executor"`
 
 	// Not from frontmatter
 	FilePath string `yaml:"-"`
@@ -192,6 +193,7 @@ func Format(t Task) string {
 	writeFMField(&sb, "assigned-to", t.AssignedTo)
 	writeFMField(&sb, "priority", t.Priority)
 	writeFMField(&sb, "estimate", t.Estimate)
+	writeFMField(&sb, "executor", t.Executor)
 	writeFMField(&sb, "due-date", t.DueDate)
 	writeFMField(&sb, "updated-at", t.UpdatedAt)
 	writeFMField(&sb, "parent", t.Parent)

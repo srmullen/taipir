@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS tasks (
     due_date    TEXT,
     updated_at  TEXT,
     estimate    TEXT,
+    executor    TEXT,
     file_path   TEXT NOT NULL,
     FOREIGN KEY (parent) REFERENCES tasks(name)
 );
