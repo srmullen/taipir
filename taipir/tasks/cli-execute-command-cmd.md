@@ -1,7 +1,7 @@
 ---
 name: cli-execute-command-cmd
 description: Add taipir execute <task-name> CLI command that checks blockers, picks executor, and runs the task.
-lane: todo
+lane: done
 tags: epic, cli, planning
 created-at: "2026-02-24"
 created-by: Claude
