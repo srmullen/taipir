@@ -30,6 +30,7 @@ go vet ./...          # Static analysis
 ## CLI Commands
 
 ```
+taipir init           # Scaffold a new project (config, tasks dir, index, .gitignore)
 taipir build          # Scan tasks/ dir and rebuild the SQLite index
 taipir sync <file>    # Sync a single task file to the SQLite index
 taipir list           # List tasks (supports --lane, --status, --assigned filters)
@@ -46,9 +47,9 @@ Global flags: `--tasks-dir`, `--db-path`
 
 ```
 main.go                        — Entry point; delegates to cmd.Execute()
-cmd/                           — Cobra CLI commands (build, sync, list, show, create, server)
+cmd/                           — Cobra CLI commands (init, build, sync, list, show, create, server)
 pkg/
-  config/                      — Config loading from .taipir.toml with defaults
+  config/                      — Config loading from taipir.toml with defaults
   task/                        — Task struct, Parse/Format/Validate, ParseDir
   store/
     store.go                   — Store interface (Build, Upsert, Delete, QueryAll, QueryByName, QueryByLane, Children, Blockers, Unblocked)
@@ -72,7 +73,7 @@ pkg/
 - **Write path**: For all mutating operations, write the `.md` file first, then sync to the DB via `store.Upsert()` or `store.Delete()`.
 - **Git integration**: Task files are committed to Git.
 - **Task linking**: Tasks reference each other via `parent`, `depends-on`, and `related` frontmatter fields.
-- **Lanes**: Configurable Kanban-style swim-lanes defined in `.taipir.toml` (defaults: backlog, todo, in-progress, review, done, cancelled).
+- **Lanes**: Configurable Kanban-style swim-lanes defined in `taipir.toml` (defaults: backlog, todo, in-progress, review, done, cancelled).
 
 ### HTTP API
 
@@ -93,7 +94,7 @@ CORS headers are set on every response (`Access-Control-Allow-Origin: *`).
 
 ### Configuration
 
-`.taipir.toml` (optional, all fields have defaults):
+`taipir.toml` (optional, all fields have defaults):
 
 ```toml
 tasks_dir = "tasks"

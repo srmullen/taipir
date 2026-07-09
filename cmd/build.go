@@ -3,6 +3,7 @@ package cmd
 import (
 	"fmt"
 
+	"srmullen/taipir/pkg/config"
 	"srmullen/taipir/pkg/task"
 	"srmullen/taipir/pkg/validate"
 
@@ -19,38 +20,9 @@ func newBuildCmd() *cobra.Command {
 				return err
 			}
 
-			tasks, err := task.ParseDir(cfg.TasksDir)
+			tasks, err := parseAndValidateTasks(cmd, cfg)
 			if err != nil {
-				return fmt.Errorf("parsing tasks: %w", err)
-			}
-
-			// Validate all tasks
-			hasErrors := false
-			for _, t := range tasks {
-				errs, warnings := t.ValidateWithLanes(cfg.Lanes)
-				for _, w := range warnings {
-					fmt.Fprintf(cmd.ErrOrStderr(), "warning: %s\n", w)
-				}
-				for _, e := range errs {
-					fmt.Fprintf(cmd.ErrOrStderr(), "error: %s: %s\n", t.FilePath, e)
-					hasErrors = true
-				}
-			}
-
-			if hasErrors {
-				return fmt.Errorf("validation failed, database not updated")
-			}
-
-			// Validate links
-			linkErrs, linkWarnings := validate.Links(tasks)
-			for _, w := range linkWarnings {
-				fmt.Fprintf(cmd.ErrOrStderr(), "warning: %s\n", w)
-			}
-			if len(linkErrs) > 0 {
-				for _, e := range linkErrs {
-					fmt.Fprintf(cmd.ErrOrStderr(), "error: %s\n", e)
-				}
-				return fmt.Errorf("link validation failed, database not updated")
+				return err
 			}
 
 			check, _ := cmd.Flags().GetBool("check")
@@ -76,4 +48,44 @@ func newBuildCmd() *cobra.Command {
 
 	cmd.Flags().Bool("check", false, "validate only, do not write database")
 	return cmd
+}
+
+// parseAndValidateTasks parses every task under cfg.TasksDir, validates each
+// task and the cross-task links between them, and reports warnings/errors to
+// cmd's stderr. It returns an error if validation fails, in which case the
+// database must not be written.
+func parseAndValidateTasks(cmd *cobra.Command, cfg *config.Config) ([]*task.Task, error) {
+	tasks, err := task.ParseDir(cfg.TasksDir)
+	if err != nil {
+		return nil, fmt.Errorf("parsing tasks: %w", err)
+	}
+
+	hasErrors := false
+	for _, t := range tasks {
+		errs, warnings := t.ValidateWithLanes(cfg.Lanes)
+		for _, w := range warnings {
+			fmt.Fprintf(cmd.ErrOrStderr(), "warning: %s\n", w)
+		}
+		for _, e := range errs {
+			fmt.Fprintf(cmd.ErrOrStderr(), "error: %s: %s\n", t.FilePath, e)
+			hasErrors = true
+		}
+	}
+
+	if hasErrors {
+		return nil, fmt.Errorf("validation failed, database not updated")
+	}
+
+	linkErrs, linkWarnings := validate.Links(tasks)
+	for _, w := range linkWarnings {
+		fmt.Fprintf(cmd.ErrOrStderr(), "warning: %s\n", w)
+	}
+	if len(linkErrs) > 0 {
+		for _, e := range linkErrs {
+			fmt.Fprintf(cmd.ErrOrStderr(), "error: %s\n", e)
+		}
+		return nil, fmt.Errorf("link validation failed, database not updated")
+	}
+
+	return tasks, nil
 }

@@ -1,0 +1,139 @@
+package cmd
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"srmullen/taipir/pkg/config"
+
+	"github.com/spf13/cobra"
+)
+
+const initConfigTemplate = `# Taipir configuration
+
+# Directory containing task markdown files (relative to project root)
+tasks_dir = %q
+
+# Path to the SQLite index database (relative to project root)
+db_path = %q
+
+# Ordered list of board lanes. Order defines workflow progression
+# (first = earliest stage, last = most complete).
+lanes = [
+    "backlog",
+    "todo",
+    "in-progress",
+    "review",
+    "done",
+    "cancelled",
+]
+`
+
+func newInitCmd() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "init",
+		Short: "Scaffold a new taipir project",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			root, err := os.Getwd()
+			if err != nil {
+				return fmt.Errorf("getting cwd: %w", err)
+			}
+
+			tasksDir, _ := cmd.Flags().GetString("tasks-dir")
+			if tasksDir == "" {
+				tasksDir = config.DefaultTasksDir
+			}
+			dbPath, _ := cmd.Flags().GetString("db-path")
+			if dbPath == "" {
+				dbPath = config.DefaultDBPath
+			}
+			force, _ := cmd.Flags().GetBool("force")
+
+			configPath := filepath.Join(root, "taipir.toml")
+			if _, err := os.Stat(configPath); err == nil && !force {
+				fmt.Fprintln(cmd.OutOrStdout(), "project already initialized (taipir.toml exists); pass --force to overwrite")
+				return nil
+			}
+
+			content := fmt.Sprintf(initConfigTemplate, tasksDir, dbPath)
+			if err := os.WriteFile(configPath, []byte(content), 0644); err != nil {
+				return fmt.Errorf("writing %s: %w", configPath, err)
+			}
+
+			cfg := &config.Config{
+				TasksDir: tasksDir,
+				DBPath:   dbPath,
+				Lanes:    config.DefaultLanes,
+			}
+			cfg.Resolve(root)
+
+			if err := os.MkdirAll(cfg.TasksDir, 0755); err != nil {
+				return fmt.Errorf("creating tasks directory: %w", err)
+			}
+
+			tasks, err := parseAndValidateTasks(cmd, cfg)
+			if err != nil {
+				return err
+			}
+
+			s, err := openStore(cfg)
+			if err != nil {
+				return fmt.Errorf("opening database: %w", err)
+			}
+			defer s.Close()
+
+			if err := s.Build(tasks); err != nil {
+				return fmt.Errorf("building database: %w", err)
+			}
+
+			if cfg.DBPath != ":memory:" {
+				if err := ensureGitignoreEntry(root, cfg.DBPath); err != nil {
+					return fmt.Errorf("updating .gitignore: %w", err)
+				}
+			}
+
+			fmt.Fprintf(cmd.OutOrStdout(), "Initialized taipir project in %s\n", root)
+			return nil
+		},
+	}
+
+	cmd.Flags().Bool("force", false, "overwrite an existing taipir.toml")
+	return cmd
+}
+
+// ensureGitignoreEntry makes sure the .gitignore file in root ignores the
+// parent directory of dbPath, appending to an existing .gitignore or
+// creating one if it doesn't exist. It's a no-op if an equivalent entry is
+// already present.
+func ensureGitignoreEntry(root, dbPath string) error {
+	rel, err := filepath.Rel(root, filepath.Dir(dbPath))
+	if err != nil {
+		return err
+	}
+	entry := filepath.ToSlash(rel) + "/"
+
+	gitignorePath := filepath.Join(root, ".gitignore")
+	data, err := os.ReadFile(gitignorePath)
+	if err != nil {
+		if !os.IsNotExist(err) {
+			return err
+		}
+		return os.WriteFile(gitignorePath, []byte(entry+"\n"), 0644)
+	}
+
+	for _, line := range strings.Split(string(data), "\n") {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == entry || trimmed == strings.TrimSuffix(entry, "/") {
+			return nil
+		}
+	}
+
+	content := string(data)
+	if content != "" && !strings.HasSuffix(content, "\n") {
+		content += "\n"
+	}
+	content += entry + "\n"
+	return os.WriteFile(gitignorePath, []byte(content), 0644)
+}

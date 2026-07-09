@@ -2,7 +2,23 @@
 
 ## Set Up a Taipir Project
 
-1. Create a `.taipir.toml` configuration file in your project root:
+Run `taipir init` in your project root:
+
+```bash
+taipir init
+```
+
+This writes a commented `taipir.toml`, creates the tasks directory, builds an empty index database, and adds the database's directory to `.gitignore`. It's safe to re-run — an already-initialized project is left untouched unless you pass `--force`. Override the defaults in one shot with `--tasks-dir`/`--db-path`:
+
+```bash
+taipir init --tasks-dir my-tasks --db-path data/index.db
+```
+
+### Manual setup
+
+`taipir init` covers the common case, but you can also set up a project by hand.
+
+1. Create a `taipir.toml` configuration file in your project root:
 
 ```toml
 tasks_dir = "tasks"
@@ -27,6 +43,12 @@ All fields are optional. The values above are the defaults.
 
 ```bash
 mkdir tasks
+```
+
+3. Build the index:
+
+```bash
+taipir build
 ```
 
 ## Write a Task File
