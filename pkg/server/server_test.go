@@ -226,6 +226,14 @@ func TestHandleCreateTask_invalidLane(t *testing.T) {
 	}
 }
 
+func TestHandleCreateTask_invalidJSON(t *testing.T) {
+	srv, _ := newTestServer(t)
+	w := do(t, srv, http.MethodPost, "/api/tasks", `{"name":`)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400", w.Code)
+	}
+}
+
 func TestHandleCreateTask_conflict(t *testing.T) {
 	srv, dir := newTestServer(t)
 	seedTask(t, srv, dir, &task.Task{Name: "exists", Lane: "backlog"})
@@ -274,6 +282,36 @@ func TestHandleUpdateTask_notFound(t *testing.T) {
 	}
 }
 
+func TestHandleUpdateTask_invalidJSON(t *testing.T) {
+	srv, dir := newTestServer(t)
+	seedTask(t, srv, dir, &task.Task{Name: "t1", Lane: "backlog"})
+
+	w := do(t, srv, http.MethodPut, "/api/tasks/t1", `{"name":`)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400", w.Code)
+	}
+}
+
+func TestHandleUpdateTask_missingLane(t *testing.T) {
+	srv, dir := newTestServer(t)
+	seedTask(t, srv, dir, &task.Task{Name: "t1", Lane: "backlog"})
+
+	w := do(t, srv, http.MethodPut, "/api/tasks/t1", `{"name":"t1","lane":""}`)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400", w.Code)
+	}
+}
+
+func TestHandleUpdateTask_invalidLane(t *testing.T) {
+	srv, dir := newTestServer(t)
+	seedTask(t, srv, dir, &task.Task{Name: "t1", Lane: "backlog"})
+
+	w := do(t, srv, http.MethodPut, "/api/tasks/t1", `{"name":"t1","lane":"fantasy"}`)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400", w.Code)
+	}
+}
+
 // --- PATCH /api/tasks/{name} ---
 
 func TestHandlePatchTask_success(t *testing.T) {
@@ -299,6 +337,26 @@ func TestHandlePatchTask_notFound(t *testing.T) {
 	w := do(t, srv, http.MethodPatch, "/api/tasks/ghost", `{"lane":"todo"}`)
 	if w.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, want 404", w.Code)
+	}
+}
+
+func TestHandlePatchTask_invalidJSON(t *testing.T) {
+	srv, dir := newTestServer(t)
+	seedTask(t, srv, dir, &task.Task{Name: "p1", Lane: "backlog"})
+
+	w := do(t, srv, http.MethodPatch, "/api/tasks/p1", `{"lane":`)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400", w.Code)
+	}
+}
+
+func TestHandlePatchTask_invalidLane(t *testing.T) {
+	srv, dir := newTestServer(t)
+	seedTask(t, srv, dir, &task.Task{Name: "p1", Lane: "backlog"})
+
+	w := do(t, srv, http.MethodPatch, "/api/tasks/p1", `{"lane":"fantasy"}`)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400", w.Code)
 	}
 }
 
@@ -330,6 +388,22 @@ func TestHandleDeleteTask_notFound(t *testing.T) {
 	w := do(t, srv, http.MethodDelete, "/api/tasks/ghost", "")
 	if w.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, want 404", w.Code)
+	}
+}
+
+func TestHandleDeleteTask_fileAlreadyGone(t *testing.T) {
+	srv, dir := newTestServer(t)
+	seedTask(t, srv, dir, &task.Task{Name: "del-me", Lane: "backlog"})
+
+	// Remove the file out-of-band so the DB record is stale; delete should
+	// still succeed since os.IsNotExist is treated as already-deleted.
+	if err := os.Remove(filepath.Join(dir, "del-me.md")); err != nil {
+		t.Fatalf("pre-removing file: %v", err)
+	}
+
+	w := do(t, srv, http.MethodDelete, "/api/tasks/del-me", "")
+	if w.Code != http.StatusNoContent {
+		t.Fatalf("status = %d, want 204", w.Code)
 	}
 }
 
