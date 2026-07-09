@@ -94,6 +94,25 @@ func detectDependencyCycles(tasks []*task.Task, byName map[string]*task.Task) []
 	return errs
 }
 
+// DuplicateNames returns a hard error for every occurrence of a task Name
+// beyond its first, identifying both the first-seen file and the duplicate's
+// file. Task names must stay globally unique across all boards (ADR-0002).
+func DuplicateNames(tasks []*task.Task) []error {
+	var errs []error
+	firstSeen := make(map[string]string) // name -> file path of first occurrence
+
+	for _, t := range tasks {
+		if existing, ok := firstSeen[t.Name]; ok {
+			errs = append(errs, fmt.Errorf(
+				"duplicate task name %q: %s and %s", t.Name, existing, t.FilePath))
+			continue
+		}
+		firstSeen[t.Name] = t.FilePath
+	}
+
+	return errs
+}
+
 func detectParentCycles(tasks []*task.Task, byName map[string]*task.Task) []error {
 	var errs []error
 

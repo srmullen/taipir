@@ -47,7 +47,8 @@ func newListCmd() *cobra.Command {
 			tagsFilter, _ := cmd.Flags().GetString("tags")
 			priorityFilter, _ := cmd.Flags().GetString("priority")
 			parentFilter, _ := cmd.Flags().GetString("parent")
-			if statusFilter != "" || assignedFilter != "" || tagsFilter != "" || priorityFilter != "" || parentFilter != "" {
+			boardFilter, _ := cmd.Flags().GetString("board")
+			if statusFilter != "" || assignedFilter != "" || tagsFilter != "" || priorityFilter != "" || parentFilter != "" || boardFilter != "" {
 				var filtered []*task.Task
 				for _, t := range tasks {
 					if statusFilter != "" && t.Status != statusFilter {
@@ -65,16 +66,19 @@ func newListCmd() *cobra.Command {
 					if parentFilter != "" && t.Parent != parentFilter {
 						continue
 					}
+					if boardFilter != "" && t.Board != boardFilter {
+						continue
+					}
 					filtered = append(filtered, t)
 				}
 				tasks = filtered
 			}
 
 			w := tabwriter.NewWriter(cmd.OutOrStdout(), 0, 4, 2, ' ', 0)
-			fmt.Fprintln(w, "NAME\tLANE\tSTATUS\tASSIGNED\tPRIORITY")
+			fmt.Fprintln(w, "NAME\tLANE\tBOARD\tSTATUS\tASSIGNED\tPRIORITY")
 			for _, t := range tasks {
-				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n",
-					t.Name, t.Lane, t.Status, t.AssignedTo, t.Priority)
+				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\n",
+					t.Name, t.Lane, t.Board, t.Status, t.AssignedTo, t.Priority)
 			}
 			w.Flush()
 
@@ -88,5 +92,6 @@ func newListCmd() *cobra.Command {
 	cmd.Flags().String("tags", "", "filter by tag (CSV-aware, e.g. --tags planning)")
 	cmd.Flags().String("priority", "", "filter by priority (exact match)")
 	cmd.Flags().String("parent", "", "filter by parent task name (exact match)")
+	cmd.Flags().String("board", "", "filter by board (omit to combine all boards)")
 	return cmd
 }

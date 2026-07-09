@@ -43,6 +43,20 @@ func newCreateCmd() *cobra.Command {
 			related, _ := flags.GetString("related")
 			estimate, _ := flags.GetString("estimate")
 			dueDate, _ := flags.GetString("due-date")
+			board, _ := flags.GetString("board")
+
+			bc, ok := cfg.ResolveBoard(board)
+			if !ok {
+				return fmt.Errorf("board %q is not configured", board)
+			}
+			targetDir, lanes := bc.Dir, bc.Lanes
+
+			if board != "" && name == "" {
+				name, err = task.SuggestName(targetDir, bc.Prefix)
+				if err != nil {
+					return fmt.Errorf("suggesting name: %w", err)
+				}
+			}
 
 			reader := bufio.NewReader(cmd.InOrStdin())
 
@@ -65,23 +79,23 @@ func newCreateCmd() *cobra.Command {
 			}
 
 			if lane == "" {
-				lane, err = promptLane(cmd, reader, cfg.Lanes)
+				lane, err = promptLane(cmd, reader, lanes)
 				if err != nil {
 					return err
 				}
 			}
 
 			// Validate lane is in the configured set
-			if len(cfg.Lanes) > 0 {
+			if len(lanes) > 0 {
 				valid := false
-				for _, l := range cfg.Lanes {
+				for _, l := range lanes {
 					if l == lane {
 						valid = true
 						break
 					}
 				}
 				if !valid {
-					return fmt.Errorf("lane %q is not configured; valid lanes: %v", lane, cfg.Lanes)
+					return fmt.Errorf("lane %q is not configured; valid lanes: %v", lane, lanes)
 				}
 			}
 
@@ -96,6 +110,7 @@ func newCreateCmd() *cobra.Command {
 				Name:        name,
 				Description: description,
 				Lane:        lane,
+				Board:       board,
 				CreatedBy:   createdBy,
 				Tags:        tags,
 				Priority:    priority,
@@ -115,7 +130,11 @@ func newCreateCmd() *cobra.Command {
 				return fmt.Errorf("validation failed")
 			}
 
-			filePath := filepath.Join(cfg.TasksDir, name+".md")
+			if err := os.MkdirAll(targetDir, 0755); err != nil {
+				return fmt.Errorf("creating board directory: %w", err)
+			}
+
+			filePath := filepath.Join(targetDir, name+".md")
 			if _, err := os.Stat(filePath); err == nil {
 				return fmt.Errorf("task file already exists: %s", filePath)
 			}
@@ -153,6 +172,7 @@ func newCreateCmd() *cobra.Command {
 	cmd.Flags().String("related", "", "comma-separated related task names")
 	cmd.Flags().String("estimate", "", "time estimate (e.g. 3h)")
 	cmd.Flags().String("due-date", "", "due date in ISO format")
+	cmd.Flags().String("board", "", "board to create the task in (suggests a name and uses the board's lanes)")
 
 	return cmd
 }

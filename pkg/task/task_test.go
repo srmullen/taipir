@@ -316,11 +316,142 @@ Body B
 	os.WriteFile(filepath.Join(dir, "task-b.md"), []byte(task2), 0644)
 	os.WriteFile(filepath.Join(dir, "readme.txt"), []byte(notMD), 0644)
 
-	tasks, err := ParseDir(dir)
+	tasks, err := ParseDir(dir, nil)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if len(tasks) != 2 {
 		t.Fatalf("expected 2 tasks, got %d", len(tasks))
+	}
+	for _, tk := range tasks {
+		if tk.Board != "" {
+			t.Errorf("expected default board (empty string) for %s, got %q", tk.Name, tk.Board)
+		}
+	}
+}
+
+func TestParseDir_SkipsUnconfiguredSubdirectory(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "task-a.md"), []byte("---\nname: task-a\nlane: backlog\n---\n"), 0644)
+
+	sub := filepath.Join(dir, "not-a-board")
+	os.Mkdir(sub, 0755)
+	os.WriteFile(filepath.Join(sub, "orphan.md"), []byte("---\nname: orphan\nlane: backlog\n---\n"), 0644)
+
+	tasks, err := ParseDir(dir, nil)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(tasks) != 1 {
+		t.Fatalf("expected 1 task (subdirectory not a configured board should be skipped), got %d", len(tasks))
+	}
+}
+
+func TestParseDir_BoardTagging(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "top.md"), []byte("---\nname: top\nlane: backlog\n---\n"), 0644)
+
+	boardDir := filepath.Join(dir, "proja")
+	os.Mkdir(boardDir, 0755)
+	os.WriteFile(filepath.Join(boardDir, "proja-1.md"), []byte("---\nname: proja-1\nlane: triage\n---\n"), 0644)
+
+	tasks, err := ParseDir(dir, map[string]string{"proja": boardDir})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(tasks) != 2 {
+		t.Fatalf("expected 2 tasks, got %d", len(tasks))
+	}
+
+	byName := make(map[string]*Task)
+	for _, tk := range tasks {
+		byName[tk.Name] = tk
+	}
+	if byName["top"].Board != "" {
+		t.Errorf("top-level task Board = %q, want empty (default board)", byName["top"].Board)
+	}
+	if byName["proja-1"].Board != "proja" {
+		t.Errorf("board task Board = %q, want %q", byName["proja-1"].Board, "proja")
+	}
+}
+
+func TestParseDir_BoardDirOutsideTasksDir(t *testing.T) {
+	dir := t.TempDir()
+	external := t.TempDir()
+	os.WriteFile(filepath.Join(external, "ext-1.md"), []byte("---\nname: ext-1\nlane: triage\n---\n"), 0644)
+
+	tasks, err := ParseDir(dir, map[string]string{"ext": external})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(tasks) != 1 {
+		t.Fatalf("expected 1 task from external board dir, got %d", len(tasks))
+	}
+	if tasks[0].Board != "ext" {
+		t.Errorf("Board = %q, want %q", tasks[0].Board, "ext")
+	}
+}
+
+func TestParseDir_MissingBoardDirIsTolerated(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "top.md"), []byte("---\nname: top\nlane: backlog\n---\n"), 0644)
+
+	notYetCreated := filepath.Join(dir, "proja")
+
+	tasks, err := ParseDir(dir, map[string]string{"proja": notYetCreated})
+	if err != nil {
+		t.Fatalf("unexpected error for a board directory that doesn't exist yet: %v", err)
+	}
+	if len(tasks) != 1 {
+		t.Fatalf("expected 1 task (only the default board), got %d", len(tasks))
+	}
+}
+
+func TestParseDir_MissingDefaultDirIsError(t *testing.T) {
+	missing := filepath.Join(t.TempDir(), "does-not-exist")
+
+	_, err := ParseDir(missing, nil)
+	if err == nil {
+		t.Fatal("expected error when the default board (top-level) dir does not exist, got nil")
+	}
+}
+
+func TestSuggestName_EmptyBoard(t *testing.T) {
+	dir := t.TempDir()
+
+	name, err := SuggestName(dir, "PROJA")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if name != "PROJA-1" {
+		t.Errorf("name = %q, want %q", name, "PROJA-1")
+	}
+}
+
+func TestSuggestName_ScansExisting(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "a.md"), []byte("---\nname: PROJA-2\nlane: backlog\n---\n"), 0644)
+	os.WriteFile(filepath.Join(dir, "b.md"), []byte("---\nname: PROJA-7\nlane: backlog\n---\n"), 0644)
+	os.WriteFile(filepath.Join(dir, "c.md"), []byte("---\nname: PROJA-3\nlane: backlog\n---\n"), 0644)
+	os.WriteFile(filepath.Join(dir, "unrelated.md"), []byte("---\nname: unrelated-task\nlane: backlog\n---\n"), 0644)
+
+	name, err := SuggestName(dir, "PROJA")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if name != "PROJA-8" {
+		t.Errorf("name = %q, want %q", name, "PROJA-8")
+	}
+}
+
+func TestSuggestName_NonexistentDir(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "does-not-exist-yet")
+
+	name, err := SuggestName(dir, "PROJA")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if name != "PROJA-1" {
+		t.Errorf("name = %q, want %q", name, "PROJA-1")
 	}
 }

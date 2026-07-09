@@ -29,6 +29,7 @@ func (s *Server) handleListTasks(w http.ResponseWriter, r *http.Request) {
 	tagsFilter     := q.Get("tags")
 	priorityFilter := q.Get("priority")
 	parentFilter   := q.Get("parent")
+	boardFilter    := q.Get("board")
 
 	var tasks []*task.Task
 	var err error
@@ -42,7 +43,7 @@ func (s *Server) handleListTasks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if statusFilter != "" || assignedFilter != "" || tagsFilter != "" || priorityFilter != "" || parentFilter != "" {
+	if statusFilter != "" || assignedFilter != "" || tagsFilter != "" || priorityFilter != "" || parentFilter != "" || boardFilter != "" {
 		var filtered []*task.Task
 		for _, t := range tasks {
 			if statusFilter != "" && t.Status != statusFilter {
@@ -58,6 +59,9 @@ func (s *Server) handleListTasks(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			if parentFilter != "" && t.Parent != parentFilter {
+				continue
+			}
+			if boardFilter != "" && t.Board != boardFilter {
 				continue
 			}
 			filtered = append(filtered, t)
@@ -104,7 +108,15 @@ func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, `"lane" is required`)
 		return
 	}
-	if !laneValid(req.Lane, s.cfg.Lanes) {
+
+	bc, ok := s.cfg.ResolveBoard(req.Board)
+	if !ok {
+		writeError(w, http.StatusBadRequest, fmt.Sprintf("board %q is not configured", req.Board))
+		return
+	}
+	targetDir := bc.Dir
+
+	if !laneValid(req.Lane, bc.Lanes) {
 		writeError(w, http.StatusBadRequest, fmt.Sprintf("lane %q is not configured", req.Lane))
 		return
 	}
@@ -124,6 +136,7 @@ func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request) {
 		Name:        req.Name,
 		Description: req.Description,
 		Lane:        req.Lane,
+		Board:       req.Board,
 		Status:      req.Status,
 		Tags:        req.Tags,
 		CreatedAt:   createdAt,
@@ -138,7 +151,12 @@ func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request) {
 		BodyMD:      req.Body,
 	}
 
-	filePath := filepath.Join(s.cfg.TasksDir, req.Name+".md")
+	if err := os.MkdirAll(targetDir, 0755); err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to create board directory")
+		return
+	}
+
+	filePath := filepath.Join(targetDir, req.Name+".md")
 	if _, err := os.Stat(filePath); err == nil {
 		writeError(w, http.StatusConflict, fmt.Sprintf("task %q already exists", req.Name))
 		return
@@ -175,10 +193,6 @@ func (s *Server) handleUpdateTask(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, `"lane" is required`)
 		return
 	}
-	if !laneValid(req.Lane, s.cfg.Lanes) {
-		writeError(w, http.StatusBadRequest, fmt.Sprintf("lane %q is not configured", req.Lane))
-		return
-	}
 
 	existing, err := s.store.QueryByName(name)
 	if err != nil {
@@ -190,10 +204,16 @@ func (s *Server) handleUpdateTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if !laneValid(req.Lane, s.cfg.LanesForBoard(existing.Board)) {
+		writeError(w, http.StatusBadRequest, fmt.Sprintf("lane %q is not configured", req.Lane))
+		return
+	}
+
 	t := &task.Task{
 		Name:        req.Name,
 		Description: req.Description,
 		Lane:        req.Lane,
+		Board:       existing.Board,
 		Status:      req.Status,
 		Tags:        req.Tags,
 		CreatedAt:   req.CreatedAt,
@@ -241,6 +261,9 @@ func (s *Server) handlePatchTask(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "failed to read task file")
 		return
 	}
+	// Board is derived from file location, not part of frontmatter, so
+	// ParseFile never populates it (see ADR-0001); carry it over from the DB.
+	full.Board = existing.Board
 
 	var patch PatchRequest
 	if err := json.NewDecoder(r.Body).Decode(&patch); err != nil {
@@ -250,7 +273,7 @@ func (s *Server) handlePatchTask(w http.ResponseWriter, r *http.Request) {
 
 	applyPatch(full, patch)
 
-	if patch.Lane != nil && !laneValid(full.Lane, s.cfg.Lanes) {
+	if patch.Lane != nil && !laneValid(full.Lane, s.cfg.LanesForBoard(full.Board)) {
 		writeError(w, http.StatusBadRequest, fmt.Sprintf("lane %q is not configured", full.Lane))
 		return
 	}

@@ -7,6 +7,7 @@ type TaskResponse struct {
 	Name        string `json:"name"`
 	Description string `json:"description,omitempty"`
 	Lane        string `json:"lane"`
+	Board       string `json:"board,omitempty"`
 	Status      string `json:"status,omitempty"`
 	Tags        string `json:"tags,omitempty"`
 	CreatedAt   string `json:"created_at,omitempty"`
@@ -28,6 +29,7 @@ type CreateRequest struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	Lane        string `json:"lane"`
+	Board       string `json:"board"`
 	Status      string `json:"status"`
 	Tags        string `json:"tags"`
 	CreatedAt   string `json:"created_at"`
@@ -69,6 +71,7 @@ func taskToResponse(t *task.Task) TaskResponse {
 		Name:        t.Name,
 		Description: t.Description,
 		Lane:        t.Lane,
+		Board:       t.Board,
 		Status:      t.Status,
 		Tags:        t.Tags,
 		CreatedAt:   t.CreatedAt,

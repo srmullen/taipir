@@ -7,7 +7,7 @@ import (
 )
 
 func newShowCmd() *cobra.Command {
-	return &cobra.Command{
+	cmd := &cobra.Command{
 		Use:   "show <name>",
 		Short: "Show details of a single task",
 		Args:  cobra.ExactArgs(1),
@@ -28,9 +28,17 @@ func newShowCmd() *cobra.Command {
 				return err
 			}
 
+			board, _ := cmd.Flags().GetString("board")
+			if board != "" && t.Board != board {
+				return fmt.Errorf("task %q not found in board %q", args[0], board)
+			}
+
 			out := cmd.OutOrStdout()
 			fmt.Fprintf(out, "Name:        %s\n", t.Name)
 			fmt.Fprintf(out, "Lane:        %s\n", t.Lane)
+			if t.Board != "" {
+				fmt.Fprintf(out, "Board:       %s\n", t.Board)
+			}
 			if t.Status != "" {
 				fmt.Fprintf(out, "Status:      %s\n", t.Status)
 			}
@@ -72,4 +80,7 @@ func newShowCmd() *cobra.Command {
 			return nil
 		},
 	}
+
+	cmd.Flags().String("board", "", "verify the task belongs to this board")
+	return cmd
 }

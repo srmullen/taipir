@@ -28,6 +28,12 @@ func newSyncCmd() *cobra.Command {
 				return fmt.Errorf("parsing file: %w", err)
 			}
 
+			board, err := cfg.BoardForFile(args[0])
+			if err != nil {
+				return fmt.Errorf("resolving board: %w", err)
+			}
+			t.Board = board
+
 			errs := t.Validate()
 			if len(errs) > 0 {
 				for _, e := range errs {

@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -116,10 +117,66 @@ func TestShowCmd_SparseFields(t *testing.T) {
 	for _, notWant := range []string{
 		"Status:", "Description:", "Tags:", "Priority:", "Assigned:",
 		"Created:", "Created By:", "Due:", "Estimate:", "Parent:",
-		"Depends On:", "Related:",
+		"Depends On:", "Related:", "Board:",
 	} {
 		if strings.Contains(stdout, notWant) {
 			t.Errorf("did not expect %q in sparse output:\n%s", notWant, stdout)
 		}
+	}
+}
+
+func TestShowCmd_BoardMismatch(t *testing.T) {
+	dir := chdirTemp(t)
+	tasksDir := filepath.Join(dir, "tasks")
+	if err := os.MkdirAll(filepath.Join(tasksDir, "proja"), 0755); err != nil {
+		t.Fatalf("MkdirAll: %v", err)
+	}
+	os.WriteFile(filepath.Join(dir, "taipir.toml"), []byte(`
+tasks_dir = "tasks"
+
+[boards.proja]
+lanes = ["triage"]
+`), 0644)
+	os.WriteFile(filepath.Join(tasksDir, "default-a.md"), []byte("---\nname: default-a\nlane: backlog\n---\n"), 0644)
+
+	dbPath := filepath.Join(dir, "test.db")
+	if _, stderr, err := executeCommand([]string{"build", "--db-path", dbPath}); err != nil {
+		t.Fatalf("build failed: %v\nstderr: %s", err, stderr)
+	}
+
+	_, _, err := executeCommand([]string{"show", "default-a", "--db-path", dbPath, "--board", "proja"})
+	if err == nil {
+		t.Fatal("expected error when task's board does not match --board, got nil")
+	}
+	if !strings.Contains(err.Error(), "not found") {
+		t.Errorf("expected 'not found' in error, got: %v", err)
+	}
+}
+
+func TestShowCmd_BoardShownWhenNonDefault(t *testing.T) {
+	dir := chdirTemp(t)
+	tasksDir := filepath.Join(dir, "tasks")
+	if err := os.MkdirAll(filepath.Join(tasksDir, "proja"), 0755); err != nil {
+		t.Fatalf("MkdirAll: %v", err)
+	}
+	os.WriteFile(filepath.Join(dir, "taipir.toml"), []byte(`
+tasks_dir = "tasks"
+
+[boards.proja]
+lanes = ["triage"]
+`), 0644)
+	os.WriteFile(filepath.Join(tasksDir, "proja", "proja-1.md"), []byte("---\nname: proja-1\nlane: triage\n---\n"), 0644)
+
+	dbPath := filepath.Join(dir, "test.db")
+	if _, stderr, err := executeCommand([]string{"build", "--db-path", dbPath}); err != nil {
+		t.Fatalf("build failed: %v\nstderr: %s", err, stderr)
+	}
+
+	stdout, stderr, err := executeCommand([]string{"show", "proja-1", "--db-path", dbPath, "--board", "proja"})
+	if err != nil {
+		t.Fatalf("unexpected error: %v\nstderr: %s", err, stderr)
+	}
+	if !strings.Contains(stdout, "Board:       proja") {
+		t.Errorf("expected Board line in output:\n%s", stdout)
 	}
 }

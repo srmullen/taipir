@@ -19,6 +19,7 @@ const schema = `
 CREATE TABLE IF NOT EXISTS tasks (
     name        TEXT PRIMARY KEY,
     lane        TEXT NOT NULL,
+    board       TEXT NOT NULL DEFAULT '',
     description TEXT,
     status      TEXT,
     tags        TEXT,
@@ -40,6 +41,7 @@ CREATE INDEX IF NOT EXISTS idx_tasks_lane ON tasks(lane);
 CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status);
 CREATE INDEX IF NOT EXISTS idx_tasks_parent ON tasks(parent);
 CREATE INDEX IF NOT EXISTS idx_tasks_assigned ON tasks(assigned_to);
+CREATE INDEX IF NOT EXISTS idx_tasks_board ON tasks(board);
 `
 
 // SQLiteStore implements store.Store using SQLite.
@@ -128,6 +130,14 @@ func (s *SQLiteStore) QueryByName(name string) (*task.Task, error) {
 
 func (s *SQLiteStore) QueryByLane(lane string) ([]*task.Task, error) {
 	rows, err := s.queries.ListTasksByLane(context.Background(), lane)
+	if err != nil {
+		return nil, err
+	}
+	return fromRows(rows), nil
+}
+
+func (s *SQLiteStore) QueryByBoard(board string) ([]*task.Task, error) {
+	rows, err := s.queries.ListTasksByBoard(context.Background(), board)
 	if err != nil {
 		return nil, err
 	}
@@ -228,6 +238,7 @@ func toUpsertParams(t *task.Task) db.UpsertTaskParams {
 	return db.UpsertTaskParams{
 		Name:        t.Name,
 		Lane:        t.Lane,
+		Board:       t.Board,
 		Description: toNullString(t.Description),
 		Status:      toNullString(t.Status),
 		Tags:        toNullString(t.Tags),
@@ -250,6 +261,7 @@ func fromRow(row db.Task) *task.Task {
 	return &task.Task{
 		Name:        row.Name,
 		Lane:        row.Lane,
+		Board:       row.Board,
 		Description: nullStr(row.Description),
 		Status:      nullStr(row.Status),
 		Tags:        nullStr(row.Tags),
