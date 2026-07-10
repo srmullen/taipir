@@ -57,7 +57,7 @@ func newInitCmd() *cobra.Command {
 				return nil
 			}
 
-			content := fmt.Sprintf(initConfigTemplate, tasksDir, dbPath)
+			content := fmt.Sprintf(initConfigTemplate, filepath.ToSlash(tasksDir), filepath.ToSlash(dbPath))
 			if err := os.WriteFile(configPath, []byte(content), 0644); err != nil {
 				return fmt.Errorf("writing %s: %w", configPath, err)
 			}
