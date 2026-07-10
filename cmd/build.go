@@ -31,9 +31,9 @@ func newBuildCmd() *cobra.Command {
 				return nil
 			}
 
-			s, err := openStore(cfg)
+			s, err := openStoreForRebuild(cfg)
 			if err != nil {
-				return fmt.Errorf("opening database: %w", err)
+				return err
 			}
 			defer s.Close()
 

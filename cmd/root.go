@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
 	"os"
 
@@ -67,9 +68,32 @@ func loadConfig(cmd *cobra.Command) (*config.Config, error) {
 	return cfg, nil
 }
 
-// openStore creates a store from the config.
+// openStore creates a store from the config for read/write commands that
+// don't own rebuilding the index (list, show, create, sync, execute,
+// server). If the on-disk schema is stale, it returns an error pointing the
+// user at 'taipir build' rather than attempting to repair the index itself
+// — only 'taipir build' and 'taipir init' do that, via openStoreForRebuild.
 func openStore(cfg *config.Config) (store.Store, error) {
-	return sqlite.Open(cfg.DBPath)
+	s, err := sqlite.Open(cfg.DBPath)
+	if err != nil {
+		if errors.Is(err, sqlite.ErrStaleSchema) {
+			return nil, fmt.Errorf("taipir database at %s has a stale schema; run 'taipir build' to rebuild the index", cfg.DBPath)
+		}
+		return nil, fmt.Errorf("opening database: %w", err)
+	}
+	return s, nil
+}
+
+// openStoreForRebuild creates a store for the commands that own rebuilding
+// the whole index from markdown (build, init). It unconditionally discards
+// and recreates the tasks table, self-healing a stale schema for free since
+// these commands already discard and reinsert every row on every run.
+func openStoreForRebuild(cfg *config.Config) (store.Store, error) {
+	s, err := sqlite.OpenReset(cfg.DBPath)
+	if err != nil {
+		return nil, fmt.Errorf("opening database: %w", err)
+	}
+	return s, nil
 }
 
 // requireDB returns an error if the database file does not exist.
