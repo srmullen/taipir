@@ -21,10 +21,10 @@ Determine `$TASKS_DIR`, `$LANES`, `$IN_PROGRESS_LANE`, and `$DONE_LANE` before d
 
 **If `taipir config` is available** (run `taipir config --help` to check), run it and read `tasks_dir` and `lanes` from the output.
 
-**Otherwise**, read `.taipir.toml` if it exists:
+**Otherwise**, read `taipir.toml` if it exists:
 
 ```bash
-cat .taipir.toml 2>/dev/null || echo "(no config file)"
+cat taipir.toml 2>/dev/null || echo "(no config file)"
 ```
 
 Extract `tasks_dir` and `lanes`. If the file is absent or a field is missing, use defaults:

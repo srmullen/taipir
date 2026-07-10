@@ -31,7 +31,7 @@ func TestServerCmd_OpenStoreError(t *testing.T) {
 
 func TestServerCmd_ConfigLoadError(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, ".taipir.toml"), []byte("tasks_dir = [not valid toml"), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "taipir.toml"), []byte("tasks_dir = [not valid toml"), 0644); err != nil {
 		t.Fatalf("writing malformed config: %v", err)
 	}
 
@@ -46,7 +46,7 @@ func TestServerCmd_ConfigLoadError(t *testing.T) {
 
 	_, _, err = executeCommand([]string{"server"})
 	if err == nil {
-		t.Fatal("expected error for malformed .taipir.toml, got nil")
+		t.Fatal("expected error for malformed taipir.toml, got nil")
 	}
 	if !strings.Contains(err.Error(), "parsing") {
 		t.Errorf("expected 'parsing' in error, got: %v", err)

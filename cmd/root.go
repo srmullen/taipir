@@ -22,6 +22,7 @@ func NewRootCommand() *cobra.Command {
 	rootCmd.PersistentFlags().String("tasks-dir", "", "override tasks directory")
 	rootCmd.PersistentFlags().String("db-path", "", "override database path")
 
+	rootCmd.AddCommand(newInitCmd())
 	rootCmd.AddCommand(newBuildCmd())
 	rootCmd.AddCommand(newSyncCmd())
 	rootCmd.AddCommand(newListCmd())

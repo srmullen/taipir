@@ -33,11 +33,11 @@ nothing is hardcoded.
 **If `taipir config` is available** (run `taipir config --help` to check), run it
 and parse `tasks_dir` and `lanes` from the output.
 
-**Otherwise**, read `.taipir.toml` if it exists:
+**Otherwise**, read `taipir.toml` if it exists:
 
 ```bash
 # Check for config file
-cat .taipir.toml 2>/dev/null || echo "(no config file)"
+cat taipir.toml 2>/dev/null || echo "(no config file)"
 ```
 
 Extract `tasks_dir` and `lanes` from the TOML. If the file is missing or a field

@@ -10,6 +10,14 @@ import (
 
 var DefaultLanes = []string{"backlog", "todo", "in-progress", "review", "done", "cancelled"}
 
+// DefaultTasksDir is the tasks_dir used when a project has no config file
+// or leaves the field unset.
+const DefaultTasksDir = "tasks"
+
+// DefaultDBPath is the db_path used when a project has no config file or
+// leaves the field unset.
+var DefaultDBPath = filepath.Join(".taipir", "index.db")
+
 // ExecutorConfig holds configuration for a named executor.
 type ExecutorConfig struct {
 	ScriptDir string `toml:"script_dir"`
@@ -23,16 +31,16 @@ type Config struct {
 	Executors map[string]ExecutorConfig `toml:"executors"`
 }
 
-// Load reads .taipir.toml from the given root directory.
+// Load reads taipir.toml from the given root directory.
 // Returns defaults if the file doesn't exist.
 func Load(rootDir string) (*Config, error) {
 	cfg := &Config{
-		TasksDir: "tasks",
-		DBPath:   filepath.Join(".taipir", "index.db"),
+		TasksDir: DefaultTasksDir,
+		DBPath:   DefaultDBPath,
 		Lanes:    DefaultLanes,
 	}
 
-	path := filepath.Join(rootDir, ".taipir.toml")
+	path := filepath.Join(rootDir, "taipir.toml")
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -47,10 +55,10 @@ func Load(rootDir string) (*Config, error) {
 
 	// Apply defaults for empty fields
 	if cfg.TasksDir == "" {
-		cfg.TasksDir = "tasks"
+		cfg.TasksDir = DefaultTasksDir
 	}
 	if cfg.DBPath == "" {
-		cfg.DBPath = filepath.Join(".taipir", "index.db")
+		cfg.DBPath = DefaultDBPath
 	}
 	if len(cfg.Lanes) == 0 {
 		cfg.Lanes = DefaultLanes

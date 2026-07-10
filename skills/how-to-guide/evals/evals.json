@@ -19,13 +19,13 @@
     {
       "id": 2,
       "prompt": "Document how to configure a custom executor in taipir.",
-      "expected_output": "A How-To guide section explaining how to define a named executor in .taipir.toml and assign it to a task via the executor field, saved to docs/.",
+      "expected_output": "A How-To guide section explaining how to define a named executor in taipir.toml and assign it to a task via the executor field, saved to docs/.",
       "files": [],
       "expectations": [
         "The guide title starts with 'How to' followed by a verb phrase",
         "Steps are numbered and imperative",
         "The guide reads config-related code or docs before writing",
-        "The .taipir.toml [executors.*] configuration is shown with a concrete example",
+        "The taipir.toml [executors.*] configuration is shown with a concrete example",
         "The task's executor field usage is demonstrated",
         "No tutorial-style 'what is an executor' explanation is included — it stays task-focused",
         "Guide is saved to docs/ as a .md file"

@@ -19,7 +19,7 @@ passed as environment variables. The script controls the outcome by its exit cod
    mkdir -p .taipir/executors/local
    ```
 
-   To use a different directory, set `script_dir` in `.taipir.toml` (see step 3).
+   To use a different directory, set `script_dir` in `taipir.toml` (see step 3).
 
 2. Write a `run.sh` script that does the work.
 
@@ -70,7 +70,7 @@ passed as environment variables. The script controls the outcome by its exit cod
    Use exit code `2` (not `1`) to indicate a blocked state — `1` is treated as a
    generic failure.
 
-4. (Optional) Configure a custom script directory in `.taipir.toml`.
+4. (Optional) Configure a custom script directory in `taipir.toml`.
 
    ```toml
    [executors.local]
@@ -124,7 +124,7 @@ field will also reflect the updated value.
 **`no run script found in .taipir/executors/local (looked for run.sh / run.bat)`**
 The script directory exists but `run.sh` is missing, or the directory itself does not
 exist. Run `mkdir -p .taipir/executors/local` and place `run.sh` there, or set
-`script_dir` in `.taipir.toml` to point at the correct directory.
+`script_dir` in `taipir.toml` to point at the correct directory.
 
 **`task "my-task" is blocked by "other-task" (lane: todo)`**
 The task has an unmet dependency. Move `other-task` to the `done` lane (or whichever

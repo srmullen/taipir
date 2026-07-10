@@ -34,7 +34,7 @@ tasks_dir = "my-tasks"
 db_path = "data/tasks.db"
 lanes = ["idea", "doing", "shipped"]
 `
-	os.WriteFile(filepath.Join(dir, ".taipir.toml"), []byte(configContent), 0644)
+	os.WriteFile(filepath.Join(dir, "taipir.toml"), []byte(configContent), 0644)
 
 	cfg, err := Load(dir)
 	if err != nil {
@@ -55,7 +55,7 @@ lanes = ["idea", "doing", "shipped"]
 func TestLoad_MalformedTOML(t *testing.T) {
 	dir := t.TempDir()
 
-	os.WriteFile(filepath.Join(dir, ".taipir.toml"), []byte("tasks_dir = [this is not valid toml"), 0644)
+	os.WriteFile(filepath.Join(dir, "taipir.toml"), []byte("tasks_dir = [this is not valid toml"), 0644)
 
 	_, err := Load(dir)
 	if err == nil {
@@ -72,7 +72,7 @@ func TestLoad_PartialConfig(t *testing.T) {
 	configContent := `
 tasks_dir = "my-tasks"
 `
-	os.WriteFile(filepath.Join(dir, ".taipir.toml"), []byte(configContent), 0644)
+	os.WriteFile(filepath.Join(dir, "taipir.toml"), []byte(configContent), 0644)
 
 	cfg, err := Load(dir)
 	if err != nil {
@@ -87,6 +87,24 @@ tasks_dir = "my-tasks"
 	}
 	if len(cfg.Lanes) != len(DefaultLanes) {
 		t.Errorf("Lanes = %v, want default %v", cfg.Lanes, DefaultLanes)
+	}
+}
+
+func TestLoad_IgnoresOldFilename(t *testing.T) {
+	dir := t.TempDir()
+
+	configContent := `
+tasks_dir = "my-tasks"
+`
+	os.WriteFile(filepath.Join(dir, ".taipir.toml"), []byte(configContent), 0644)
+
+	cfg, err := Load(dir)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+
+	if cfg.TasksDir != "tasks" {
+		t.Errorf("TasksDir = %q, want default %q; Load should not read the old .taipir.toml filename", cfg.TasksDir, "tasks")
 	}
 }
 
