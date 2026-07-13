@@ -7,6 +7,12 @@ Taipir is a task manager, expressed as Markdown files with an SQLite index built
 **Task**:
 A unit of work, stored as a single Markdown file with YAML frontmatter. The file is the source of truth; the SQLite index is a derived, always-rebuildable projection of it.
 
+**Project**:
+The taipir workspace — config, `tasks_dir`, `db_path`, and boards — rooted at the directory containing a real (non-pointer) `taipir.toml`. Resolved by walking up from the current directory (or `--root`) until a `taipir.toml` is found, following one **pointer** if the file found is one.
+
+**Pointer**:
+A `taipir.toml` containing only `project_dir`, redirecting resolution to another directory's `taipir.toml` instead of defining a project itself. Lets a project's config and tasks live in a separate repo from the code it tracks. Resolves to exactly one hop — a pointer to another pointer is an error — and `project_dir` is relative to the pointer file's own directory.
+
 **Board**:
 A named partition of tasks with its own lane list, backed by a subdirectory of `tasks_dir`. A project may have zero named boards — in that case `tasks_dir`/`lanes` at the top of `taipir.toml` act as a single implicit **default board**. Boards are opt-in; adding one never changes the meaning of a project that doesn't use them.
 _Avoid_: Project (a board is not the same thing as the outer project/repo it lives in — one tasks repo can hold boards for several projects), Column (a column is a single lane, not the board itself).
