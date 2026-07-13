@@ -22,6 +22,10 @@ type Store interface {
 	// QueryByLane returns all tasks in the given lane.
 	QueryByLane(lane string) ([]*task.Task, error)
 
+	// QueryByBoard returns all tasks in the given board. The default board
+	// is queried with an empty string.
+	QueryByBoard(board string) ([]*task.Task, error)
+
 	// Children returns all tasks whose parent is the given name.
 	Children(parentName string) ([]*task.Task, error)
 

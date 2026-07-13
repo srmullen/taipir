@@ -3,10 +3,13 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
+	"sync"
 
 	"srmullen/taipir/pkg/store/sqlite/db"
 	"srmullen/taipir/pkg/task"
@@ -19,6 +22,7 @@ const schema = `
 CREATE TABLE IF NOT EXISTS tasks (
     name        TEXT PRIMARY KEY,
     lane        TEXT NOT NULL,
+    board       TEXT NOT NULL DEFAULT '',
     description TEXT,
     status      TEXT,
     tags        TEXT,
@@ -40,7 +44,15 @@ CREATE INDEX IF NOT EXISTS idx_tasks_lane ON tasks(lane);
 CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status);
 CREATE INDEX IF NOT EXISTS idx_tasks_parent ON tasks(parent);
 CREATE INDEX IF NOT EXISTS idx_tasks_assigned ON tasks(assigned_to);
+CREATE INDEX IF NOT EXISTS idx_tasks_board ON tasks(board);
 `
+
+// ErrStaleSchema indicates an existing tasks table is missing one or more
+// expected columns — e.g. a database created before a schema change. It is
+// returned by Open, never by OpenReset, since OpenReset always rebuilds the
+// table from scratch. Callers should point the user at 'taipir build' (or
+// 'taipir init'), which use OpenReset to self-heal.
+var ErrStaleSchema = errors.New("stale sqlite schema")
 
 // SQLiteStore implements store.Store using SQLite.
 type SQLiteStore struct {
@@ -50,8 +62,69 @@ type SQLiteStore struct {
 
 // Open opens or creates a SQLite database at the given path.
 // Use ":memory:" for an in-memory database.
+//
+// If the tasks table already exists but is missing columns the current
+// schema expects, Open returns ErrStaleSchema rather than attempting to
+// patch the table in place — only OpenReset (used by 'taipir build' and
+// 'taipir init') is allowed to rebuild the index.
 func Open(dbPath string) (*SQLiteStore, error) {
-	// Ensure parent directory exists for file-based databases
+	conn, err := openConn(dbPath)
+	if err != nil {
+		return nil, err
+	}
+
+	cols, err := tableColumns(context.Background(), conn, "tasks")
+	if err != nil {
+		conn.Close()
+		return nil, fmt.Errorf("inspecting schema: %w", err)
+	}
+
+	if len(cols) > 0 {
+		expected, err := expectedColumns()
+		if err != nil {
+			conn.Close()
+			return nil, fmt.Errorf("computing expected schema: %w", err)
+		}
+		if missing := missingColumns(cols, expected); len(missing) > 0 {
+			conn.Close()
+			return nil, fmt.Errorf("%w: missing columns %s", ErrStaleSchema, strings.Join(missing, ", "))
+		}
+	}
+
+	if _, err := conn.ExecContext(context.Background(), schema); err != nil {
+		conn.Close()
+		return nil, fmt.Errorf("creating schema: %w", err)
+	}
+
+	return newStore(conn), nil
+}
+
+// OpenReset opens a SQLite database at the given path and unconditionally
+// rebuilds the tasks table from the current schema, discarding any existing
+// rows. It's used only by 'taipir build' and 'taipir init', which already
+// discard and reinsert every row on every run, so the reset costs nothing
+// extra there. This is how a stale schema (ErrStaleSchema from Open) gets
+// self-healed — see docs/adr/0005-schema-self-heal-only-on-build-init.md.
+func OpenReset(dbPath string) (*SQLiteStore, error) {
+	conn, err := openConn(dbPath)
+	if err != nil {
+		return nil, err
+	}
+
+	ctx := context.Background()
+	if _, err := conn.ExecContext(ctx, "DROP TABLE IF EXISTS tasks"); err != nil {
+		conn.Close()
+		return nil, fmt.Errorf("dropping stale schema: %w", err)
+	}
+	if _, err := conn.ExecContext(ctx, schema); err != nil {
+		conn.Close()
+		return nil, fmt.Errorf("creating schema: %w", err)
+	}
+
+	return newStore(conn), nil
+}
+
+func openConn(dbPath string) (*sql.DB, error) {
 	if dbPath != ":memory:" {
 		dir := filepath.Dir(dbPath)
 		if err := os.MkdirAll(dir, 0755); err != nil {
@@ -63,16 +136,74 @@ func Open(dbPath string) (*SQLiteStore, error) {
 	if err != nil {
 		return nil, fmt.Errorf("opening database: %w", err)
 	}
+	return conn, nil
+}
 
-	if _, err := conn.ExecContext(context.Background(), schema); err != nil {
-		conn.Close()
-		return nil, fmt.Errorf("creating schema: %w", err)
-	}
-
+func newStore(conn *sql.DB) *SQLiteStore {
 	return &SQLiteStore{
 		conn:    conn,
 		queries: db.New(conn),
-	}, nil
+	}
+}
+
+func tableColumns(ctx context.Context, conn *sql.DB, table string) (map[string]bool, error) {
+	rows, err := conn.QueryContext(ctx, fmt.Sprintf("PRAGMA table_info(%s)", table))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	cols := make(map[string]bool)
+	for rows.Next() {
+		var cid int
+		var name, colType string
+		var notNull, pk int
+		var dfltValue sql.NullString
+		if err := rows.Scan(&cid, &name, &colType, &notNull, &dfltValue, &pk); err != nil {
+			return nil, err
+		}
+		cols[name] = true
+	}
+	return cols, rows.Err()
+}
+
+var (
+	expectedColumnsOnce sync.Once
+	expectedColumnsSet  map[string]bool
+	expectedColumnsErr  error
+)
+
+// expectedColumns returns the columns the tasks table should have, derived
+// by applying schema to a scratch in-memory database rather than
+// hand-maintaining a second column list — the whole point of #17/ADR-0005
+// is that a schema change and its staleness check must not be able to
+// drift apart.
+func expectedColumns() (map[string]bool, error) {
+	expectedColumnsOnce.Do(func() {
+		conn, err := sql.Open("sqlite", ":memory:")
+		if err != nil {
+			expectedColumnsErr = err
+			return
+		}
+		defer conn.Close()
+		if _, err := conn.Exec(schema); err != nil {
+			expectedColumnsErr = err
+			return
+		}
+		expectedColumnsSet, expectedColumnsErr = tableColumns(context.Background(), conn, "tasks")
+	})
+	return expectedColumnsSet, expectedColumnsErr
+}
+
+func missingColumns(cols, expected map[string]bool) []string {
+	var missing []string
+	for c := range expected {
+		if !cols[c] {
+			missing = append(missing, c)
+		}
+	}
+	sort.Strings(missing)
+	return missing
 }
 
 func (s *SQLiteStore) Close() error {
@@ -128,6 +259,14 @@ func (s *SQLiteStore) QueryByName(name string) (*task.Task, error) {
 
 func (s *SQLiteStore) QueryByLane(lane string) ([]*task.Task, error) {
 	rows, err := s.queries.ListTasksByLane(context.Background(), lane)
+	if err != nil {
+		return nil, err
+	}
+	return fromRows(rows), nil
+}
+
+func (s *SQLiteStore) QueryByBoard(board string) ([]*task.Task, error) {
+	rows, err := s.queries.ListTasksByBoard(context.Background(), board)
 	if err != nil {
 		return nil, err
 	}
@@ -228,6 +367,7 @@ func toUpsertParams(t *task.Task) db.UpsertTaskParams {
 	return db.UpsertTaskParams{
 		Name:        t.Name,
 		Lane:        t.Lane,
+		Board:       t.Board,
 		Description: toNullString(t.Description),
 		Status:      toNullString(t.Status),
 		Tags:        toNullString(t.Tags),
@@ -250,6 +390,7 @@ func fromRow(row db.Task) *task.Task {
 	return &task.Task{
 		Name:        row.Name,
 		Lane:        row.Lane,
+		Board:       row.Board,
 		Description: nullStr(row.Description),
 		Status:      nullStr(row.Status),
 		Tags:        nullStr(row.Tags),

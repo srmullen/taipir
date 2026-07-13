@@ -21,7 +21,7 @@ func newServerCmd() *cobra.Command {
 
 			s, err := openStore(cfg)
 			if err != nil {
-				return fmt.Errorf("opening database: %w", err)
+				return err
 			}
 			defer s.Close()
 

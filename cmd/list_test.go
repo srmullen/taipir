@@ -193,9 +193,84 @@ func TestListCmd_FlagsInHelp(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	for _, flag := range []string{"--tags", "--priority", "--parent"} {
+	for _, flag := range []string{"--tags", "--priority", "--parent", "--board"} {
 		if !strings.Contains(stdout, flag) {
 			t.Errorf("expected %q in list --help output:\n%s", flag, stdout)
 		}
+	}
+}
+
+// seedBoardTasks chdirs into a fresh temp dir, writes a taipir.toml declaring
+// the given boards, writes the given task files (relative to tasks_dir), and
+// builds the index. Returns the temp dir and db path.
+func seedBoardTasks(t *testing.T, boardsTOML string, files map[string]string) (dir, dbPath string) {
+	t.Helper()
+	dir = chdirTemp(t)
+	tasksDir := filepath.Join(dir, "tasks")
+
+	os.WriteFile(filepath.Join(dir, "taipir.toml"), []byte("tasks_dir = \"tasks\"\n"+boardsTOML), 0644)
+
+	for rel, content := range files {
+		path := filepath.Join(tasksDir, rel)
+		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+			t.Fatalf("MkdirAll: %v", err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0644); err != nil {
+			t.Fatalf("writing %s: %v", rel, err)
+		}
+	}
+
+	dbPath = filepath.Join(dir, "test.db")
+	if _, stderr, err := executeCommand([]string{"build", "--db-path", dbPath}); err != nil {
+		t.Fatalf("build failed: %v\nstderr: %s", err, stderr)
+	}
+	return dir, dbPath
+}
+
+func TestListCmd_BoardFilter(t *testing.T) {
+	_, dbPath := seedBoardTasks(t, `
+[boards.proja]
+lanes = ["triage", "done"]
+`, map[string]string{
+		"default-a.md":     "---\nname: default-a\nlane: backlog\n---\n",
+		"proja/proja-1.md": "---\nname: proja-1\nlane: triage\n---\n",
+	})
+
+	stdout, stderr, err := executeCommand([]string{"list", "--db-path", dbPath, "--board", "proja"})
+	if err != nil {
+		t.Fatalf("unexpected error: %v\nstderr: %s", err, stderr)
+	}
+	if !strings.Contains(stdout, "proja-1") {
+		t.Errorf("expected proja-1 in output:\n%s", stdout)
+	}
+	if strings.Contains(stdout, "default-a") {
+		t.Errorf("default-a should not appear when filtered to board proja:\n%s", stdout)
+	}
+}
+
+func TestListCmd_NoBoardFilterCombinesAllBoards(t *testing.T) {
+	_, dbPath := seedBoardTasks(t, `
+[boards.proja]
+lanes = ["triage", "done"]
+`, map[string]string{
+		"default-a.md":     "---\nname: default-a\nlane: backlog\n---\n",
+		"proja/proja-1.md": "---\nname: proja-1\nlane: triage\n---\n",
+	})
+
+	stdout, stderr, err := executeCommand([]string{"list", "--db-path", dbPath})
+	if err != nil {
+		t.Fatalf("unexpected error: %v\nstderr: %s", err, stderr)
+	}
+	if !strings.Contains(stdout, "default-a") {
+		t.Errorf("expected default-a in combined output:\n%s", stdout)
+	}
+	if !strings.Contains(stdout, "proja-1") {
+		t.Errorf("expected proja-1 in combined output:\n%s", stdout)
+	}
+	if !strings.Contains(stdout, "BOARD") {
+		t.Errorf("expected BOARD column header in output:\n%s", stdout)
+	}
+	if !strings.Contains(stdout, "proja") {
+		t.Errorf("expected proja board name in output:\n%s", stdout)
 	}
 }

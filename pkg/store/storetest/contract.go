@@ -238,4 +238,72 @@ func ContractTests(t *testing.T, newStore func(t *testing.T) store.Store) {
 			t.Error("still-blocked should not be unblocked")
 		}
 	})
+
+	t.Run("QueryByBoard filters", func(t *testing.T) {
+		s := newStore(t)
+		defer s.Close()
+
+		tasks := []*task.Task{
+			{Name: "default-a", Lane: "backlog", Board: "", FilePath: "a.md"},
+			{Name: "proja-1", Lane: "triage", Board: "proja", FilePath: "proja/p1.md"},
+			{Name: "proja-2", Lane: "triage", Board: "proja", FilePath: "proja/p2.md"},
+			{Name: "projb-1", Lane: "todo", Board: "projb", FilePath: "projb/b1.md"},
+		}
+		if err := s.Build(tasks); err != nil {
+			t.Fatalf("Build: %v", err)
+		}
+
+		got, err := s.QueryByBoard("proja")
+		if err != nil {
+			t.Fatalf("QueryByBoard: %v", err)
+		}
+		if len(got) != 2 {
+			t.Fatalf("QueryByBoard(proja) returned %d, want 2", len(got))
+		}
+		for _, tk := range got {
+			if tk.Board != "proja" {
+				t.Errorf("got task %q with Board %q, want %q", tk.Name, tk.Board, "proja")
+			}
+		}
+
+		defaultBoard, err := s.QueryByBoard("")
+		if err != nil {
+			t.Fatalf("QueryByBoard(\"\"): %v", err)
+		}
+		if len(defaultBoard) != 1 || defaultBoard[0].Name != "default-a" {
+			t.Errorf("QueryByBoard(\"\") = %v, want [default-a]", defaultBoard)
+		}
+	})
+
+	t.Run("QueryAll combines all boards with Board populated", func(t *testing.T) {
+		s := newStore(t)
+		defer s.Close()
+
+		tasks := []*task.Task{
+			{Name: "default-a", Lane: "backlog", Board: "", FilePath: "a.md"},
+			{Name: "proja-1", Lane: "triage", Board: "proja", FilePath: "proja/p1.md"},
+		}
+		if err := s.Build(tasks); err != nil {
+			t.Fatalf("Build: %v", err)
+		}
+
+		all, err := s.QueryAll()
+		if err != nil {
+			t.Fatalf("QueryAll: %v", err)
+		}
+		if len(all) != 2 {
+			t.Fatalf("QueryAll returned %d, want 2", len(all))
+		}
+
+		boardByName := make(map[string]string)
+		for _, tk := range all {
+			boardByName[tk.Name] = tk.Board
+		}
+		if boardByName["default-a"] != "" {
+			t.Errorf("default-a Board = %q, want empty", boardByName["default-a"])
+		}
+		if boardByName["proja-1"] != "proja" {
+			t.Errorf("proja-1 Board = %q, want %q", boardByName["proja-1"], "proja")
+		}
+	})
 }

@@ -7,14 +7,18 @@ SELECT * FROM tasks ORDER BY name;
 -- name: ListTasksByLane :many
 SELECT * FROM tasks WHERE lane = ? ORDER BY name;
 
+-- name: ListTasksByBoard :many
+SELECT * FROM tasks WHERE board = ? ORDER BY name;
+
 -- name: UpsertTask :exec
 INSERT INTO tasks (
-    name, lane, description, status, tags, created_at, created_by,
+    name, lane, board, description, status, tags, created_at, created_by,
     assigned_to, priority, parent, depends_on, related,
     due_date, updated_at, estimate, executor, file_path
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(name) DO UPDATE SET
     lane = excluded.lane,
+    board = excluded.board,
     description = excluded.description,
     status = excluded.status,
     tags = excluded.tags,

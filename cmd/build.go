@@ -31,9 +31,9 @@ func newBuildCmd() *cobra.Command {
 				return nil
 			}
 
-			s, err := openStore(cfg)
+			s, err := openStoreForRebuild(cfg)
 			if err != nil {
-				return fmt.Errorf("opening database: %w", err)
+				return err
 			}
 			defer s.Close()
 
@@ -55,14 +55,21 @@ func newBuildCmd() *cobra.Command {
 // cmd's stderr. It returns an error if validation fails, in which case the
 // database must not be written.
 func parseAndValidateTasks(cmd *cobra.Command, cfg *config.Config) ([]*task.Task, error) {
-	tasks, err := task.ParseDir(cfg.TasksDir)
+	tasks, err := task.ParseDir(cfg.TasksDir, cfg.BoardDirs())
 	if err != nil {
 		return nil, fmt.Errorf("parsing tasks: %w", err)
 	}
 
+	if dupErrs := validate.DuplicateNames(tasks); len(dupErrs) > 0 {
+		for _, e := range dupErrs {
+			fmt.Fprintf(cmd.ErrOrStderr(), "error: %s\n", e)
+		}
+		return nil, fmt.Errorf("validation failed, database not updated")
+	}
+
 	hasErrors := false
 	for _, t := range tasks {
-		errs, warnings := t.ValidateWithLanes(cfg.Lanes)
+		errs, warnings := t.ValidateWithLanes(cfg.LanesForBoard(t.Board))
 		for _, w := range warnings {
 			fmt.Fprintf(cmd.ErrOrStderr(), "warning: %s\n", w)
 		}

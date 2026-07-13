@@ -90,3 +90,40 @@ func TestSyncCmd_ValidTask(t *testing.T) {
 		t.Errorf("expected success message in stdout:\n%s", stdout)
 	}
 }
+
+func TestSyncCmd_DerivesBoardFromPath(t *testing.T) {
+	dir := chdirTemp(t)
+	tasksDir := filepath.Join(dir, "tasks")
+	boardDir := filepath.Join(tasksDir, "proja")
+	if err := os.MkdirAll(boardDir, 0755); err != nil {
+		t.Fatalf("MkdirAll: %v", err)
+	}
+	os.WriteFile(filepath.Join(dir, "taipir.toml"), []byte(`
+tasks_dir = "tasks"
+
+[boards.proja]
+lanes = ["triage"]
+`), 0644)
+
+	dbPath := filepath.Join(dir, "test.db")
+	if _, stderr, err := executeCommand([]string{"build", "--db-path", dbPath}); err != nil {
+		t.Fatalf("build failed: %v\nstderr: %s", err, stderr)
+	}
+
+	taskFile := filepath.Join(boardDir, "proja-1.md")
+	if err := os.WriteFile(taskFile, []byte("---\nname: proja-1\nlane: triage\n---\n"), 0644); err != nil {
+		t.Fatalf("writing task file: %v", err)
+	}
+
+	if _, stderr, err := executeCommand([]string{"sync", "--db-path", dbPath, taskFile}); err != nil {
+		t.Fatalf("unexpected error: %v\nstderr: %s", err, stderr)
+	}
+
+	stdout, stderr, err := executeCommand([]string{"show", "proja-1", "--db-path", dbPath})
+	if err != nil {
+		t.Fatalf("unexpected error: %v\nstderr: %s", err, stderr)
+	}
+	if !strings.Contains(stdout, "Board:       proja") {
+		t.Errorf("expected synced task to be tagged with board proja:\n%s", stdout)
+	}
+}

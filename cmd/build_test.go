@@ -116,3 +116,59 @@ func TestBuildCmd_CheckFlag(t *testing.T) {
 		t.Error("expected --check to not create a database file")
 	}
 }
+
+func TestBuildCmd_DuplicateNameAcrossBoards(t *testing.T) {
+	dir := chdirTemp(t)
+	tasksDir := filepath.Join(dir, "tasks")
+	if err := os.MkdirAll(filepath.Join(tasksDir, "proja"), 0755); err != nil {
+		t.Fatalf("MkdirAll: %v", err)
+	}
+	os.WriteFile(filepath.Join(dir, "taipir.toml"), []byte(`
+tasks_dir = "tasks"
+
+[boards.proja]
+lanes = ["triage", "done"]
+`), 0644)
+	os.WriteFile(filepath.Join(tasksDir, "dup.md"), []byte("---\nname: dup\nlane: backlog\n---\n"), 0644)
+	os.WriteFile(filepath.Join(tasksDir, "proja", "dup.md"), []byte("---\nname: dup\nlane: triage\n---\n"), 0644)
+
+	dbPath := filepath.Join(dir, "test.db")
+	_, stderr, err := executeCommand([]string{"build", "--db-path", dbPath})
+	if err == nil {
+		t.Fatal("expected error for duplicate task name across boards, got nil")
+	}
+	if !strings.Contains(err.Error(), "validation failed") {
+		t.Errorf("expected 'validation failed' in error, got: %v", err)
+	}
+	if !strings.Contains(stderr, "duplicate task name") {
+		t.Errorf("expected duplicate task name message in stderr:\n%s", stderr)
+	}
+}
+
+func TestBuildCmd_BoardOwnLanesValidated(t *testing.T) {
+	dir := chdirTemp(t)
+	tasksDir := filepath.Join(dir, "tasks")
+	if err := os.MkdirAll(filepath.Join(tasksDir, "proja"), 0755); err != nil {
+		t.Fatalf("MkdirAll: %v", err)
+	}
+	os.WriteFile(filepath.Join(dir, "taipir.toml"), []byte(`
+tasks_dir = "tasks"
+lanes = ["backlog", "todo", "done"]
+
+[boards.proja]
+lanes = ["triage", "shipped"]
+`), 0644)
+	os.WriteFile(filepath.Join(tasksDir, "proja", "proja-1.md"), []byte("---\nname: proja-1\nlane: triage\n---\n"), 0644)
+
+	dbPath := filepath.Join(dir, "test.db")
+	stdout, stderr, err := executeCommand([]string{"build", "--db-path", dbPath})
+	if err != nil {
+		t.Fatalf("unexpected error: %v\nstderr: %s", err, stderr)
+	}
+	if strings.Contains(stderr, "warning:") {
+		t.Errorf("expected no lane warning for a lane valid in the board's own lane list, got:\n%s", stderr)
+	}
+	if !strings.Contains(stdout, "Built database at") {
+		t.Errorf("expected successful build:\n%s", stdout)
+	}
+}
