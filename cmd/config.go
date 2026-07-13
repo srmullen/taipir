@@ -3,7 +3,6 @@ package cmd
 import (
 	"encoding/json"
 	"fmt"
-	"os"
 	"strings"
 
 	"srmullen/taipir/pkg/config"
@@ -16,41 +15,37 @@ func newConfigCmd() *cobra.Command {
 		Use:   "config",
 		Short: "Print the resolved configuration",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			cwd, err := os.Getwd()
-			if err != nil {
-				return fmt.Errorf("getting cwd: %w", err)
-			}
-			cfg, err := config.Load(cwd)
+			cfg, resolved, err := loadConfigResolved(cmd)
 			if err != nil {
 				return err
 			}
-			if dir, _ := cmd.Flags().GetString("tasks-dir"); dir != "" {
-				cfg.TasksDir = dir
-			}
-			if dbPath, _ := cmd.Flags().GetString("db-path"); dbPath != "" {
-				cfg.DBPath = dbPath
-			}
 			asJSON, _ := cmd.Flags().GetBool("json")
 			if asJSON {
-				return printConfigJSON(cmd, cfg)
+				return printConfigJSON(cmd, cfg, resolved)
 			}
-			return printConfigText(cmd, cfg)
+			return printConfigText(cmd, cfg, resolved)
 		},
 	}
 	cmd.Flags().Bool("json", false, "output as JSON")
 	return cmd
 }
 
-func printConfigText(cmd *cobra.Command, cfg *config.Config) error {
+func printConfigText(cmd *cobra.Command, cfg *config.Config, resolved config.ResolvedRoot) error {
 	out := cmd.OutOrStdout()
+	fmt.Fprintf(out, "%-12s%s\n", "root", resolved.Dir)
+	if resolved.PointerPath != "" {
+		fmt.Fprintf(out, "%-12s%s\n", "pointer", resolved.PointerPath)
+	}
 	fmt.Fprintf(out, "%-12s%s\n", "tasks_dir", cfg.TasksDir)
 	fmt.Fprintf(out, "%-12s%s\n", "db_path", cfg.DBPath)
 	fmt.Fprintf(out, "%-12s%s\n", "lanes", strings.Join(cfg.Lanes, ", "))
 	return nil
 }
 
-func printConfigJSON(cmd *cobra.Command, cfg *config.Config) error {
+func printConfigJSON(cmd *cobra.Command, cfg *config.Config, resolved config.ResolvedRoot) error {
 	type configJSON struct {
+		Root     string   `json:"root"`
+		Pointer  string   `json:"pointer,omitempty"`
 		TasksDir string   `json:"tasks_dir"`
 		DBPath   string   `json:"db_path"`
 		Lanes    []string `json:"lanes"`
@@ -58,6 +53,8 @@ func printConfigJSON(cmd *cobra.Command, cfg *config.Config) error {
 	enc := json.NewEncoder(cmd.OutOrStdout())
 	enc.SetIndent("", "  ")
 	return enc.Encode(configJSON{
+		Root:     resolved.Dir,
+		Pointer:  resolved.PointerPath,
 		TasksDir: cfg.TasksDir,
 		DBPath:   cfg.DBPath,
 		Lanes:    cfg.Lanes,
