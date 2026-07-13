@@ -249,32 +249,35 @@ prefix = "PROJA"
 }
 
 func TestResolve_BoardDirs(t *testing.T) {
+	root := t.TempDir()
+	externDir := t.TempDir()
 	cfg := &Config{
 		TasksDir: "tasks",
 		Boards: map[string]BoardConfig{
 			"proja":  {Dir: "proja", Lanes: []string{"triage"}},
-			"extern": {Dir: "/absolute/elsewhere", Lanes: []string{"triage"}},
+			"extern": {Dir: externDir, Lanes: []string{"triage"}},
 		},
 	}
-	cfg.Resolve("/project")
+	cfg.Resolve(root)
 
-	if got := cfg.Boards["proja"].Dir; got != filepath.Join("/project", "tasks", "proja") {
-		t.Errorf("proja Dir = %q, want %q", got, filepath.Join("/project", "tasks", "proja"))
+	if got, want := cfg.Boards["proja"].Dir, filepath.Join(root, "tasks", "proja"); got != want {
+		t.Errorf("proja Dir = %q, want %q", got, want)
 	}
-	if got := cfg.Boards["extern"].Dir; got != "/absolute/elsewhere" {
-		t.Errorf("extern Dir = %q, want unchanged absolute path %q", got, "/absolute/elsewhere")
+	if got := cfg.Boards["extern"].Dir; got != externDir {
+		t.Errorf("extern Dir = %q, want unchanged absolute path %q", got, externDir)
 	}
 }
 
 func TestBoardForFile(t *testing.T) {
+	root := t.TempDir()
 	cfg := &Config{
-		TasksDir: filepath.Join("/project", "tasks"),
+		TasksDir: filepath.Join(root, "tasks"),
 		Boards: map[string]BoardConfig{
-			"proja": {Dir: filepath.Join("/project", "tasks", "proja"), Lanes: []string{"triage"}},
+			"proja": {Dir: filepath.Join(root, "tasks", "proja"), Lanes: []string{"triage"}},
 		},
 	}
 
-	board, err := cfg.BoardForFile(filepath.Join("/project", "tasks", "proja", "proja-1.md"))
+	board, err := cfg.BoardForFile(filepath.Join(root, "tasks", "proja", "proja-1.md"))
 	if err != nil {
 		t.Fatalf("BoardForFile: %v", err)
 	}
@@ -282,7 +285,7 @@ func TestBoardForFile(t *testing.T) {
 		t.Errorf("board = %q, want %q", board, "proja")
 	}
 
-	board, err = cfg.BoardForFile(filepath.Join("/project", "tasks", "top-level.md"))
+	board, err = cfg.BoardForFile(filepath.Join(root, "tasks", "top-level.md"))
 	if err != nil {
 		t.Fatalf("BoardForFile: %v", err)
 	}
