@@ -139,6 +139,11 @@ func TestCreateCmd_DuplicateName(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error for duplicate task name, got nil")
 	}
+	wantPath := filepath.Join(dir, "existing.md")
+	wantMsg := "task file already exists: " + wantPath
+	if err.Error() != wantMsg {
+		t.Errorf("error = %q, want %q", err.Error(), wantMsg)
+	}
 }
 
 func TestCreateCmd_InvalidLane(t *testing.T) {

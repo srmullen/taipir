@@ -2,9 +2,11 @@ package cmd
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"io"
 	"os/user"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -136,6 +138,9 @@ func newCreateCmd() *cobra.Command {
 			defer s.Close()
 
 			if err := writepath.Create(targetDir, t, s); err != nil {
+				if errors.Is(err, writepath.ErrTaskExists) {
+					return fmt.Errorf("task file already exists: %s", filepath.Join(targetDir, name+".md"))
+				}
 				return err
 			}
 
