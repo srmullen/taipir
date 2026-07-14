@@ -267,6 +267,9 @@ func TestHandleCreateTask_conflict(t *testing.T) {
 	if w.Code != http.StatusConflict {
 		t.Fatalf("status = %d, want 409", w.Code)
 	}
+	if want := `task \"exists\" already exists`; !strings.Contains(w.Body.String(), want) {
+		t.Errorf("body = %s, want it to contain %q", w.Body.String(), want)
+	}
 }
 
 // --- PUT /api/tasks/{name} ---
