@@ -2,15 +2,16 @@ package server
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
 	"os/user"
-	"path/filepath"
 	"strings"
 	"time"
 
 	"srmullen/taipir/pkg/task"
+	"srmullen/taipir/pkg/writepath"
 )
 
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
@@ -151,25 +152,12 @@ func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request) {
 		BodyMD:      req.Body,
 	}
 
-	if err := os.MkdirAll(targetDir, 0755); err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to create board directory")
-		return
-	}
-
-	filePath := filepath.Join(targetDir, req.Name+".md")
-	if _, err := os.Stat(filePath); err == nil {
-		writeError(w, http.StatusConflict, fmt.Sprintf("task %q already exists", req.Name))
-		return
-	}
-
-	t.FilePath = filePath
-	if err := os.WriteFile(filePath, []byte(task.Format(*t)), 0644); err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to write task file")
-		return
-	}
-
-	if err := s.store.Upsert(t); err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to sync task to database")
+	if err := writepath.Create(targetDir, t, s.store); err != nil {
+		if errors.Is(err, writepath.ErrTaskExists) {
+			writeError(w, http.StatusConflict, fmt.Sprintf("task %q already exists", req.Name))
+			return
+		}
+		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 
@@ -229,13 +217,8 @@ func (s *Server) handleUpdateTask(w http.ResponseWriter, r *http.Request) {
 		FilePath:    existing.FilePath,
 	}
 
-	if err := os.WriteFile(t.FilePath, []byte(task.Format(*t)), 0644); err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to write task file")
-		return
-	}
-
-	if err := s.store.Upsert(t); err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to sync task to database")
+	if err := writepath.Update(t, s.store); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 
@@ -278,13 +261,8 @@ func (s *Server) handlePatchTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := os.WriteFile(full.FilePath, []byte(task.Format(*full)), 0644); err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to write task file")
-		return
-	}
-
-	if err := s.store.Upsert(full); err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to sync task to database")
+	if err := writepath.Update(full, s.store); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 

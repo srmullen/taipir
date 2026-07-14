@@ -7,6 +7,9 @@ Taipir is a task manager, expressed as Markdown files with an SQLite index built
 **Task**:
 A unit of work, stored as a single Markdown file with YAML frontmatter. The file is the source of truth; the SQLite index is a derived, always-rebuildable projection of it.
 
+**Write path**:
+The required sequence for any mutating operation on a task: write the `.md` file first, then sync it to the SQLite index (`store.Upsert()`/`store.Delete()`). Centralized in `pkg/writepath` (`Create`, `Update`) so the invariant isn't duplicated per call site. If the sync half fails, the file is still the source of truth — see docs/adr/0007-write-path-rollback-asymmetry.md for why `Create` rolls the file back on a failed sync and `Update` deliberately does not.
+
 **Project**:
 The taipir workspace — config, `tasks_dir`, `db_path`, and boards — rooted at the directory containing a real (non-pointer) `taipir.toml`. Resolved by walking up from the current directory (or `--root`) until a `taipir.toml` is found, following one **pointer** if the file found is one.
 
