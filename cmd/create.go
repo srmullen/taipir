@@ -4,14 +4,13 @@ import (
 	"bufio"
 	"fmt"
 	"io"
-	"os"
 	"os/user"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
 
 	"srmullen/taipir/pkg/task"
+	"srmullen/taipir/pkg/writepath"
 
 	"github.com/spf13/cobra"
 )
@@ -130,32 +129,17 @@ func newCreateCmd() *cobra.Command {
 				return fmt.Errorf("validation failed")
 			}
 
-			if err := os.MkdirAll(targetDir, 0755); err != nil {
-				return fmt.Errorf("creating board directory: %w", err)
-			}
-
-			filePath := filepath.Join(targetDir, name+".md")
-			if _, err := os.Stat(filePath); err == nil {
-				return fmt.Errorf("task file already exists: %s", filePath)
-			}
-
-			content := task.Format(*t)
-			if err := os.WriteFile(filePath, []byte(content), 0644); err != nil {
-				return fmt.Errorf("writing task file: %w", err)
-			}
-			t.FilePath = filePath
-
 			s, err := openStore(cfg)
 			if err != nil {
 				return err
 			}
 			defer s.Close()
 
-			if err := s.Upsert(t); err != nil {
-				return fmt.Errorf("syncing task to database: %w", err)
+			if err := writepath.Create(targetDir, t, s); err != nil {
+				return err
 			}
 
-			fmt.Fprintf(cmd.OutOrStdout(), "Created task %q at %s\n", name, filePath)
+			fmt.Fprintf(cmd.OutOrStdout(), "Created task %q at %s\n", name, t.FilePath)
 			return nil
 		},
 	}
