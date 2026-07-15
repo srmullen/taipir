@@ -24,19 +24,17 @@ func (s *Server) handleGetLanes(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleListTasks(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	lane           := q.Get("lane")
-	statusFilter   := q.Get("status")
-	assignedFilter := q.Get("assigned")
-	tagsFilter     := q.Get("tags")
-	priorityFilter := q.Get("priority")
-	parentFilter   := q.Get("parent")
-	boardFilter    := q.Get("board")
+	lane := q.Get("lane")
+	boardFilter := q.Get("board")
 
 	var tasks []*task.Task
 	var err error
-	if lane != "" {
+	switch {
+	case lane != "":
 		tasks, err = s.store.QueryByLane(lane)
-	} else {
+	case boardFilter != "":
+		tasks, err = s.store.QueryByBoard(boardFilter)
+	default:
 		tasks, err = s.store.QueryAll()
 	}
 	if err != nil {
@@ -44,31 +42,15 @@ func (s *Server) handleListTasks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if statusFilter != "" || assignedFilter != "" || tagsFilter != "" || priorityFilter != "" || parentFilter != "" || boardFilter != "" {
-		var filtered []*task.Task
-		for _, t := range tasks {
-			if statusFilter != "" && t.Status != statusFilter {
-				continue
-			}
-			if assignedFilter != "" && t.AssignedTo != assignedFilter {
-				continue
-			}
-			if tagsFilter != "" && !task.ContainsValue(t.Tags, tagsFilter) {
-				continue
-			}
-			if priorityFilter != "" && t.Priority != priorityFilter {
-				continue
-			}
-			if parentFilter != "" && t.Parent != parentFilter {
-				continue
-			}
-			if boardFilter != "" && t.Board != boardFilter {
-				continue
-			}
-			filtered = append(filtered, t)
-		}
-		tasks = filtered
+	f := task.Filter{
+		Status:     q.Get("status"),
+		AssignedTo: q.Get("assigned"),
+		Tags:       q.Get("tags"),
+		Priority:   q.Get("priority"),
+		Parent:     q.Get("parent"),
+		Board:      boardFilter,
 	}
+	tasks = f.Apply(tasks)
 
 	responses := make([]TaskResponse, len(tasks))
 	for i, t := range tasks {
