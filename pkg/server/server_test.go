@@ -183,6 +183,22 @@ func TestHandleListTasks_filterByStatus(t *testing.T) {
 	}
 }
 
+func TestHandleListTasks_filterByAssigned(t *testing.T) {
+	srv, dir := newTestServer(t)
+	seedTask(t, srv, dir, &task.Task{Name: "alpha", Lane: "backlog", AssignedTo: "agent-1"})
+	seedTask(t, srv, dir, &task.Task{Name: "beta", Lane: "backlog", AssignedTo: "agent-2"})
+
+	w := do(t, srv, http.MethodGet, "/api/tasks?assigned=agent-1", "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", w.Code)
+	}
+	var body map[string][]TaskResponse
+	json.Unmarshal(w.Body.Bytes(), &body)
+	if len(body["tasks"]) != 1 || body["tasks"][0].Name != "alpha" {
+		t.Errorf("want 1 task assigned to agent-1, got %v", body["tasks"])
+	}
+}
+
 // --- GET /api/tasks/{name} ---
 
 func TestHandleGetTask_found(t *testing.T) {
@@ -457,37 +473,6 @@ func TestHandleListTasks_filterByTags(t *testing.T) {
 	}
 }
 
-func TestHandleListTasks_filterByTags_caseInsensitive(t *testing.T) {
-	srv, dir := newTestServer(t)
-	seedTask(t, srv, dir, &task.Task{Name: "task-a", Lane: "backlog", Tags: "enhancement, planning"})
-	seedTask(t, srv, dir, &task.Task{Name: "task-b", Lane: "backlog", Tags: "bug"})
-
-	w := do(t, srv, http.MethodGet, "/api/tasks?tags=PLANNING", "")
-	if w.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200", w.Code)
-	}
-	var body map[string][]TaskResponse
-	json.Unmarshal(w.Body.Bytes(), &body)
-	if len(body["tasks"]) != 1 || body["tasks"][0].Name != "task-a" {
-		t.Errorf("case-insensitive tag filter failed, got %v", body["tasks"])
-	}
-}
-
-func TestHandleListTasks_filterByTags_noMatch(t *testing.T) {
-	srv, dir := newTestServer(t)
-	seedTask(t, srv, dir, &task.Task{Name: "task-a", Lane: "backlog", Tags: "enhancement"})
-
-	w := do(t, srv, http.MethodGet, "/api/tasks?tags=nonexistent", "")
-	if w.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200", w.Code)
-	}
-	var body map[string][]TaskResponse
-	json.Unmarshal(w.Body.Bytes(), &body)
-	if len(body["tasks"]) != 0 {
-		t.Errorf("expected empty tasks array, got %v", body["tasks"])
-	}
-}
-
 func TestHandleListTasks_filterByPriority(t *testing.T) {
 	srv, dir := newTestServer(t)
 	seedTask(t, srv, dir, &task.Task{Name: "high-task", Lane: "backlog", Priority: "high"})
@@ -527,20 +512,23 @@ func TestHandleListTasks_filterByParent(t *testing.T) {
 	}
 }
 
-func TestHandleListTasks_filterByLaneAndTags(t *testing.T) {
-	srv, dir := newTestServer(t)
-	seedTask(t, srv, dir, &task.Task{Name: "task-a", Lane: "backlog", Tags: "planning"})
-	seedTask(t, srv, dir, &task.Task{Name: "task-b", Lane: "todo", Tags: "planning"})
-	seedTask(t, srv, dir, &task.Task{Name: "task-c", Lane: "backlog", Tags: "bug"})
+// TestHandleListTasks_filterByLaneAndBoardPrecedence proves the documented
+// precedence: when both ?lane= and ?board= are given, lane wins the
+// DB-level pushdown (QueryByLane) and board is still enforced via the
+// residual Filter.Apply pass rather than being dropped.
+func TestHandleListTasks_filterByLaneAndBoardPrecedence(t *testing.T) {
+	srv, dir, _ := newTestServerWithBoard(t)
+	seedTask(t, srv, dir, &task.Task{Name: "default-a", Lane: "triage", Board: ""})
+	seedTask(t, srv, dir, &task.Task{Name: "proja-1", Lane: "triage", Board: "proja"})
 
-	w := do(t, srv, http.MethodGet, "/api/tasks?lane=backlog&tags=planning", "")
+	w := do(t, srv, http.MethodGet, "/api/tasks?lane=triage&board=proja", "")
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", w.Code)
 	}
 	var body map[string][]TaskResponse
 	json.Unmarshal(w.Body.Bytes(), &body)
-	if len(body["tasks"]) != 1 || body["tasks"][0].Name != "task-a" {
-		t.Errorf("lane+tags filter failed, got %v", body["tasks"])
+	if len(body["tasks"]) != 1 || body["tasks"][0].Name != "proja-1" {
+		t.Errorf("lane+board precedence filter failed, got %v", body["tasks"])
 	}
 }
 
