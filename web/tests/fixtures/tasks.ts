@@ -1,4 +1,4 @@
-import type { Task } from '../../src/lib/api/types'
+import type { Board, Task } from '../../src/lib/api/types'
 
 export const mockTasks: Task[] = [
   {
@@ -49,3 +49,7 @@ export const mockTasks: Task[] = [
 ]
 
 export const mockLanes = ['backlog', 'todo', 'in-progress', 'review', 'done', 'cancelled']
+
+export const mockBoards: Board[] = [
+  { name: '', lanes: mockLanes, prefix: 'tasks' },
+]

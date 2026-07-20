@@ -1,7 +1,18 @@
+export interface Board {
+  name: string
+  lanes: string[]
+  prefix: string
+}
+
+export function lanesForBoard(boards: Board[], board: string): string[] {
+  return boards.find(b => b.name === board)?.lanes ?? []
+}
+
 export interface Task {
   name: string
   description?: string
   lane: string
+  board?: string
   status?: string
   tags?: string
   created_at?: string
@@ -21,6 +32,7 @@ export interface Task {
 export interface CreateTaskRequest {
   name: string
   lane: string
+  board?: string
   description?: string
   status?: string
   tags?: string
@@ -56,6 +68,7 @@ export interface PatchTaskRequest {
 
 export interface TaskListFilters {
   lane?: string
+  board?: string
   status?: string
   assigned?: string
   tags?: string

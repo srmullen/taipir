@@ -1,26 +1,26 @@
 import type { Page } from '@playwright/test'
-import type { Task } from '../../src/lib/api/types'
-import { mockTasks, mockLanes } from '../fixtures/tasks'
+import type { Board, Task } from '../../src/lib/api/types'
+import { mockTasks, mockBoards } from '../fixtures/tasks'
 
 interface MockOptions {
   tasks?: Task[]
-  lanes?: string[]
+  boards?: Board[]
 }
 
 export async function setupApiMocks(page: Page, opts: MockOptions = {}) {
   const tasks = opts.tasks ?? mockTasks
-  const lanes = opts.lanes ?? mockLanes
+  const boards = opts.boards ?? mockBoards
 
   await page.route(/\/api\//, async route => {
     const url = new URL(route.request().url())
     const method = route.request().method()
     const { pathname } = url
 
-    if (pathname === '/api/lanes') {
+    if (pathname === '/api/boards') {
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ lanes }),
+        body: JSON.stringify(boards),
       })
     }
 

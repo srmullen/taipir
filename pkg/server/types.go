@@ -2,6 +2,13 @@ package server
 
 import "srmullen/taipir/pkg/task"
 
+// boardResponse is the JSON representation of a single board for GET /api/boards.
+type boardResponse struct {
+	Name   string   `json:"name"`
+	Lanes  []string `json:"lanes"`
+	Prefix string   `json:"prefix"`
+}
+
 // TaskResponse is the JSON representation sent to clients.
 type TaskResponse struct {
 	Name        string `json:"name"`

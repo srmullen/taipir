@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { getLanes, getTask, deleteTask } from './lib/api'
+  import { getBoards, getTask, deleteTask, lanesForBoard } from './lib/api'
   import type { Task } from './lib/api'
   import BoardView from './routes/BoardView.svelte'
   import ListView from './routes/ListView.svelte'
@@ -17,7 +17,7 @@
 
   onMount(async () => {
     try {
-      lanes = await getLanes()
+      lanes = lanesForBoard(await getBoards(), '')
     } catch {}
   })
 

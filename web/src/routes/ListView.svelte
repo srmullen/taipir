@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { getLanes, listTasks } from '../lib/api'
+  import { getBoards, listTasks, lanesForBoard } from '../lib/api'
   import type { Task, TaskListFilters } from '../lib/api'
   import { Spinner } from '../lib/components'
 
@@ -31,7 +31,7 @@
 
   onMount(async () => {
     try {
-      lanes = await getLanes()
+      lanes = lanesForBoard(await getBoards(), '')
     } catch {}
     await fetchTasks()
   })

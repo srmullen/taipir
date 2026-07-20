@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"os"
 	"os/user"
+	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
@@ -18,8 +20,15 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
-func (s *Server) handleGetLanes(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string][]string{"lanes": s.cfg.Lanes})
+func (s *Server) handleGetBoards(w http.ResponseWriter, r *http.Request) {
+	boards := []boardResponse{
+		{Name: "", Lanes: s.cfg.Lanes, Prefix: filepath.Base(s.cfg.TasksDir)},
+	}
+	for name, b := range s.cfg.Boards {
+		boards = append(boards, boardResponse{Name: name, Lanes: b.Lanes, Prefix: b.Prefix})
+	}
+	sort.Slice(boards, func(i, j int) bool { return boards[i].Name < boards[j].Name })
+	writeJSON(w, http.StatusOK, boards)
 }
 
 func (s *Server) handleListTasks(w http.ResponseWriter, r *http.Request) {

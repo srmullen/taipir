@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { getLanes, listTasks, patchTask } from '../lib/api'
+  import { getBoards, listTasks, patchTask, lanesForBoard } from '../lib/api'
   import type { Task } from '../lib/api'
   import { BoardColumn, Spinner } from '../lib/components'
 
@@ -22,7 +22,7 @@
     loading = true
     error = ''
     try {
-      lanes = await getLanes()
+      lanes = lanesForBoard(await getBoards(), '')
       const tasks = await listTasks()
       taskMap = groupByLane(lanes, tasks)
     } catch (e: any) {
