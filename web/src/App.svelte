@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { getBoards, getTask, deleteTask, lanesForBoard } from './lib/api'
+  import { getBoards, getTask, deleteTask, lanesForBoard, boardLabel } from './lib/api'
   import type { Board, Task } from './lib/api'
   import BoardView from './routes/BoardView.svelte'
   import ListView from './routes/ListView.svelte'
@@ -98,7 +98,7 @@
       onchange={e => onBoardChange((e.target as HTMLSelectElement).value)}
     >
       {#each boards as b (b.name)}
-        <option value={b.name}>{b.name === '' ? 'Default' : b.name}</option>
+        <option value={b.name}>{boardLabel(b.name)}</option>
       {/each}
     </select>
   {/if}
@@ -114,7 +114,7 @@
     {#if view === 'board'}
       <BoardView bind:this={boardRef} board={currentBoard} onselect={onSelect} />
     {:else}
-      <ListView bind:this={listRef} onselect={onSelect} />
+      <ListView bind:this={listRef} board={currentBoard} onselect={onSelect} />
     {/if}
   </div>
 

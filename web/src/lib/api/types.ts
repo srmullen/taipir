@@ -8,6 +8,10 @@ export function lanesForBoard(boards: Board[], board: string): string[] {
   return boards.find(b => b.name === board)?.lanes ?? []
 }
 
+export function boardLabel(name: string): string {
+  return name === '' ? 'Default' : name
+}
+
 export interface Task {
   name: string
   description?: string
