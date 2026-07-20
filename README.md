@@ -41,7 +41,6 @@ go build -o taipir .
 
 ## TODO
 
-- Frontend
 - An agent should be able to create tasks and determine what needs to be worked on next.
 - The ./taipir.toml config file should be able to list typically used statuses and tags.
 - Should probably have different skills depending on the type of work to be done, (ex backend dev, planning, qa) rather than just execute task. Execute task could do the delegation.
@@ -53,7 +52,8 @@ go build -o taipir .
 - Taipir should be able to move tasks between columns with a command. When the task is moved it should be able to kick off a relevant process to execute the task.
    - That should mean turning execute-task into a script/command rather than a skill.
 
-- The taipir configuration should be able to live in the github repo with the tasks, but it can also be a separate repo from the projects it manages tickets for. It might manage tickets for multiple repos. How can that be setup? A user/ai would probably run taipir commands in the repo it is adding tasks for. Could there be a taipir file that points to / references the main taipir db/tasks location? It wouldn't have the board setup or any other options. It would just say when you run taipir command they are run against this location.
+- How is web used per project? Have web running for multiple projects.
+- Better display of created tasks. Better editing of tasks
 
 ## Usage
 

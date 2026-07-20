@@ -25,7 +25,7 @@ One stage in a board's ordered Kanban-style workflow (e.g. `backlog`, `todo`, `d
 _Avoid_: Status, column, state — `lane` is the canonical field name in frontmatter and config.
 
 **Default board**:
-The implicit, unnamed board defined by the top-level `tasks_dir`/`lanes` fields in `taipir.toml`, as opposed to a named board declared under `[boards.<name>]`.
+The implicit, unnamed board defined by the top-level `tasks_dir`/`lanes` fields in `taipir.toml`, as opposed to a named board declared under `[boards.<name>]`. Its canonical identifier, everywhere a board name is passed or stored — config lookups, `task.Board`, the `?board=` query param, the `GET /api/boards` response — is the empty string `""`, not a name like `"default"`.
 
 **Prefix**:
 The short string a board suggests as the first part of a generated task name (`<prefix>-<n>`). Defaults to the board's directory name; overridable per board. A suggestion only — task names are never validated against it.
