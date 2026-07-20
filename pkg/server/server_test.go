@@ -617,6 +617,26 @@ func TestHandleListTasks_noBoardFilterCombinesAll(t *testing.T) {
 	}
 }
 
+// TestHandleListTasks_explicitEmptyBoardScopesToDefault proves that an
+// explicit ?board= (present, empty value) is distinguished from the board
+// param being absent entirely: it scopes to the default board only, rather
+// than falling back to the no-filter "combine all boards" behavior.
+func TestHandleListTasks_explicitEmptyBoardScopesToDefault(t *testing.T) {
+	srv, dir, _ := newTestServerWithBoard(t)
+	seedTask(t, srv, dir, &task.Task{Name: "default-a", Lane: "backlog", Board: ""})
+	seedTask(t, srv, dir, &task.Task{Name: "proja-1", Lane: "triage", Board: "proja"})
+
+	w := do(t, srv, http.MethodGet, "/api/tasks?board=", "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", w.Code)
+	}
+	var body map[string][]TaskResponse
+	json.Unmarshal(w.Body.Bytes(), &body)
+	if len(body["tasks"]) != 1 || body["tasks"][0].Name != "default-a" {
+		t.Errorf("explicit empty board filter = %v, want only default-a", body["tasks"])
+	}
+}
+
 func TestHandleCreateTask_withBoard(t *testing.T) {
 	srv, _, boardDir := newTestServerWithBoard(t)
 

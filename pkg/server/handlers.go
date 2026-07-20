@@ -41,7 +41,9 @@ func (s *Server) handleListTasks(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case lane != "":
 		tasks, err = s.store.QueryByLane(lane)
-	case boardFilter != "":
+	case q.Has("board"):
+		// Has, not != "", so an explicit ?board= (empty value) scopes to the
+		// default board rather than falling through to the no-filter case.
 		tasks, err = s.store.QueryByBoard(boardFilter)
 	default:
 		tasks, err = s.store.QueryAll()
@@ -51,6 +53,12 @@ func (s *Server) handleListTasks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Known gap: when ?lane= is also set, the switch above takes the
+	// QueryByLane path and skips QueryByBoard, so an explicit empty ?board=
+	// (the default board) isn't enforced here — Filter.Board=="" is a no-op,
+	// same as "no board filter" (see task.Filter.Apply). Only affects callers
+	// combining lane and an explicit default-board filter; no current caller
+	// does this. Revisit if/when a caller needs both scoped together.
 	f := task.Filter{
 		Status:     q.Get("status"),
 		AssignedTo: q.Get("assigned"),

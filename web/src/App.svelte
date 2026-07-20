@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { getBoards, getTask, deleteTask, lanesForBoard } from './lib/api'
-  import type { Task } from './lib/api'
+  import type { Board, Task } from './lib/api'
   import BoardView from './routes/BoardView.svelte'
   import ListView from './routes/ListView.svelte'
   import { TaskDetail, TaskForm, Button } from './lib/components'
@@ -11,15 +11,24 @@
   let editingTask = $state<Task | null>(null)
   let showForm = $state(false)
   let lanes = $state<string[]>([])
+  let boards = $state<Board[]>([])
+  let currentBoard = $state('')
 
   let boardRef = $state<BoardView>(null!)
   let listRef = $state<ListView>(null!)
 
   onMount(async () => {
     try {
-      lanes = lanesForBoard(await getBoards(), '')
+      boards = await getBoards()
+      lanes = lanesForBoard(boards, '')
     } catch {}
   })
+
+  function onBoardChange(board: string) {
+    // BoardView reacts to its `board` prop changing on its own (no refresh()
+    // call needed here) — see the effect in BoardView.svelte.
+    currentBoard = board
+  }
 
   $effect(() => {
     window.addEventListener('keydown', onKeydown)
@@ -81,6 +90,18 @@
 
 <header class="app-header">
   <span class="app-title">taipir</span>
+  {#if boards.length > 1}
+    <select
+      class="board-switcher"
+      aria-label="Board"
+      value={currentBoard}
+      onchange={e => onBoardChange((e.target as HTMLSelectElement).value)}
+    >
+      {#each boards as b (b.name)}
+        <option value={b.name}>{b.name === '' ? 'Default' : b.name}</option>
+      {/each}
+    </select>
+  {/if}
   <div class="view-toggle">
     <button class:active={view === 'board'} onclick={() => { view = 'board'; refresh() }}>Board</button>
     <button class:active={view === 'list'}  onclick={() => { view = 'list';  refresh() }}>List</button>
@@ -91,7 +112,7 @@
 <div class="app-body">
   <div class="main-content">
     {#if view === 'board'}
-      <BoardView bind:this={boardRef} onselect={onSelect} />
+      <BoardView bind:this={boardRef} board={currentBoard} onselect={onSelect} />
     {:else}
       <ListView bind:this={listRef} onselect={onSelect} />
     {/if}
@@ -147,6 +168,16 @@
     font-weight: 700;
     color: #2563eb;
     margin-right: auto;
+  }
+
+  .board-switcher {
+    padding: 5px 10px;
+    font-size: 0.875rem;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    background: #fff;
+    color: #374151;
+    font-weight: 500;
   }
 
   .view-toggle {
