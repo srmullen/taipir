@@ -21,6 +21,8 @@ test.describe('with multiple boards', () => {
     await expect(page.locator('.board-switcher')).toHaveValue('')
     await expect(page.locator('[data-lane="backlog"]')).toBeVisible()
     await expect(page.locator('.error-banner')).not.toBeVisible()
+    // The stale param is scrubbed so the URL matches what's on screen.
+    await expect(page).not.toHaveURL(/board=/)
   })
 
   test('switching boards via the switcher updates the URL without a page reload', async ({ page }) => {

@@ -25,6 +25,9 @@
       // treated as absent — fall back to the default board silently.
       if (boardParam !== null && boards.some(b => b.name === boardParam)) {
         currentBoard = boardParam
+      } else if (boardParam !== null) {
+        // Stale/invalid param — scrub it so the URL matches what's on screen.
+        syncBoardToUrl(currentBoard)
       }
       lanes = lanesForBoard(boards, currentBoard)
     } catch {}
