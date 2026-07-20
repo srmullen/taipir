@@ -20,14 +20,28 @@
   onMount(async () => {
     try {
       boards = await getBoards()
-      lanes = lanesForBoard(boards, '')
+      const boardParam = new URLSearchParams(window.location.search).get('board')
+      // An unrecognized board (renamed/removed since the link was made) is
+      // treated as absent — fall back to the default board silently.
+      if (boardParam !== null && boards.some(b => b.name === boardParam)) {
+        currentBoard = boardParam
+      }
+      lanes = lanesForBoard(boards, currentBoard)
     } catch {}
   })
+
+  function syncBoardToUrl(board: string) {
+    const url = new URL(window.location.href)
+    if (board) url.searchParams.set('board', board)
+    else url.searchParams.delete('board')
+    history.replaceState(history.state, '', url)
+  }
 
   function onBoardChange(board: string) {
     // BoardView reacts to its `board` prop changing on its own (no refresh()
     // call needed here) — see the effect in BoardView.svelte.
     currentBoard = board
+    syncBoardToUrl(board)
   }
 
   $effect(() => {
@@ -114,7 +128,7 @@
     {#if view === 'board'}
       <BoardView bind:this={boardRef} board={currentBoard} onselect={onSelect} />
     {:else}
-      <ListView bind:this={listRef} board={currentBoard} onselect={onSelect} />
+      <ListView bind:this={listRef} board={currentBoard} onselect={onSelect} onboardchange={onBoardChange} />
     {/if}
   </div>
 
