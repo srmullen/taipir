@@ -53,3 +53,28 @@ export const mockLanes = ['backlog', 'todo', 'in-progress', 'review', 'done', 'c
 export const mockBoards: Board[] = [
   { name: '', lanes: mockLanes, prefix: 'tasks' },
 ]
+
+export const mockBoardsMulti: Board[] = [
+  { name: '', lanes: mockLanes, prefix: 'tasks' },
+  { name: 'proja', lanes: ['triage', 'shipped'], prefix: 'PROJA' },
+]
+
+export const mockTasksMulti: Task[] = [
+  ...mockTasks,
+  {
+    name: 'proja-task',
+    description: 'Task in the proja board',
+    lane: 'triage',
+    board: 'proja',
+    status: 'open',
+    priority: 'medium',
+    assigned_to: '',
+    tags: '',
+    created_at: '2026-01-04',
+    created_by: 'carol',
+    parent: '',
+    depends_on: '',
+    related: '',
+    body: '# Proja Task',
+  },
+]

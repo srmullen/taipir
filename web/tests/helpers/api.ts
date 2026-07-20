@@ -35,6 +35,12 @@ export async function setupApiMocks(page: Page, opts: MockOptions = {}) {
         if (assignedParam) filtered = filtered.filter(t => t.assigned_to === assignedParam)
         if (priorityParam) filtered = filtered.filter(t => t.priority === priorityParam)
         if (statusParam) filtered = filtered.filter(t => t.status === statusParam)
+        // Mirrors the backend: an explicit ?board= (even empty, meaning the
+        // default board) scopes results; the param being absent doesn't.
+        if (url.searchParams.has('board')) {
+          const boardParam = url.searchParams.get('board') ?? ''
+          filtered = filtered.filter(t => (t.board ?? '') === boardParam)
+        }
         return route.fulfill({
           status: 200,
           contentType: 'application/json',
