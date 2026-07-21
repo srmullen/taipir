@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { getBoards, getTask, deleteTask, lanesForBoard, boardLabel } from './lib/api'
+  import { getBoards, getTask, deleteTask, boardLabel } from './lib/api'
   import type { Board, Task } from './lib/api'
   import BoardView from './routes/BoardView.svelte'
   import ListView from './routes/ListView.svelte'
@@ -10,7 +10,6 @@
   let selectedTask = $state<Task | null>(null)
   let editingTask = $state<Task | null>(null)
   let showForm = $state(false)
-  let lanes = $state<string[]>([])
   let boards = $state<Board[]>([])
   let currentBoard = $state('')
 
@@ -29,7 +28,6 @@
         // Stale/invalid param — scrub it so the URL matches what's on screen.
         syncBoardToUrl(currentBoard)
       }
-      lanes = lanesForBoard(boards, currentBoard)
     } catch {}
   })
 
@@ -159,7 +157,8 @@
       <h2 class="modal-title">{editingTask ? 'Edit Task' : 'New Task'}</h2>
       <TaskForm
         initial={editingTask ?? {}}
-        {lanes}
+        {boards}
+        {currentBoard}
         mode={editingTask ? 'edit' : 'create'}
         onsaved={onFormSaved}
         oncancel={closeModal}
