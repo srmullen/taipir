@@ -1,18 +1,20 @@
 <script lang="ts">
-  import { createTask, patchTask } from '../api'
-  import type { Task, PatchTaskRequest } from '../api'
+  import { createTask, patchTask, lanesForBoard, boardLabel } from '../api'
+  import type { Task, PatchTaskRequest, Board } from '../api'
   import Button from './Button.svelte'
   import Spinner from './Spinner.svelte'
 
   let {
     initial = {},
-    lanes = [],
+    boards = [],
+    currentBoard = '',
     mode = 'create',
     onsaved,
     oncancel,
   }: {
     initial?: Partial<Task>
-    lanes?: string[]
+    boards?: Board[]
+    currentBoard?: string
     mode?: 'create' | 'edit'
     onsaved?: (task: Task) => void
     oncancel?: () => void
@@ -20,7 +22,9 @@
 
   // Form fields
   let name        = $state(initial.name        ?? '')
-  let lane        = $state(initial.lane        ?? (lanes[0] ?? ''))
+  let board       = $state(initial.board       ?? currentBoard)
+  let lanes       = $derived(lanesForBoard(boards, board))
+  let lane        = $state(initial.lane        ?? (lanesForBoard(boards, board)[0] ?? ''))
   let description = $state(initial.description ?? '')
   let status      = $state(initial.status      ?? '')
   let priority    = $state(initial.priority    ?? '')
@@ -39,6 +43,11 @@
 
   function optStr(val: string): string | undefined {
     return val.trim() || undefined
+  }
+
+  function onBoardChange(newBoard: string) {
+    board = newBoard
+    lane = lanesForBoard(boards, board)[0] ?? ''
   }
 
   async function onSubmit() {
@@ -61,6 +70,7 @@
         saved = await createTask({
           name: name.trim(),
           lane,
+          board,
           description: optStr(description),
           status: optStr(status),
           priority: optStr(priority),
@@ -108,6 +118,19 @@
     <label for="f-name">Name <span class="required">*</span></label>
     <input id="f-name" type="text" bind:value={name} readonly={mode === 'edit'} class:readonly={mode === 'edit'} />
     {#if nameError}<span class="field-error">{nameError}</span>{/if}
+  </div>
+
+  <div class="field">
+    <label for="f-board">Board</label>
+    {#if mode === 'edit'}
+      <input id="f-board" type="text" value={boardLabel(board)} readonly class="readonly" />
+    {:else}
+      <select id="f-board" value={board} onchange={e => onBoardChange((e.target as HTMLSelectElement).value)}>
+        {#each boards as b (b.name)}
+          <option value={b.name}>{boardLabel(b.name)}</option>
+        {/each}
+      </select>
+    {/if}
   </div>
 
   <div class="field">
