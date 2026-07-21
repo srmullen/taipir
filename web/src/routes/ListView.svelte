@@ -6,7 +6,11 @@
 
   const ALL_BOARDS = '__all__'
 
-  let { board = '', onselect }: { board?: string; onselect?: (task: Task) => void } = $props()
+  let {
+    board = '',
+    onselect,
+    onboardchange,
+  }: { board?: string; onselect?: (task: Task) => void; onboardchange?: (board: string) => void } = $props()
 
   let tasks = $state<Task[]>([])
   let lanes = $state<string[]>([])
@@ -72,6 +76,13 @@
     debounceTimer = setTimeout(fetchTasks, 300)
   }
 
+  function onBoardFilterChange() {
+    // "All boards" has no URL representation — only a specific board
+    // selection updates the app-level current board (and its query param).
+    if (boardFilter !== ALL_BOARDS) onboardchange?.(boardFilter)
+    fetchTasks()
+  }
+
   function toggleSort(col: keyof Task) {
     if (sortCol === col) {
       sortAsc = !sortAsc
@@ -100,7 +111,7 @@
 <div class="list-view">
   <div class="filter-bar">
     {#if boards.length > 1}
-      <select class="board-filter" aria-label="Filter by board" bind:value={boardFilter} onchange={fetchTasks}>
+      <select class="board-filter" aria-label="Filter by board" bind:value={boardFilter} onchange={onBoardFilterChange}>
         {#each boards as b (b.name)}
           <option value={b.name}>{boardLabel(b.name)}</option>
         {/each}
