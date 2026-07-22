@@ -1,3 +1,6 @@
 # Taipir database (derived from markdown files, always rebuildable)
 .taipir/
 .claude
+
+# make build output
+/bin/

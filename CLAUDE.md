@@ -18,7 +18,12 @@ Taipir is a task manager for agents and humans. Tasks are represented as Markdow
 
 ## Build & Run Commands
 
+`pkg/server` embeds the built web UI (`web/dist`) via `go:embed`, so `web/dist`
+must exist before any `go build`/`go vet`/`go test` — run `make web` once
+first (or `make build` to also produce `bin/taipir`). See CONTRIBUTING.md.
+
 ```bash
+make web              # Build web/dist (required before the commands below)
 go build ./...        # Build
 go run ./main.go      # Run
 go test ./...         # Run all tests
@@ -62,8 +67,10 @@ pkg/
     server.go                  — Server struct, CORS middleware, request logging, writeJSON/writeError
     handlers.go                — HTTP handlers for all endpoints
     types.go                   — JSON wire types (TaskResponse, CreateRequest, PatchRequest) and conversion helpers
+    static.go                  — Serves the embedded web UI (web/dist) at "/"
   validate/
     links.go                   — Task link validation helpers
+web/                            — Svelte UI; embed.go go:embeds the built web/dist for pkg/server
 ```
 
 ### Core Concepts
@@ -91,6 +98,10 @@ The server (`pkg/server`) exposes a JSON REST API:
 | DELETE | /api/tasks/{name}     | Delete a task                        |
 
 CORS headers are set on every response (`Access-Control-Allow-Origin: *`).
+
+`/` (and any other path not matching `/api`/`/health`) serves the embedded
+web UI (`web/dist`, via `go:embed`) as static files — no SPA fallback, so
+unmatched paths 404 rather than redirecting to `index.html`.
 
 ### Configuration
 

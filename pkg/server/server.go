@@ -35,6 +35,8 @@ func New(cfg *config.Config, s store.Store) *Server {
 	srv.mux.HandleFunc("PATCH /api/tasks/{name}", srv.handlePatchTask)
 	srv.mux.HandleFunc("DELETE /api/tasks/{name}", srv.handleDeleteTask)
 
+	srv.mux.Handle("/", staticHandler())
+
 	return srv
 }
 

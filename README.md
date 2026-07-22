@@ -31,13 +31,16 @@ add `taipir.exe` to your `PATH`.
 
 ### Build from source
 
-Requires Go 1.23+.
+Requires Go 1.23+ and Node.js (to build the embedded web UI).
 
 ```sh
 git clone https://github.com/srmullen/taipir.git
 cd taipir
-go build -o taipir .
+make build
 ```
+
+This produces `bin/taipir`. See [CONTRIBUTING.md](CONTRIBUTING.md) for details
+on why the web UI must be built before the Go binary.
 
 ## TODO
 
@@ -47,13 +50,15 @@ go build -o taipir .
 - Alerting/notifications for when tasks move or end in certain states.
 - Alerting for running out of tokens.
 - Automatically pick up a task when tokens become available.
-- CI/CD pipeline
 - Should be able to see parent/child relationships / dependencies between tasks with the list command.
 - Taipir should be able to move tasks between columns with a command. When the task is moved it should be able to kick off a relevant process to execute the task.
    - That should mean turning execute-task into a script/command rather than a skill.
 
-- How is web used per project? Have web running for multiple projects.
-- Better display of created tasks. Better editing of tasks
+- When creating a new task, depends on should be a searchable list of other tasks.
+- Status field should have options (maybe other statuses that have already been used)
+- Users / Agents that can be assigned to.
+- Task details page (create/edit on this page)
+- Taipir actions are costing a lot to run on github. Consider reducing usage
 
 ## Usage
 

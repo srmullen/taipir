@@ -704,6 +704,33 @@ func TestHandlePatchTask_preservesBoard(t *testing.T) {
 	}
 }
 
+// --- GET / (embedded web UI) ---
+
+func TestHandleStatic_indexHTML(t *testing.T) {
+	srv, _ := newTestServer(t)
+	w := do(t, srv, http.MethodGet, "/", "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", w.Code)
+	}
+	if ct := w.Header().Get("Content-Type"); !strings.HasPrefix(ct, "text/html") {
+		t.Errorf("Content-Type = %q, want text/html prefix", ct)
+	}
+	if w.Body.Len() == 0 {
+		t.Error("expected non-empty body")
+	}
+}
+
+func TestHandleStatic_notFound(t *testing.T) {
+	srv, _ := newTestServer(t)
+	w := do(t, srv, http.MethodGet, "/does-not-exist", "")
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, want 404", w.Code)
+	}
+	if strings.Contains(w.Body.String(), "<div id=\"app\">") {
+		t.Error("expected plain 404, not index.html fallback")
+	}
+}
+
 // --- CORS ---
 
 func TestCORSHeaders(t *testing.T) {

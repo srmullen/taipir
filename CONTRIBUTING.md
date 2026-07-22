@@ -2,20 +2,29 @@
 
 ## Development setup
 
-Requires Go 1.23+.
+Requires Go 1.23+ and Node.js (for building the web UI).
+
+`taipir server` embeds the built web UI (`web/dist`) into the binary via
+`go:embed`. `web/dist` is a gitignored build artifact, not committed, so it
+must exist before `go build` can compile `pkg/server` — a bare `go build
+./...` on a fresh clone fails with a compile error (`pattern all:dist: no
+matching files found`) until it's built. Use `make build`, which builds the
+web assets first:
 
 ```sh
 git clone https://github.com/srmullen/taipir.git
 cd taipir
-go build ./...
+make build
 go test ./...
 ```
 
 ## Running checks locally
 
-Before opening a PR, run the same checks that CI runs:
+Before opening a PR, run the same checks that CI runs (build the web assets
+first — see above):
 
 ```sh
+make web         # builds web/dist, required before the steps below
 go build ./...   # must compile cleanly
 go vet ./...     # must produce no warnings
 go test ./...    # all tests must pass
