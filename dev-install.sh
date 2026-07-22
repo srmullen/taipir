@@ -25,6 +25,8 @@ fi
 echo "Building taipir from source..."
 cd "$REPO_ROOT"
 
+make web
+
 go vet ./...
 
 TMPBIN="$(mktemp)"

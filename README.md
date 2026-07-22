@@ -31,13 +31,16 @@ add `taipir.exe` to your `PATH`.
 
 ### Build from source
 
-Requires Go 1.23+.
+Requires Go 1.23+ and Node.js (to build the embedded web UI).
 
 ```sh
 git clone https://github.com/srmullen/taipir.git
 cd taipir
-go build -o taipir .
+make build
 ```
+
+This produces `bin/taipir`. See [CONTRIBUTING.md](CONTRIBUTING.md) for details
+on why the web UI must be built before the Go binary.
 
 ## TODO
 
