@@ -25,6 +25,8 @@ fi
 echo "Building taipir from source..."
 cd "$REPO_ROOT"
 
+git config core.hooksPath .githooks
+
 make web
 
 go vet ./...

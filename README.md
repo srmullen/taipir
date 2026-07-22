@@ -59,6 +59,7 @@ on why the web UI must be built before the Go binary.
 - Users / Agents that can be assigned to.
 - Task details page (create/edit on this page)
 - Taipir actions are costing a lot to run on github. Consider reducing usage
+- Would a vector database be useful for holding info about the files?
 
 ## Usage
 

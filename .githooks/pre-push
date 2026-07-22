@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Gates every push on the same build/vet/test steps CI used to run.
+# See docs/adr/0012-local-pre-push-ci-gate.md.
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+cd "$REPO_ROOT"
+
+echo "pre-push: running 'make ci'..."
+if ! make ci; then
+    echo ""
+    echo "pre-push: 'make ci' failed — push aborted." >&2
+    echo "Fix the failure above, or use 'git push --no-verify' to bypass (not recommended)." >&2
+    exit 1
+fi
