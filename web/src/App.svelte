@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { getLanes, getTask, deleteTask } from './lib/api'
-  import type { Task } from './lib/api'
+  import { getBoards, getTask, deleteTask, boardLabel } from './lib/api'
+  import type { Board, Task } from './lib/api'
   import BoardView from './routes/BoardView.svelte'
   import ListView from './routes/ListView.svelte'
   import { TaskDetail, TaskForm, Button } from './lib/components'
@@ -10,16 +10,40 @@
   let selectedTask = $state<Task | null>(null)
   let editingTask = $state<Task | null>(null)
   let showForm = $state(false)
-  let lanes = $state<string[]>([])
+  let boards = $state<Board[]>([])
+  let currentBoard = $state('')
 
   let boardRef = $state<BoardView>(null!)
   let listRef = $state<ListView>(null!)
 
   onMount(async () => {
     try {
-      lanes = await getLanes()
+      boards = await getBoards()
+      const boardParam = new URLSearchParams(window.location.search).get('board')
+      // An unrecognized board (renamed/removed since the link was made) is
+      // treated as absent — fall back to the default board silently.
+      if (boardParam !== null && boards.some(b => b.name === boardParam)) {
+        currentBoard = boardParam
+      } else if (boardParam !== null) {
+        // Stale/invalid param — scrub it so the URL matches what's on screen.
+        syncBoardToUrl(currentBoard)
+      }
     } catch {}
   })
+
+  function syncBoardToUrl(board: string) {
+    const url = new URL(window.location.href)
+    if (board) url.searchParams.set('board', board)
+    else url.searchParams.delete('board')
+    history.replaceState(history.state, '', url)
+  }
+
+  function onBoardChange(board: string) {
+    // BoardView reacts to its `board` prop changing on its own (no refresh()
+    // call needed here) — see the effect in BoardView.svelte.
+    currentBoard = board
+    syncBoardToUrl(board)
+  }
 
   $effect(() => {
     window.addEventListener('keydown', onKeydown)
@@ -81,6 +105,18 @@
 
 <header class="app-header">
   <span class="app-title">taipir</span>
+  {#if boards.length > 1}
+    <select
+      class="board-switcher"
+      aria-label="Board"
+      value={currentBoard}
+      onchange={e => onBoardChange((e.target as HTMLSelectElement).value)}
+    >
+      {#each boards as b (b.name)}
+        <option value={b.name}>{boardLabel(b.name)}</option>
+      {/each}
+    </select>
+  {/if}
   <div class="view-toggle">
     <button class:active={view === 'board'} onclick={() => { view = 'board'; refresh() }}>Board</button>
     <button class:active={view === 'list'}  onclick={() => { view = 'list';  refresh() }}>List</button>
@@ -91,9 +127,9 @@
 <div class="app-body">
   <div class="main-content">
     {#if view === 'board'}
-      <BoardView bind:this={boardRef} onselect={onSelect} />
+      <BoardView bind:this={boardRef} board={currentBoard} onselect={onSelect} />
     {:else}
-      <ListView bind:this={listRef} onselect={onSelect} />
+      <ListView bind:this={listRef} board={currentBoard} onselect={onSelect} onboardchange={onBoardChange} />
     {/if}
   </div>
 
@@ -121,7 +157,8 @@
       <h2 class="modal-title">{editingTask ? 'Edit Task' : 'New Task'}</h2>
       <TaskForm
         initial={editingTask ?? {}}
-        {lanes}
+        {boards}
+        {currentBoard}
         mode={editingTask ? 'edit' : 'create'}
         onsaved={onFormSaved}
         oncancel={closeModal}
@@ -147,6 +184,16 @@
     font-weight: 700;
     color: #2563eb;
     margin-right: auto;
+  }
+
+  .board-switcher {
+    padding: 5px 10px;
+    font-size: 0.875rem;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    background: #fff;
+    color: #374151;
+    font-weight: 500;
   }
 
   .view-toggle {

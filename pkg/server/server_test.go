@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -101,20 +102,65 @@ func TestHandleHealth(t *testing.T) {
 	}
 }
 
-// --- GET /api/lanes ---
+// --- GET /api/boards ---
 
-func TestHandleGetLanes(t *testing.T) {
+func TestHandleGetBoards_defaultOnly(t *testing.T) {
 	srv, _ := newTestServer(t)
-	w := do(t, srv, http.MethodGet, "/api/lanes", "")
+	w := do(t, srv, http.MethodGet, "/api/boards", "")
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", w.Code)
 	}
-	var body map[string][]string
-	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+	var boards []boardResponse
+	if err := json.Unmarshal(w.Body.Bytes(), &boards); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	if len(body["lanes"]) == 0 {
-		t.Error("expected non-empty lanes")
+	if len(boards) != 1 {
+		t.Fatalf("boards = %v, want exactly the default board", boards)
+	}
+	if boards[0].Name != "" {
+		t.Errorf("boards[0].Name = %q, want \"\"", boards[0].Name)
+	}
+	if len(boards[0].Lanes) == 0 {
+		t.Error("expected non-empty lanes for default board")
+	}
+}
+
+func TestHandleGetBoards_includesNamedBoard(t *testing.T) {
+	srv, _, _ := newTestServerWithBoard(t)
+	w := do(t, srv, http.MethodGet, "/api/boards", "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", w.Code)
+	}
+	var boards []boardResponse
+	if err := json.Unmarshal(w.Body.Bytes(), &boards); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if len(boards) != 2 {
+		t.Fatalf("boards = %v, want default board + proja", boards)
+	}
+
+	byName := make(map[string]boardResponse, len(boards))
+	for _, b := range boards {
+		byName[b.Name] = b
+	}
+
+	def, ok := byName[""]
+	if !ok {
+		t.Fatal("expected default board entry with name \"\"")
+	}
+	if len(def.Lanes) == 0 {
+		t.Error("expected non-empty lanes for default board")
+	}
+
+	proja, ok := byName["proja"]
+	if !ok {
+		t.Fatal("expected \"proja\" board entry")
+	}
+	if want := []string{"triage", "shipped"}; !reflect.DeepEqual(proja.Lanes, want) {
+		t.Errorf("proja.Lanes = %v, want %v", proja.Lanes, want)
+	}
+	if proja.Prefix != "PROJA" {
+		t.Errorf("proja.Prefix = %q, want %q", proja.Prefix, "PROJA")
 	}
 }
 
@@ -568,6 +614,26 @@ func TestHandleListTasks_noBoardFilterCombinesAll(t *testing.T) {
 	}
 	if byName["default-a"] != "" {
 		t.Errorf("default-a board = %q, want empty", byName["default-a"])
+	}
+}
+
+// TestHandleListTasks_explicitEmptyBoardScopesToDefault proves that an
+// explicit ?board= (present, empty value) is distinguished from the board
+// param being absent entirely: it scopes to the default board only, rather
+// than falling back to the no-filter "combine all boards" behavior.
+func TestHandleListTasks_explicitEmptyBoardScopesToDefault(t *testing.T) {
+	srv, dir, _ := newTestServerWithBoard(t)
+	seedTask(t, srv, dir, &task.Task{Name: "default-a", Lane: "backlog", Board: ""})
+	seedTask(t, srv, dir, &task.Task{Name: "proja-1", Lane: "triage", Board: "proja"})
+
+	w := do(t, srv, http.MethodGet, "/api/tasks?board=", "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", w.Code)
+	}
+	var body map[string][]TaskResponse
+	json.Unmarshal(w.Body.Bytes(), &body)
+	if len(body["tasks"]) != 1 || body["tasks"][0].Name != "default-a" {
+		t.Errorf("explicit empty board filter = %v, want only default-a", body["tasks"])
 	}
 }
 

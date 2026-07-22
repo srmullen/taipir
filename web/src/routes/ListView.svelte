@@ -1,15 +1,27 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { getLanes, listTasks } from '../lib/api'
-  import type { Task, TaskListFilters } from '../lib/api'
+  import { getBoards, listTasks, lanesForBoard, boardLabel } from '../lib/api'
+  import type { Board, Task, TaskListFilters } from '../lib/api'
   import { Spinner } from '../lib/components'
 
-  let { onselect }: { onselect?: (task: Task) => void } = $props()
+  const ALL_BOARDS = '__all__'
+
+  let {
+    board = '',
+    onselect,
+    onboardchange,
+  }: { board?: string; onselect?: (task: Task) => void; onboardchange?: (board: string) => void } = $props()
 
   let tasks = $state<Task[]>([])
   let lanes = $state<string[]>([])
+  let boards = $state<Board[]>([])
   let loading = $state(true)
   let error = $state('')
+
+  // Seeded once from the app-level current board when this view is entered
+  // (this component remounts on each Board/List toggle); it's a local
+  // filter thereafter, independent of the app-level board switcher.
+  let boardFilter = $state(board)
 
   let laneFilter     = $state('')
   let statusFilter   = $state('')
@@ -31,7 +43,8 @@
 
   onMount(async () => {
     try {
-      lanes = await getLanes()
+      boards = await getBoards()
+      lanes = lanesForBoard(boards, '')
     } catch {}
     await fetchTasks()
   })
@@ -49,6 +62,7 @@
       if (statusFilter)   filters.status   = statusFilter
       if (assignedFilter) filters.assigned = assignedFilter
       if (priorityFilter) filters.priority = priorityFilter
+      if (boardFilter !== ALL_BOARDS) filters.board = boardFilter
       tasks = await listTasks(filters)
     } catch (e: any) {
       error = e.message ?? 'Failed to load tasks'
@@ -62,6 +76,13 @@
     debounceTimer = setTimeout(fetchTasks, 300)
   }
 
+  function onBoardFilterChange() {
+    // "All boards" has no URL representation — only a specific board
+    // selection updates the app-level current board (and its query param).
+    if (boardFilter !== ALL_BOARDS) onboardchange?.(boardFilter)
+    fetchTasks()
+  }
+
   function toggleSort(col: keyof Task) {
     if (sortCol === col) {
       sortAsc = !sortAsc
@@ -71,7 +92,7 @@
     }
   }
 
-  const COLS: { key: keyof Task; label: string }[] = [
+  const BASE_COLS: { key: keyof Task; label: string }[] = [
     { key: 'name',       label: 'Name' },
     { key: 'lane',       label: 'Lane' },
     { key: 'status',     label: 'Status' },
@@ -79,10 +100,25 @@
     { key: 'assigned_to', label: 'Assigned' },
     { key: 'created_at', label: 'Created' },
   ]
+
+  let cols = $derived(
+    boardFilter === ALL_BOARDS
+      ? [BASE_COLS[0], { key: 'board' as keyof Task, label: 'Board' }, ...BASE_COLS.slice(1)]
+      : BASE_COLS,
+  )
 </script>
 
 <div class="list-view">
   <div class="filter-bar">
+    {#if boards.length > 1}
+      <select class="board-filter" aria-label="Filter by board" bind:value={boardFilter} onchange={onBoardFilterChange}>
+        {#each boards as b (b.name)}
+          <option value={b.name}>{boardLabel(b.name)}</option>
+        {/each}
+        <option value={ALL_BOARDS}>All boards</option>
+      </select>
+    {/if}
+
     <select bind:value={laneFilter} onchange={fetchTasks}>
       <option value="">All lanes</option>
       {#each lanes as lane}
@@ -120,7 +156,7 @@
     <table>
       <thead>
         <tr>
-          {#each COLS as col}
+          {#each cols as col}
             <th
               class:sorted={sortCol === col.key}
               onclick={() => toggleSort(col.key)}
@@ -135,13 +171,16 @@
       </thead>
       <tbody>
         {#if loading}
-          <tr><td colspan={COLS.length} class="center"><Spinner /></td></tr>
+          <tr><td colspan={cols.length} class="center"><Spinner /></td></tr>
         {:else if sorted.length === 0}
-          <tr><td colspan={COLS.length} class="center muted">No tasks found.</td></tr>
+          <tr><td colspan={cols.length} class="center muted">No tasks found.</td></tr>
         {:else}
           {#each sorted as task}
             <tr onclick={() => onselect?.(task)}>
               <td class="name-cell">{task.name}</td>
+              {#if boardFilter === ALL_BOARDS}
+                <td>{boardLabel(task.board ?? '')}</td>
+              {/if}
               <td>{task.lane}</td>
               <td>{task.status ?? ''}</td>
               <td>{task.priority ?? ''}</td>

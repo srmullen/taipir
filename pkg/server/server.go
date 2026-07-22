@@ -27,7 +27,7 @@ func New(cfg *config.Config, s store.Store) *Server {
 	}
 
 	srv.mux.HandleFunc("GET /health", srv.handleHealth)
-	srv.mux.HandleFunc("GET /api/lanes", srv.handleGetLanes)
+	srv.mux.HandleFunc("GET /api/boards", srv.handleGetBoards)
 	srv.mux.HandleFunc("GET /api/tasks", srv.handleListTasks)
 	srv.mux.HandleFunc("GET /api/tasks/{name}", srv.handleGetTask)
 	srv.mux.HandleFunc("POST /api/tasks", srv.handleCreateTask)

@@ -2,6 +2,7 @@
   import { marked } from 'marked'
   import DOMPurify from 'dompurify'
   import type { Task } from '../api/types'
+  import { boardLabel } from '../api'
   import Button from './Button.svelte'
 
   let { task, onedit, ondelete, onnavigate }: {
@@ -64,6 +65,10 @@
 
   <table class="meta-table">
     <tbody>
+      <tr>
+        <th>Board</th>
+        <td>{boardLabel(task.board ?? '')}</td>
+      </tr>
       {#each META_FIELDS as f}
         {#if task[f.key]}
           <tr>

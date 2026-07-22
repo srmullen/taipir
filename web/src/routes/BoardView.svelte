@@ -1,10 +1,9 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
-  import { getLanes, listTasks, patchTask } from '../lib/api'
+  import { getBoards, listTasks, patchTask, lanesForBoard } from '../lib/api'
   import type { Task } from '../lib/api'
   import { BoardColumn, Spinner } from '../lib/components'
 
-  let { onselect }: { onselect?: (task: Task) => void } = $props()
+  let { board = '', onselect }: { board?: string; onselect?: (task: Task) => void } = $props()
 
   let lanes = $state<string[]>([])
   let taskMap = $state(new Map<string, Task[]>())
@@ -12,18 +11,23 @@
   let error = $state('')
   let toast = $state('')
 
-  onMount(fetchAll)
+  // Reads `board` synchronously (before the first await) so changing the
+  // prop re-triggers this effect and refetches scoped to the new board.
+  $effect(() => {
+    fetchAll()
+  })
 
   export async function refresh() {
     await fetchAll()
   }
 
   async function fetchAll() {
+    const forBoard = board
     loading = true
     error = ''
     try {
-      lanes = await getLanes()
-      const tasks = await listTasks()
+      lanes = lanesForBoard(await getBoards(), forBoard)
+      const tasks = await listTasks({ board: forBoard })
       taskMap = groupByLane(lanes, tasks)
     } catch (e: any) {
       error = e.message ?? 'Failed to load board'

@@ -1,4 +1,4 @@
-import type { Task, CreateTaskRequest, UpdateTaskRequest, PatchTaskRequest, TaskListFilters } from './types'
+import type { Board, Task, CreateTaskRequest, UpdateTaskRequest, PatchTaskRequest, TaskListFilters } from './types'
 
 async function checkResponse(res: Response): Promise<Response> {
   if (!res.ok) {
@@ -8,10 +8,9 @@ async function checkResponse(res: Response): Promise<Response> {
   return res
 }
 
-export async function getLanes(): Promise<string[]> {
-  const res = await checkResponse(await fetch('/api/lanes'))
-  const data = await res.json()
-  return data.lanes as string[]
+export async function getBoards(): Promise<Board[]> {
+  const res = await checkResponse(await fetch('/api/boards'))
+  return res.json()
 }
 
 export async function listTasks(filters?: TaskListFilters): Promise<Task[]> {
