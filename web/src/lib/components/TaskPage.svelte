@@ -1,13 +1,15 @@
 <script lang="ts">
   import { marked } from 'marked'
   import DOMPurify from 'dompurify'
-  import { getTask, boardLabel } from '../api'
-  import type { Task } from '../api/types'
+  import { getTask, patchTask, lanesForBoard, boardLabel } from '../api'
+  import type { Task, Board } from '../api/types'
+  import { buildPatch, type EditableFields } from '../task-fields'
   import Button from './Button.svelte'
   import Spinner from './Spinner.svelte'
 
-  let { name, onclose, onnavigate, ondelete }: {
+  let { name, boards = [], onclose, onnavigate, ondelete }: {
     name: string
+    boards?: Board[]
     onclose?: () => void
     onnavigate?: (name: string) => void
     ondelete?: (task: Task) => void
@@ -18,11 +20,21 @@
   let error = $state('')
   let confirmingDelete = $state(false)
 
+  let pageMode = $state<'view' | 'edit'>('view')
+  let editFields = $state<EditableFields | null>(null)
+  let submitting = $state(false)
+  let apiError = $state('')
+  let laneError = $state('')
+
   $effect(() => {
     const target = name
     loading = true
     error = ''
     confirmingDelete = false
+    pageMode = 'view'
+    editFields = null
+    apiError = ''
+    laneError = ''
     task = null
     getTask(target)
       .then(t => { if (target === name) task = t })
@@ -31,13 +43,6 @@
   })
 
   const META_FIELDS: { key: keyof Task; label: string }[] = [
-    { key: 'lane',        label: 'Lane' },
-    { key: 'status',      label: 'Status' },
-    { key: 'priority',    label: 'Priority' },
-    { key: 'tags',        label: 'Tags' },
-    { key: 'assigned_to', label: 'Assigned To' },
-    { key: 'estimate',    label: 'Estimate' },
-    { key: 'due_date',    label: 'Due Date' },
     { key: 'created_at',  label: 'Created' },
     { key: 'created_by',  label: 'Created By' },
     { key: 'updated_at',  label: 'Updated' },
@@ -61,6 +66,83 @@
   let parentLink = $derived(task && task.parent && task.parent !== task.name ? task.parent : '')
   let dependsOnLinks = $derived(otherLinks(task?.depends_on, task?.name))
   let relatedLinks = $derived(otherLinks(task?.related, task?.name))
+
+  function startEdit() {
+    if (!task) return
+    editFields = {
+      lane: task.lane ?? '',
+      description: task.description ?? '',
+      status: task.status ?? '',
+      priority: task.priority ?? '',
+      tags: task.tags ?? '',
+      assigned_to: task.assigned_to ?? '',
+      estimate: task.estimate ?? '',
+      due_date: task.due_date ?? '',
+      parent: task.parent ?? '',
+      depends_on: task.depends_on ?? '',
+      related: task.related ?? '',
+      body: task.body ?? '',
+    }
+    apiError = ''
+    laneError = ''
+    pageMode = 'edit'
+  }
+
+  function cancelEdit() {
+    pageMode = 'view'
+    editFields = null
+    apiError = ''
+    laneError = ''
+  }
+
+  async function saveEdit() {
+    if (!task || !editFields) return
+    laneError = ''
+    apiError = ''
+    if (!editFields.lane) {
+      laneError = 'Lane is required.'
+      return
+    }
+
+    submitting = true
+    try {
+      const patch = buildPatch(task, editFields)
+      task = await patchTask(task.name, patch)
+      pageMode = 'view'
+      editFields = null
+    } catch (e: any) {
+      apiError = e?.message ?? 'An error occurred'
+    } finally {
+      submitting = false
+    }
+  }
+
+  // Escape/Cmd-Ctrl-Enter are handled here (rather than lifting `pageMode`
+  // up to App, which was tried and reverted — reassigning App's state on
+  // every mode change caused Svelte to re-run this component's `name`
+  // effect and silently revert pageMode back to 'view') via a capture-phase
+  // window listener: it runs before App's own bubble-phase window listener
+  // (see App.svelte's onKeydown), so a first Escape reverts edit -> view
+  // here and stops there; a second Escape, now in view mode with no
+  // listener here to intercept it, reaches App and closes the overlay.
+  $effect(() => {
+    if (pageMode !== 'edit') return
+
+    function onKeydown(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        e.stopPropagation()
+        cancelEdit()
+      } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+        // Must work regardless of which field has focus, hence window
+        // rather than relying on bubbling from one element.
+        e.preventDefault()
+        saveEdit()
+      }
+    }
+
+    window.addEventListener('keydown', onKeydown, true)
+    return () => window.removeEventListener('keydown', onKeydown, true)
+  })
 </script>
 
 <div class="task-page">
@@ -72,20 +154,34 @@
     <div class="task-page-header">
       <div class="title-section">
         <h1 class="task-name">{task.name}</h1>
-        {#if task.description}
+        {#if pageMode === 'edit'}
+          <input class="task-desc-input" type="text" bind:value={editFields!.description} placeholder="Description" />
+        {:else if task.description}
           <p class="task-desc">{task.description}</p>
         {/if}
       </div>
       <div class="header-actions">
-        {#if !confirmingDelete}
-          <Button variant="danger" onclick={() => (confirmingDelete = true)}>Delete</Button>
+        {#if pageMode === 'edit'}
+          <Button variant="primary" onclick={saveEdit} disabled={submitting}>
+            {#if submitting}<Spinner />{/if} Save
+          </Button>
+          <Button variant="secondary" onclick={cancelEdit}>Cancel</Button>
         {:else}
-          <span class="confirm-msg">Are you sure? This cannot be undone.</span>
-          <Button variant="danger" onclick={() => { confirmingDelete = false; ondelete?.(task!) }}>Confirm</Button>
-          <Button variant="secondary" onclick={() => (confirmingDelete = false)}>Cancel</Button>
+          <Button variant="secondary" onclick={startEdit}>Edit</Button>
+          {#if !confirmingDelete}
+            <Button variant="danger" onclick={() => (confirmingDelete = true)}>Delete</Button>
+          {:else}
+            <span class="confirm-msg">Are you sure? This cannot be undone.</span>
+            <Button variant="danger" onclick={() => { confirmingDelete = false; ondelete?.(task!) }}>Confirm</Button>
+            <Button variant="secondary" onclick={() => (confirmingDelete = false)}>Cancel</Button>
+          {/if}
         {/if}
       </div>
     </div>
+
+    {#if apiError}
+      <div class="error-banner">{apiError}</div>
+    {/if}
 
     <table class="meta-table">
       <tbody>
@@ -93,6 +189,106 @@
           <th>Board</th>
           <td>{boardLabel(task.board ?? '')}</td>
         </tr>
+
+        <tr>
+          <th>Lane</th>
+          <td>
+            {#if pageMode === 'edit'}
+              <select bind:value={editFields!.lane}>
+                {#each lanesForBoard(boards, task.board ?? '') as l}
+                  <option value={l}>{l}</option>
+                {/each}
+              </select>
+              {#if laneError}<span class="field-error">{laneError}</span>{/if}
+            {:else}
+              {task.lane}
+            {/if}
+          </td>
+        </tr>
+
+        {#if pageMode === 'edit' || task.status}
+          <tr>
+            <th>Status</th>
+            <td>
+              {#if pageMode === 'edit'}
+                <input type="text" bind:value={editFields!.status} />
+              {:else}
+                {task.status}
+              {/if}
+            </td>
+          </tr>
+        {/if}
+
+        {#if pageMode === 'edit' || task.priority}
+          <tr>
+            <th>Priority</th>
+            <td>
+              {#if pageMode === 'edit'}
+                <select bind:value={editFields!.priority}>
+                  <option value="">—</option>
+                  <option value="high">high</option>
+                  <option value="medium">medium</option>
+                  <option value="low">low</option>
+                </select>
+              {:else}
+                {task.priority}
+              {/if}
+            </td>
+          </tr>
+        {/if}
+
+        {#if pageMode === 'edit' || task.tags}
+          <tr>
+            <th>Tags</th>
+            <td>
+              {#if pageMode === 'edit'}
+                <input type="text" bind:value={editFields!.tags} placeholder="comma-separated" />
+              {:else}
+                {task.tags}
+              {/if}
+            </td>
+          </tr>
+        {/if}
+
+        {#if pageMode === 'edit' || task.assigned_to}
+          <tr>
+            <th>Assigned To</th>
+            <td>
+              {#if pageMode === 'edit'}
+                <input type="text" bind:value={editFields!.assigned_to} />
+              {:else}
+                {task.assigned_to}
+              {/if}
+            </td>
+          </tr>
+        {/if}
+
+        {#if pageMode === 'edit' || task.estimate}
+          <tr>
+            <th>Estimate</th>
+            <td>
+              {#if pageMode === 'edit'}
+                <input type="text" bind:value={editFields!.estimate} />
+              {:else}
+                {task.estimate}
+              {/if}
+            </td>
+          </tr>
+        {/if}
+
+        {#if pageMode === 'edit' || task.due_date}
+          <tr>
+            <th>Due Date</th>
+            <td>
+              {#if pageMode === 'edit'}
+                <input type="date" bind:value={editFields!.due_date} />
+              {:else}
+                {task.due_date}
+              {/if}
+            </td>
+          </tr>
+        {/if}
+
         {#each META_FIELDS as f}
           {#if task[f.key]}
             <tr>
@@ -101,36 +297,58 @@
             </tr>
           {/if}
         {/each}
-        {#if parentLink}
+
+        {#if pageMode === 'edit' || parentLink}
           <tr>
             <th>Parent</th>
-            <td><button class="link-btn" onclick={() => onnavigate?.(parentLink)}>{parentLink}</button></td>
-          </tr>
-        {/if}
-        {#if dependsOnLinks.length}
-          <tr>
-            <th>Depends On</th>
-            <td class="link-cell">
-              {#each dependsOnLinks as n}
-                <button class="link-btn" onclick={() => onnavigate?.(n)}>{n}</button>
-              {/each}
+            <td>
+              {#if pageMode === 'edit'}
+                <input type="text" bind:value={editFields!.parent} />
+              {:else}
+                <button class="link-btn" onclick={() => onnavigate?.(parentLink)}>{parentLink}</button>
+              {/if}
             </td>
           </tr>
         {/if}
-        {#if relatedLinks.length}
+
+        {#if pageMode === 'edit' || dependsOnLinks.length}
+          <tr>
+            <th>Depends On</th>
+            <td class:link-cell={pageMode !== 'edit'}>
+              {#if pageMode === 'edit'}
+                <input type="text" bind:value={editFields!.depends_on} placeholder="comma-separated task names" />
+              {:else}
+                {#each dependsOnLinks as n}
+                  <button class="link-btn" onclick={() => onnavigate?.(n)}>{n}</button>
+                {/each}
+              {/if}
+            </td>
+          </tr>
+        {/if}
+
+        {#if pageMode === 'edit' || relatedLinks.length}
           <tr>
             <th>Related</th>
-            <td class="link-cell">
-              {#each relatedLinks as n}
-                <button class="link-btn" onclick={() => onnavigate?.(n)}>{n}</button>
-              {/each}
+            <td class:link-cell={pageMode !== 'edit'}>
+              {#if pageMode === 'edit'}
+                <input type="text" bind:value={editFields!.related} placeholder="comma-separated task names" />
+              {:else}
+                {#each relatedLinks as n}
+                  <button class="link-btn" onclick={() => onnavigate?.(n)}>{n}</button>
+                {/each}
+              {/if}
             </td>
           </tr>
         {/if}
       </tbody>
     </table>
 
-    {#if task.body}
+    {#if pageMode === 'edit'}
+      <div class="body-section">
+        <h3>Body</h3>
+        <textarea class="body-edit" bind:value={editFields!.body} rows="10"></textarea>
+      </div>
+    {:else if task.body}
       <div class="body-section">
         <h3>Body</h3>
         <div class="markdown-body">
@@ -182,6 +400,12 @@
     font-size: 0.9rem;
   }
 
+  .task-desc-input {
+    margin: 6px 0 0;
+    width: 100%;
+    max-width: 420px;
+  }
+
   .header-actions {
     display: flex;
     gap: 8px;
@@ -193,6 +417,14 @@
     font-size: 0.8rem;
     color: #dc2626;
     font-weight: 500;
+  }
+
+  .error-banner {
+    background: #fee2e2;
+    color: #991b1b;
+    padding: 10px 14px;
+    border-radius: 6px;
+    font-size: 0.875rem;
   }
 
   .meta-table {
@@ -236,6 +468,34 @@
     text-decoration: underline;
   }
   .link-btn:hover { color: #1d4ed8; }
+
+  .field-error {
+    display: block;
+    font-size: 0.8rem;
+    color: #dc2626;
+    margin-top: 2px;
+  }
+
+  .task-desc-input,
+  .meta-table input[type="text"],
+  .meta-table input[type="date"],
+  .meta-table select,
+  .body-edit {
+    padding: 6px 9px;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    font-size: 0.875rem;
+    font-family: inherit;
+    background: #fff;
+    color: #111827;
+    width: 100%;
+    max-width: 320px;
+  }
+
+  .body-edit {
+    max-width: none;
+    resize: vertical;
+  }
 
   .body-section { display: flex; flex-direction: column; gap: 8px; }
   .body-section h3 { margin: 0; font-size: 1rem; color: #374151; }

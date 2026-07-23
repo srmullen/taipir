@@ -1,7 +1,8 @@
 <script lang="ts">
   import { untrack } from 'svelte'
   import { createTask, patchTask, lanesForBoard, boardLabel } from '../api'
-  import type { Task, PatchTaskRequest, Board } from '../api'
+  import type { Task, Board } from '../api'
+  import { optStr, buildPatch } from '../task-fields'
   import Button from './Button.svelte'
   import Spinner from './Spinner.svelte'
 
@@ -41,10 +42,6 @@
   let submitting = $state(false)
   let nameError  = $state('')
   let apiError   = $state('')
-
-  function optStr(val: string): string | undefined {
-    return val.trim() || undefined
-  }
 
   function onBoardChange(newBoard: string) {
     board = newBoard
@@ -86,19 +83,10 @@
         })
       } else {
         // Only send changed fields
-        const patch: PatchTaskRequest = {}
-        if (lane        !== (initial.lane        ?? '')) patch.lane        = lane
-        if (description !== (initial.description ?? '')) patch.description = optStr(description) ?? null
-        if (status      !== (initial.status      ?? '')) patch.status      = optStr(status) ?? null
-        if (priority    !== (initial.priority    ?? '')) patch.priority    = optStr(priority) ?? null
-        if (tags        !== (initial.tags        ?? '')) patch.tags        = optStr(tags) ?? null
-        if (assigned_to !== (initial.assigned_to ?? '')) patch.assigned_to = optStr(assigned_to) ?? null
-        if (estimate    !== (initial.estimate    ?? '')) patch.estimate    = optStr(estimate) ?? null
-        if (due_date    !== (initial.due_date    ?? '')) patch.due_date    = optStr(due_date) ?? null
-        if (parent      !== (initial.parent      ?? '')) patch.parent      = optStr(parent) ?? null
-        if (depends_on  !== (initial.depends_on  ?? '')) patch.depends_on  = optStr(depends_on) ?? null
-        if (related     !== (initial.related     ?? '')) patch.related     = optStr(related) ?? null
-        if (body        !== (initial.body        ?? '')) patch.body        = optStr(body) ?? null
+        const patch = buildPatch(initial, {
+          lane, description, status, priority, tags, assigned_to,
+          estimate, due_date, parent, depends_on, related, body,
+        })
         saved = await patchTask(initial.name!, patch)
       }
       onsaved?.(saved)

@@ -160,6 +160,7 @@
       <div class="task-page-panel">
         <TaskPage
           name={taskPageState.name}
+          {boards}
           onclose={closeTaskPage}
           onnavigate={openTaskView}
           ondelete={onDelete}
