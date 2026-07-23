@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte'
   import { createTask, patchTask, lanesForBoard, boardLabel } from '../api'
   import type { Task, PatchTaskRequest, Board } from '../api'
   import Button from './Button.svelte'
@@ -20,22 +21,22 @@
     oncancel?: () => void
   } = $props()
 
-  // Form fields
-  let name        = $state(initial.name        ?? '')
-  let board       = $state(initial.board       ?? currentBoard)
+  // Form fields (seeded once from props; not meant to track later prop changes)
+  let name        = $state(untrack(() => initial.name        ?? ''))
+  let board       = $state(untrack(() => initial.board       ?? currentBoard))
   let lanes       = $derived(lanesForBoard(boards, board))
-  let lane        = $state(initial.lane        ?? (lanesForBoard(boards, board)[0] ?? ''))
-  let description = $state(initial.description ?? '')
-  let status      = $state(initial.status      ?? '')
-  let priority    = $state(initial.priority    ?? '')
-  let tags        = $state(initial.tags        ?? '')
-  let assigned_to = $state(initial.assigned_to ?? '')
-  let estimate    = $state(initial.estimate    ?? '')
-  let due_date    = $state(initial.due_date    ?? '')
-  let parent      = $state(initial.parent      ?? '')
-  let depends_on  = $state(initial.depends_on  ?? '')
-  let related     = $state(initial.related     ?? '')
-  let body        = $state(initial.body        ?? '')
+  let lane        = $state(untrack(() => initial.lane        ?? (lanesForBoard(boards, board)[0] ?? '')))
+  let description = $state(untrack(() => initial.description ?? ''))
+  let status      = $state(untrack(() => initial.status      ?? ''))
+  let priority    = $state(untrack(() => initial.priority    ?? ''))
+  let tags        = $state(untrack(() => initial.tags        ?? ''))
+  let assigned_to = $state(untrack(() => initial.assigned_to ?? ''))
+  let estimate    = $state(untrack(() => initial.estimate    ?? ''))
+  let due_date    = $state(untrack(() => initial.due_date    ?? ''))
+  let parent      = $state(untrack(() => initial.parent      ?? ''))
+  let depends_on  = $state(untrack(() => initial.depends_on  ?? ''))
+  let related     = $state(untrack(() => initial.related     ?? ''))
+  let body        = $state(untrack(() => initial.body        ?? ''))
 
   let submitting = $state(false)
   let nameError  = $state('')

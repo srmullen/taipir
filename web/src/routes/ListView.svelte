@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
+  import { onMount, untrack } from 'svelte'
   import { getBoards, listTasks, lanesForBoard, boardLabel } from '../lib/api'
   import type { Board, Task, TaskListFilters } from '../lib/api'
   import { Spinner } from '../lib/components'
@@ -21,7 +21,7 @@
   // Seeded once from the app-level current board when this view is entered
   // (this component remounts on each Board/List toggle); it's a local
   // filter thereafter, independent of the app-level board switcher.
-  let boardFilter = $state(board)
+  let boardFilter = $state(untrack(() => board))
 
   let laneFilter     = $state('')
   let statusFilter   = $state('')
