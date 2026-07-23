@@ -27,10 +27,10 @@ test('task-beta card is in the in-progress column', async ({ page }) => {
   await expect(inProgressCol.locator('.card-title', { hasText: 'task-beta' })).toBeVisible()
 })
 
-test('clicking a task card opens the detail panel', async ({ page }) => {
+test('clicking a task card opens the task page', async ({ page }) => {
   await page.locator('[data-lane="in-progress"] .card-title', { hasText: 'task-beta' }).click()
-  await expect(page.locator('.panel-backdrop')).toBeVisible()
-  await expect(page.locator('.detail-panel .task-name')).toHaveText('task-beta')
+  await expect(page.locator('.task-page-overlay')).toBeVisible()
+  await expect(page.locator('.task-page .task-name')).toHaveText('task-beta')
 })
 
 test('no error banner is shown when tasks load successfully', async ({ page }) => {

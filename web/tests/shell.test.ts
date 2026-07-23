@@ -40,12 +40,12 @@ test('Escape closes the create form', async ({ page }) => {
   await expect(page.locator('.modal-overlay')).not.toBeVisible()
 })
 
-test('Escape closes the task detail panel', async ({ page }) => {
+test('Escape closes the task page', async ({ page }) => {
   // Wait for board to finish loading and click a card
   await expect(page.locator('.board-view')).toBeVisible()
   // task-alpha is in the backlog column
   await page.locator('[data-lane="backlog"] .card-title').first().click()
-  await expect(page.locator('.panel-backdrop')).toBeVisible()
+  await expect(page.locator('.task-page-overlay')).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(page.locator('.panel-backdrop')).not.toBeVisible()
+  await expect(page.locator('.task-page-overlay')).not.toBeVisible()
 })
