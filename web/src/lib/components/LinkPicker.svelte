@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Task } from '../api/types'
-  import { splitLinks, joinLinks } from '../task-fields'
+  import { splitCSV, joinCSV } from '../task-fields'
 
   // Backs `parent` (mode="single") and `depends-on`/`related`
   // (mode="multi") in TaskPage edit mode. Owns the comma-separated-string
@@ -17,7 +17,7 @@
   let query = $state('')
   let open = $state(false)
 
-  let selected = $derived(splitLinks(value))
+  let selected = $derived(splitCSV(value))
 
   let filtered = $derived.by(() => {
     const q = query.trim().toLowerCase()
@@ -29,12 +29,12 @@
   })
 
   function select(name: string) {
-    value = mode === 'single' ? name : joinLinks([...selected, name])
+    value = mode === 'single' ? name : joinCSV([...selected, name])
     query = ''
   }
 
   function remove(name: string) {
-    value = joinLinks(selected.filter(n => n !== name))
+    value = joinCSV(selected.filter(n => n !== name))
   }
 </script>
 

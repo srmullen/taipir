@@ -21,16 +21,17 @@ export function optStr(val: string): string | undefined {
   return val.trim() || undefined
 }
 
-// `parent`/`depends_on`/`related` are comma-separated strings on the wire
-// (CreateTaskRequest/PatchTaskRequest); split/join here is the single
-// boundary between that format and in-memory string[] lists.
-export function splitLinks(val?: string): string[] {
+// `parent`/`depends_on`/`related`/`tags` are comma-separated strings on the
+// wire (CreateTaskRequest/PatchTaskRequest, mirroring the backend's own
+// splitCSV in pkg/task/task.go); split/join here is the single boundary
+// between that format and in-memory string[] lists.
+export function splitCSV(val?: string): string[] {
   if (!val) return []
   return val.split(',').map(s => s.trim()).filter(Boolean)
 }
 
-export function joinLinks(names: string[]): string {
-  return names.join(', ')
+export function joinCSV(values: string[]): string {
+  return values.join(', ')
 }
 
 // Diffs `fields` against `initial`, producing a PatchTaskRequest containing

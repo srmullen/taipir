@@ -1,7 +1,7 @@
 ---
 name: gh-55-tags-chip-input
 description: Tags chip input with free-entry autocomplete
-lane: todo
+lane: review
 tags: frontend
 created-at: "2026-07-23"
 created-by: Claude
@@ -22,12 +22,12 @@ Replace the plain comma-separated text input for `tags` in `TaskPage` edit mode 
 
 ## Acceptance criteria
 
-- [ ] Typing into the Tags field suggests tag values already used on other tasks
-- [ ] Selecting a suggestion adds it as a chip; multiple tags can be added
-- [ ] Typing a value not matching any suggestion is still accepted as a new tag chip on confirm (e.g. Enter/comma)
-- [ ] Existing comma-separated tags on a task load correctly as pre-populated chips when entering edit mode
-- [ ] Saving joins chip values back into the comma-separated string format the existing API expects
-- [ ] Playwright e2e coverage: tag suggestion filtering, selecting a suggested tag, free-typing a brand-new tag not in the suggestion list, round-trip save as the correct comma-separated payload
+- [x] Typing into the Tags field suggests tag values already used on other tasks
+- [x] Selecting a suggestion adds it as a chip; multiple tags can be added
+- [x] Typing a value not matching any suggestion is still accepted as a new tag chip on confirm (e.g. Enter/comma)
+- [x] Existing comma-separated tags on a task load correctly as pre-populated chips when entering edit mode
+- [x] Saving joins chip values back into the comma-separated string format the existing API expects
+- [x] Playwright e2e coverage: tag suggestion filtering, selecting a suggested tag, free-typing a brand-new tag not in the suggestion list, round-trip save as the correct comma-separated payload
 
 ## Blocked by
 

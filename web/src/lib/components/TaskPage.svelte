@@ -4,11 +4,12 @@
   import { untrack, onMount } from 'svelte'
   import { getTask, listTasks, createTask, patchTask, lanesForBoard, boardLabel } from '../api'
   import type { Task, Board } from '../api/types'
-  import { buildPatch, optStr, splitLinks, type EditableFields } from '../task-fields'
+  import { buildPatch, optStr, splitCSV, type EditableFields } from '../task-fields'
   import Button from './Button.svelte'
   import Spinner from './Spinner.svelte'
   import MarkdownEditor from './MarkdownEditor.svelte'
   import LinkPicker from './LinkPicker.svelte'
+  import TagInput from './TagInput.svelte'
 
   let { name, boards = [], currentBoard = '', create = false, onclose, onnavigate, ondelete, oncreated }: {
     name?: string
@@ -80,7 +81,7 @@
 
   // A task's own name should never appear among its own link fields.
   function otherLinks(val: string | undefined, selfName: string | undefined): string[] {
-    return splitLinks(val).filter(n => n !== selfName)
+    return splitCSV(val).filter(n => n !== selfName)
   }
 
   let parentLink = $derived(task && task.parent && task.parent !== task.name ? task.parent : '')
@@ -98,6 +99,11 @@
     listTasks().then(ts => { allTasks = ts }).catch(() => {})
   })
   let pickerCandidates = $derived(task ? allTasks.filter(t => t.name !== task!.name) : allTasks)
+
+  // Distinct tag values already used across the same task list, for the
+  // Tags chip input's suggestions (gh-55). Unlike the link pickers this is
+  // an open vocabulary — TagInput accepts free-typed values too.
+  let tagCandidates = $derived(Array.from(new Set(allTasks.flatMap(t => splitCSV(t.tags)))).sort())
 
   function startEdit() {
     if (!task) return
@@ -354,7 +360,7 @@
             <th>Tags</th>
             <td>
               {#if pageMode === 'edit'}
-                <input type="text" bind:value={editFields!.tags} placeholder="comma-separated" />
+                <TagInput bind:value={editFields!.tags} candidates={tagCandidates} placeholder="Add tag…" />
               {:else}
                 {task?.tags}
               {/if}
