@@ -79,6 +79,12 @@
     </div>
   {/if}
   <div class="picker-input-wrap">
+    <!-- Deliberately no onfocus={() => open = true}: with three of these
+         fields in a row (parent/depends-on/related), auto-opening on mere
+         focus meant tabbing through them flashed each one's full candidate
+         list open then closed in turn. Typing (or an explicit arrow press)
+         is what shows suggestions, matching the "typing... shows
+         suggestions" behavior the spec actually asks for. -->
     <input
       type="text"
       class="picker-input"
@@ -86,7 +92,6 @@
       aria-label={placeholder}
       {placeholder}
       oninput={() => (open = true)}
-      onfocus={() => (open = true)}
       onblur={() => (open = false)}
       onkeydown={onKeydown}
     />

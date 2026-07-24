@@ -113,6 +113,27 @@ test.describe('TaskPage — link pickers (parent/depends-on/related)', () => {
     await expect(dependsRow.locator('.picker-input')).toBeFocused()
   })
 
+  test('tabbing through a chain of picker fields does not flash each one\'s dropdown open', async ({ page }) => {
+    // Parent, Depends On, and Related sit back-to-back. If focus alone
+    // opened a field's suggestion list, tabbing through all three would
+    // flash each one's full candidate list open in turn, even though the
+    // user never typed anything — that read as a "trap" (gh-54/55 follow-up).
+    const parentRow = fieldRow(page, 'Parent')
+    const dependsRow = fieldRow(page, 'Depends On')
+    const relatedRow = fieldRow(page, 'Related')
+
+    await parentRow.locator('.picker-input').focus()
+    await expect(parentRow.locator('.suggestion')).toHaveCount(0)
+
+    await parentRow.locator('.picker-input').press('Tab')
+    await expect(dependsRow.locator('.picker-input')).toBeFocused()
+    await expect(dependsRow.locator('.suggestion')).toHaveCount(0)
+
+    await dependsRow.locator('.picker-input').press('Tab')
+    await expect(relatedRow.locator('.picker-input')).toBeFocused()
+    await expect(relatedRow.locator('.suggestion')).toHaveCount(0)
+  })
+
   test('the task currently open never appears in its own picker suggestions, in any of the three fields', async ({ page }) => {
     // task-alpha is the task being edited; a broad search that would match
     // every fixture task by name should still never surface itself, in

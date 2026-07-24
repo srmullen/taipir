@@ -77,12 +77,13 @@ test.describe('TaskPage — Tags chip input', () => {
     await page.locator('.task-page').getByRole('button', { name: 'Edit' }).click()
 
     const row = fieldRow(page, 'Tags')
-    await row.locator('.picker-input').fill('')
     await row.locator('.picker-input').click()
-    await expect(row.locator('.suggestion')).toHaveCount(2)
 
-    // Wrapping backward from nothing highlighted lands on the last item.
+    // An explicit arrow press opens the dropdown on its own (no typing
+    // needed) and wrapping backward from nothing highlighted lands on the
+    // last item.
     await row.locator('.picker-input').press('ArrowUp')
+    await expect(row.locator('.suggestion')).toHaveCount(2)
     await expect(row.locator('.suggestion.highlighted')).toHaveText('ops')
     // Wrapping forward from the last item lands back on the first.
     await row.locator('.picker-input').press('ArrowDown')
@@ -101,6 +102,15 @@ test.describe('TaskPage — Tags chip input', () => {
 
     await tagsRow.locator('.picker-input').press('Tab')
     await expect(assignedRow.locator('input')).toBeFocused()
+  })
+
+  test('focusing the field alone (no typing) does not open the suggestion dropdown', async ({ page }) => {
+    // Auto-opening on mere focus meant simply tabbing into this field (e.g.
+    // from Priority) flashed the full candidate list open before the user
+    // typed anything — read as a "trap" (gh-55 follow-up).
+    const row = fieldRow(page, 'Tags')
+    await row.locator('.picker-input').focus()
+    await expect(row.locator('.suggestion')).toHaveCount(0)
   })
 
   test('typing after highlighting a suggestion resets the highlight so Enter free-types again', async ({ page }) => {
