@@ -89,6 +89,20 @@ test.describe('TaskPage — Tags chip input', () => {
     await expect(row.locator('.suggestion.highlighted')).toHaveText('feature')
   })
 
+  test('Tab moves focus to the next field, not into the open suggestion dropdown', async ({ page }) => {
+    // Suggestion buttons must be excluded from the tab order (tabindex=-1):
+    // otherwise Tab's default focus-move lands on one of them first, which
+    // then gets unmounted by the resulting blur (dropdown closes), losing
+    // focus to <body> instead of reaching the next field.
+    const tagsRow = fieldRow(page, 'Tags')
+    const assignedRow = fieldRow(page, 'Assigned To')
+    await tagsRow.locator('.picker-input').fill('fea')
+    await expect(tagsRow.locator('.suggestion')).toBeVisible()
+
+    await tagsRow.locator('.picker-input').press('Tab')
+    await expect(assignedRow.locator('input')).toBeFocused()
+  })
+
   test('typing after highlighting a suggestion resets the highlight so Enter free-types again', async ({ page }) => {
     const row = fieldRow(page, 'Tags')
     await row.locator('.picker-input').fill('fea')

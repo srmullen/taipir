@@ -96,6 +96,7 @@
               type="button"
               class="suggestion"
               class:highlighted={i === highlightedIndex}
+              tabindex="-1"
               onmousedown={e => e.preventDefault()}
               onmouseenter={() => (highlightedIndex = i)}
               onclick={() => addTag(tag)}

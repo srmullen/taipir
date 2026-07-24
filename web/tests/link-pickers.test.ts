@@ -77,6 +77,42 @@ test.describe('TaskPage — link pickers (parent/depends-on/related)', () => {
     await expect(row.locator('.chip')).toHaveCount(0)
   })
 
+  test('a suggestion can be selected using the keyboard only, via ArrowDown then Enter', async ({ page }) => {
+    const row = fieldRow(page, 'Parent')
+    await row.locator('.picker-input').fill('task-beta')
+    await expect(row.getByText('task-beta', { exact: true })).toBeVisible()
+
+    await row.locator('.picker-input').press('ArrowDown')
+    await expect(row.locator('.suggestion.highlighted .suggestion-name')).toHaveText('task-beta')
+    await row.locator('.picker-input').press('Enter')
+
+    await expect(row.locator('.chip')).toContainText('task-beta')
+    await expect(row.locator('.picker-input')).toHaveValue('')
+  })
+
+  test('Enter with nothing highlighted does not select anything (closed vocabulary)', async ({ page }) => {
+    const row = fieldRow(page, 'Depends On')
+    await row.locator('.picker-input').fill('task-beta')
+    await row.locator('.picker-input').press('Enter')
+
+    await expect(row.locator('.chip')).toHaveCount(0)
+    await expect(row.locator('.picker-input')).toHaveValue('task-beta')
+  })
+
+  test('Tab moves focus to the next field, not into the open suggestion dropdown', async ({ page }) => {
+    // Suggestion buttons must be excluded from the tab order (tabindex=-1):
+    // otherwise Tab's default focus-move lands on one of them first, which
+    // then gets unmounted by the resulting blur (dropdown closes), losing
+    // focus to <body> instead of reaching the next field.
+    const parentRow = fieldRow(page, 'Parent')
+    const dependsRow = fieldRow(page, 'Depends On')
+    await parentRow.locator('.picker-input').fill('task-beta')
+    await expect(parentRow.locator('.suggestion')).toBeVisible()
+
+    await parentRow.locator('.picker-input').press('Tab')
+    await expect(dependsRow.locator('.picker-input')).toBeFocused()
+  })
+
   test('the task currently open never appears in its own picker suggestions, in any of the three fields', async ({ page }) => {
     // task-alpha is the task being edited; a broad search that would match
     // every fixture task by name should still never surface itself, in

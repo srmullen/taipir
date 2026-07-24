@@ -16,6 +16,7 @@
 
   let query = $state('')
   let open = $state(false)
+  let highlightedIndex = $state(-1)
 
   let selected = $derived(splitCSV(value))
 
@@ -28,6 +29,13 @@
     })
   })
 
+  // Re-highlight nothing whenever the candidate list changes shape (typing,
+  // or a selection resetting the query) — arrow keys are what set it.
+  $effect(() => {
+    filtered
+    highlightedIndex = -1
+  })
+
   function select(name: string) {
     value = mode === 'single' ? name : joinCSV([...selected, name])
     query = ''
@@ -35,6 +43,27 @@
 
   function remove(name: string) {
     value = joinCSV(selected.filter(n => n !== name))
+  }
+
+  function onKeydown(e: KeyboardEvent) {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (!filtered.length) return
+      e.preventDefault()
+      open = true
+      if (highlightedIndex === -1) {
+        highlightedIndex = e.key === 'ArrowDown' ? 0 : filtered.length - 1
+      } else {
+        const delta = e.key === 'ArrowDown' ? 1 : -1
+        highlightedIndex = (highlightedIndex + delta + filtered.length) % filtered.length
+      }
+    } else if (e.key === 'Enter') {
+      // Closed vocabulary — Enter only confirms an explicitly highlighted
+      // suggestion, there's no free-typed fallback like TagInput has.
+      if (open && highlightedIndex >= 0 && highlightedIndex < filtered.length) {
+        e.preventDefault()
+        select(filtered[highlightedIndex].name)
+      }
+    }
   }
 </script>
 
@@ -59,15 +88,19 @@
       oninput={() => (open = true)}
       onfocus={() => (open = true)}
       onblur={() => (open = false)}
+      onkeydown={onKeydown}
     />
     {#if open && filtered.length}
       <ul class="suggestions">
-        {#each filtered as t (t.name)}
+        {#each filtered as t, i (t.name)}
           <li>
             <button
               type="button"
               class="suggestion"
+              class:highlighted={i === highlightedIndex}
+              tabindex="-1"
               onmousedown={e => e.preventDefault()}
+              onmouseenter={() => (highlightedIndex = i)}
               onclick={() => select(t.name)}
             >
               <span class="suggestion-name">{t.name}</span>
@@ -164,7 +197,8 @@
     cursor: pointer;
     font-family: inherit;
   }
-  .suggestion:hover { background: #f3f4f6; }
+  .suggestion:hover,
+  .suggestion.highlighted { background: #f3f4f6; }
 
   .suggestion-name {
     font-size: 0.85rem;
