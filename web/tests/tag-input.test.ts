@@ -51,6 +51,57 @@ test.describe('TaskPage — Tags chip input', () => {
     await expect(row.locator('.picker-input')).toHaveValue('')
   })
 
+  test('a suggestion can be selected using the keyboard only, via ArrowDown then Enter', async ({ page }) => {
+    const row = fieldRow(page, 'Tags')
+    await row.locator('.picker-input').fill('fea')
+    await expect(row.getByText('feature', { exact: true })).toBeVisible()
+
+    await row.locator('.picker-input').press('ArrowDown')
+    await expect(row.locator('.suggestion.highlighted')).toHaveText('feature')
+    await row.locator('.picker-input').press('Enter')
+
+    await expect(row.locator('.chip', { hasText: 'feature' })).toBeVisible()
+    await expect(row.locator('.picker-input')).toHaveValue('')
+  })
+
+  test('ArrowUp/ArrowDown wrap around the suggestion list', async ({ page }) => {
+    await page.locator('.task-page').getByRole('button', { name: 'Cancel' }).click()
+    const tasksWithDistinctTags = [
+      { ...mockTasks[0], tags: '' },
+      { ...mockTasks[1], tags: 'feature' },
+      { ...mockTasks[2], tags: 'ops' },
+    ]
+    await setupApiMocks(page, { tasks: tasksWithDistinctTags })
+    await page.goto('/?task=task-alpha')
+    await expect(page.locator('.task-page .task-name')).toHaveText('task-alpha')
+    await page.locator('.task-page').getByRole('button', { name: 'Edit' }).click()
+
+    const row = fieldRow(page, 'Tags')
+    await row.locator('.picker-input').fill('')
+    await row.locator('.picker-input').click()
+    await expect(row.locator('.suggestion')).toHaveCount(2)
+
+    // Wrapping backward from nothing highlighted lands on the last item.
+    await row.locator('.picker-input').press('ArrowUp')
+    await expect(row.locator('.suggestion.highlighted')).toHaveText('ops')
+    // Wrapping forward from the last item lands back on the first.
+    await row.locator('.picker-input').press('ArrowDown')
+    await expect(row.locator('.suggestion.highlighted')).toHaveText('feature')
+  })
+
+  test('typing after highlighting a suggestion resets the highlight so Enter free-types again', async ({ page }) => {
+    const row = fieldRow(page, 'Tags')
+    await row.locator('.picker-input').fill('fea')
+    await row.locator('.picker-input').press('ArrowDown')
+    await expect(row.locator('.suggestion.highlighted')).toHaveText('feature')
+
+    await row.locator('.picker-input').fill('brand-new-tag')
+    await row.locator('.picker-input').press('Enter')
+
+    await expect(row.locator('.chip', { hasText: 'brand-new-tag' })).toBeVisible()
+    await expect(row.locator('.chip', { hasText: 'feature' })).toHaveCount(0)
+  })
+
   test('multiple tags can be added', async ({ page }) => {
     const row = fieldRow(page, 'Tags')
     await row.locator('.picker-input').fill('feature')

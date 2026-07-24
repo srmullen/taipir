@@ -13,6 +13,7 @@
 
   let query = $state('')
   let open = $state(false)
+  let highlightedIndex = $state(-1)
 
   let selected = $derived(splitCSV(value))
 
@@ -22,6 +23,13 @@
       if (selected.includes(c)) return false
       return q === '' ? true : c.toLowerCase().includes(q)
     })
+  })
+
+  // Re-highlight nothing whenever the candidate list changes shape (typing,
+  // or a selection resetting the query) — arrow keys are what set it.
+  $effect(() => {
+    filtered
+    highlightedIndex = -1
   })
 
   function addTag(raw: string) {
@@ -36,9 +44,23 @@
   }
 
   function onKeydown(e: KeyboardEvent) {
-    if (e.key === 'Enter' || e.key === ',') {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (!filtered.length) return
       e.preventDefault()
-      addTag(query)
+      open = true
+      if (highlightedIndex === -1) {
+        highlightedIndex = e.key === 'ArrowDown' ? 0 : filtered.length - 1
+      } else {
+        const delta = e.key === 'ArrowDown' ? 1 : -1
+        highlightedIndex = (highlightedIndex + delta + filtered.length) % filtered.length
+      }
+    } else if (e.key === 'Enter' || e.key === ',') {
+      e.preventDefault()
+      if (open && highlightedIndex >= 0 && highlightedIndex < filtered.length) {
+        addTag(filtered[highlightedIndex])
+      } else {
+        addTag(query)
+      }
     }
   }
 </script>
@@ -68,12 +90,14 @@
     />
     {#if open && filtered.length}
       <ul class="suggestions">
-        {#each filtered as tag (tag)}
+        {#each filtered as tag, i (tag)}
           <li>
             <button
               type="button"
               class="suggestion"
+              class:highlighted={i === highlightedIndex}
               onmousedown={e => e.preventDefault()}
+              onmouseenter={() => (highlightedIndex = i)}
               onclick={() => addTag(tag)}
             >
               {tag}
@@ -168,5 +192,6 @@
     font-size: 0.85rem;
     color: #111827;
   }
-  .suggestion:hover { background: #f3f4f6; }
+  .suggestion:hover,
+  .suggestion.highlighted { background: #f3f4f6; }
 </style>
