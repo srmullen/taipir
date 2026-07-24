@@ -1,7 +1,7 @@
 ---
 name: gh-54-link-pickers
 description: Parent/Depends On/Related link pickers
-lane: review
+lane: done
 tags: frontend
 created-at: "2026-07-23"
 created-by: Claude

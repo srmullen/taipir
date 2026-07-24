@@ -1,7 +1,7 @@
 ---
 name: gh-53-codemirror-body-editor
 description: CodeMirror Markdown body editor for TaskPage edit mode
-lane: review
+lane: done
 tags: frontend
 created-at: "2026-07-23"
 created-by: Claude

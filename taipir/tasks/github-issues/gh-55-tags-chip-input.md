@@ -1,7 +1,7 @@
 ---
 name: gh-55-tags-chip-input
 description: Tags chip input with free-entry autocomplete
-lane: review
+lane: done
 tags: frontend
 created-at: "2026-07-23"
 created-by: Claude
