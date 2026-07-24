@@ -7,6 +7,7 @@
   import { buildPatch, optStr, type EditableFields } from '../task-fields'
   import Button from './Button.svelte'
   import Spinner from './Spinner.svelte'
+  import MarkdownEditor from './MarkdownEditor.svelte'
 
   let { name, boards = [], currentBoard = '', create = false, onclose, onnavigate, ondelete, oncreated }: {
     name?: string
@@ -217,8 +218,14 @@
         cancelEdit()
       } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
         // Must work regardless of which field has focus, hence window
-        // rather than relying on bubbling from one element.
+        // rather than relying on bubbling from one element. Capturing here
+        // (before the event reaches the CodeMirror body editor) and
+        // stopping it keeps CodeMirror's own keymap from ever seeing this
+        // combo, so it can't swallow the binding or insert a newline. Relies
+        // on CodeMirror binding its keymap on its own contentDOM rather than
+        // on window/document, so this capture-phase stop pre-empts it.
         e.preventDefault()
+        e.stopPropagation()
         saveCurrent()
       }
     }
@@ -444,7 +451,7 @@
     {#if pageMode === 'edit'}
       <div class="body-section">
         <h3>Body</h3>
-        <textarea class="body-edit" bind:value={editFields!.body} rows="10"></textarea>
+        <MarkdownEditor bind:value={editFields!.body} />
       </div>
     {:else if task && task.body}
       <div class="body-section">
@@ -579,8 +586,7 @@
   .task-name-input,
   .meta-table input[type="text"],
   .meta-table input[type="date"],
-  .meta-table select,
-  .body-edit {
+  .meta-table select {
     padding: 6px 9px;
     border: 1px solid #d1d5db;
     border-radius: 6px;
@@ -590,11 +596,6 @@
     color: #111827;
     width: 100%;
     max-width: 320px;
-  }
-
-  .body-edit {
-    max-width: none;
-    resize: vertical;
   }
 
   .task-name-input {
