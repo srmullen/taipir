@@ -1,7 +1,7 @@
 ---
 name: gh-51-task-detail-edit-mode
 description: TaskPage edit mode with plain fields (Save/Cancel/Escape)
-lane: todo
+lane: review
 tags: frontend
 created-at: "2026-07-23"
 created-by: Claude
