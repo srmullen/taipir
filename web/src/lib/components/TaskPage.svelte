@@ -1,33 +1,56 @@
 <script lang="ts">
   import { marked } from 'marked'
   import DOMPurify from 'dompurify'
-  import { getTask, patchTask, lanesForBoard, boardLabel } from '../api'
+  import { untrack } from 'svelte'
+  import { getTask, createTask, patchTask, lanesForBoard, boardLabel } from '../api'
   import type { Task, Board } from '../api/types'
-  import { buildPatch, type EditableFields } from '../task-fields'
+  import { buildPatch, optStr, type EditableFields } from '../task-fields'
   import Button from './Button.svelte'
   import Spinner from './Spinner.svelte'
 
-  let { name, boards = [], onclose, onnavigate, ondelete }: {
-    name: string
+  let { name, boards = [], currentBoard = '', create = false, onclose, onnavigate, ondelete, oncreated }: {
+    name?: string
     boards?: Board[]
+    currentBoard?: string
+    create?: boolean
     onclose?: () => void
     onnavigate?: (name: string) => void
     ondelete?: (task: Task) => void
+    oncreated?: (task: Task) => void
   } = $props()
 
+  function blankEditFields(board: string): EditableFields {
+    return {
+      lane: lanesForBoard(boards, board)[0] ?? '',
+      description: '', status: '', priority: '', tags: '',
+      assigned_to: '', estimate: '', due_date: '',
+      parent: '', depends_on: '', related: '', body: '',
+    }
+  }
+
   let task = $state<Task | null>(null)
-  let loading = $state(true)
+  let loading = $state(untrack(() => !create))
   let error = $state('')
   let confirmingDelete = $state(false)
 
-  let pageMode = $state<'view' | 'edit'>('view')
-  let editFields = $state<EditableFields | null>(null)
+  // Create mode seeds its own blank state once at mount (like TaskForm did);
+  // `create`/`currentBoard`/`boards` aren't meant to be tracked afterwards.
+  let pageMode = $state<'view' | 'edit'>(untrack(() => create ? 'edit' : 'view'))
+  let editFields = $state<EditableFields | null>(untrack(() => create ? blankEditFields(currentBoard) : null))
+  let createName = $state('')
+  let createBoard = $state(untrack(() => currentBoard))
   let submitting = $state(false)
   let apiError = $state('')
   let laneError = $state('')
+  let nameError = $state('')
 
   $effect(() => {
     const target = name
+    // No name yet means we're still in create mode — nothing to fetch.
+    if (!target) return
+    // Already holding this task (e.g. just created it ourselves) — skip the
+    // redundant re-fetch that a `name` prop change would otherwise trigger.
+    if (task?.name === target) return
     loading = true
     error = ''
     confirmingDelete = false
@@ -66,6 +89,7 @@
   let parentLink = $derived(task && task.parent && task.parent !== task.name ? task.parent : '')
   let dependsOnLinks = $derived(otherLinks(task?.depends_on, task?.name))
   let relatedLinks = $derived(otherLinks(task?.related, task?.name))
+  let laneBoard = $derived(task ? (task.board ?? '') : createBoard)
 
   function startEdit() {
     if (!task) return
@@ -89,10 +113,22 @@
   }
 
   function cancelEdit() {
+    // No task loaded means we're mid-create with no prior view state to
+    // revert to — close the overlay entirely instead of "reverting" to a
+    // view mode that has nothing to show.
+    if (!task) {
+      onclose?.()
+      return
+    }
     pageMode = 'view'
     editFields = null
     apiError = ''
     laneError = ''
+  }
+
+  function onCreateBoardChange(e: Event) {
+    createBoard = (e.target as HTMLSelectElement).value
+    if (editFields) editFields.lane = lanesForBoard(boards, createBoard)[0] ?? ''
   }
 
   async function saveEdit() {
@@ -117,6 +153,53 @@
     }
   }
 
+  async function saveCreate() {
+    if (!editFields) return
+    nameError = ''
+    laneError = ''
+    apiError = ''
+    if (!createName.trim()) {
+      nameError = 'Name is required.'
+      return
+    }
+    if (!editFields.lane) {
+      laneError = 'Lane is required.'
+      return
+    }
+
+    submitting = true
+    try {
+      const created = await createTask({
+        name: createName.trim(),
+        lane: editFields.lane,
+        board: createBoard,
+        description: optStr(editFields.description),
+        status: optStr(editFields.status),
+        priority: optStr(editFields.priority),
+        tags: optStr(editFields.tags),
+        assigned_to: optStr(editFields.assigned_to),
+        estimate: optStr(editFields.estimate),
+        due_date: optStr(editFields.due_date),
+        parent: optStr(editFields.parent),
+        depends_on: optStr(editFields.depends_on),
+        related: optStr(editFields.related),
+        body: optStr(editFields.body),
+      })
+      task = created
+      pageMode = 'view'
+      editFields = null
+      oncreated?.(created)
+    } catch (e: any) {
+      apiError = e?.message ?? 'An error occurred'
+    } finally {
+      submitting = false
+    }
+  }
+
+  function saveCurrent() {
+    return task ? saveEdit() : saveCreate()
+  }
+
   // Escape/Cmd-Ctrl-Enter are handled here (rather than lifting `pageMode`
   // up to App, which was tried and reverted — reassigning App's state on
   // every mode change caused Svelte to re-run this component's `name`
@@ -136,7 +219,7 @@
         // Must work regardless of which field has focus, hence window
         // rather than relying on bubbling from one element.
         e.preventDefault()
-        saveEdit()
+        saveCurrent()
       }
     }
 
@@ -150,20 +233,25 @@
     <div class="task-page-status"><Spinner /></div>
   {:else if error}
     <div class="task-page-status task-page-error">{error}</div>
-  {:else if task}
+  {:else if task || pageMode === 'edit'}
     <div class="task-page-header">
       <div class="title-section">
-        <h1 class="task-name">{task.name}</h1>
+        {#if task}
+          <h1 class="task-name">{task.name}</h1>
+        {:else}
+          <input class="task-name-input" type="text" bind:value={createName} placeholder="Task name" />
+          {#if nameError}<span class="field-error">{nameError}</span>{/if}
+        {/if}
         {#if pageMode === 'edit'}
           <input class="task-desc-input" type="text" bind:value={editFields!.description} placeholder="Description" />
-        {:else if task.description}
+        {:else if task && task.description}
           <p class="task-desc">{task.description}</p>
         {/if}
       </div>
       <div class="header-actions">
         {#if pageMode === 'edit'}
-          <Button variant="primary" onclick={saveEdit} disabled={submitting}>
-            {#if submitting}<Spinner />{/if} Save
+          <Button variant="primary" onclick={saveCurrent} disabled={submitting}>
+            {#if submitting}<Spinner />{/if} {task ? 'Save' : 'Create'}
           </Button>
           <Button variant="secondary" onclick={cancelEdit}>Cancel</Button>
         {:else}
@@ -187,7 +275,17 @@
       <tbody>
         <tr>
           <th>Board</th>
-          <td>{boardLabel(task.board ?? '')}</td>
+          <td>
+            {#if !task}
+              <select value={createBoard} onchange={onCreateBoardChange}>
+                {#each boards as b (b.name)}
+                  <option value={b.name}>{boardLabel(b.name)}</option>
+                {/each}
+              </select>
+            {:else}
+              {boardLabel(task.board ?? '')}
+            {/if}
+          </td>
         </tr>
 
         <tr>
@@ -195,31 +293,31 @@
           <td>
             {#if pageMode === 'edit'}
               <select bind:value={editFields!.lane}>
-                {#each lanesForBoard(boards, task.board ?? '') as l}
+                {#each lanesForBoard(boards, laneBoard) as l}
                   <option value={l}>{l}</option>
                 {/each}
               </select>
               {#if laneError}<span class="field-error">{laneError}</span>{/if}
             {:else}
-              {task.lane}
+              {task?.lane}
             {/if}
           </td>
         </tr>
 
-        {#if pageMode === 'edit' || task.status}
+        {#if pageMode === 'edit' || task?.status}
           <tr>
             <th>Status</th>
             <td>
               {#if pageMode === 'edit'}
                 <input type="text" bind:value={editFields!.status} />
               {:else}
-                {task.status}
+                {task?.status}
               {/if}
             </td>
           </tr>
         {/if}
 
-        {#if pageMode === 'edit' || task.priority}
+        {#if pageMode === 'edit' || task?.priority}
           <tr>
             <th>Priority</th>
             <td>
@@ -231,66 +329,66 @@
                   <option value="low">low</option>
                 </select>
               {:else}
-                {task.priority}
+                {task?.priority}
               {/if}
             </td>
           </tr>
         {/if}
 
-        {#if pageMode === 'edit' || task.tags}
+        {#if pageMode === 'edit' || task?.tags}
           <tr>
             <th>Tags</th>
             <td>
               {#if pageMode === 'edit'}
                 <input type="text" bind:value={editFields!.tags} placeholder="comma-separated" />
               {:else}
-                {task.tags}
+                {task?.tags}
               {/if}
             </td>
           </tr>
         {/if}
 
-        {#if pageMode === 'edit' || task.assigned_to}
+        {#if pageMode === 'edit' || task?.assigned_to}
           <tr>
             <th>Assigned To</th>
             <td>
               {#if pageMode === 'edit'}
                 <input type="text" bind:value={editFields!.assigned_to} />
               {:else}
-                {task.assigned_to}
+                {task?.assigned_to}
               {/if}
             </td>
           </tr>
         {/if}
 
-        {#if pageMode === 'edit' || task.estimate}
+        {#if pageMode === 'edit' || task?.estimate}
           <tr>
             <th>Estimate</th>
             <td>
               {#if pageMode === 'edit'}
                 <input type="text" bind:value={editFields!.estimate} />
               {:else}
-                {task.estimate}
+                {task?.estimate}
               {/if}
             </td>
           </tr>
         {/if}
 
-        {#if pageMode === 'edit' || task.due_date}
+        {#if pageMode === 'edit' || task?.due_date}
           <tr>
             <th>Due Date</th>
             <td>
               {#if pageMode === 'edit'}
                 <input type="date" bind:value={editFields!.due_date} />
               {:else}
-                {task.due_date}
+                {task?.due_date}
               {/if}
             </td>
           </tr>
         {/if}
 
         {#each META_FIELDS as f}
-          {#if task[f.key]}
+          {#if task && task[f.key]}
             <tr>
               <th>{f.label}</th>
               <td>{task[f.key]}</td>
@@ -348,7 +446,7 @@
         <h3>Body</h3>
         <textarea class="body-edit" bind:value={editFields!.body} rows="10"></textarea>
       </div>
-    {:else if task.body}
+    {:else if task && task.body}
       <div class="body-section">
         <h3>Body</h3>
         <div class="markdown-body">
@@ -405,6 +503,7 @@
     width: 100%;
     max-width: 420px;
   }
+
 
   .header-actions {
     display: flex;
@@ -477,6 +576,7 @@
   }
 
   .task-desc-input,
+  .task-name-input,
   .meta-table input[type="text"],
   .meta-table input[type="date"],
   .meta-table select,
@@ -495,6 +595,12 @@
   .body-edit {
     max-width: none;
     resize: vertical;
+  }
+
+  .task-name-input {
+    font-size: 1.5rem;
+    font-weight: 700;
+    max-width: 420px;
   }
 
   .body-section { display: flex; flex-direction: column; gap: 8px; }

@@ -26,18 +26,18 @@ test('toggles to list view and back to board view', async ({ page }) => {
   await expect(page.locator('.list-view')).not.toBeVisible()
 })
 
-test('new task button opens the create form modal', async ({ page }) => {
+test('new task button opens TaskPage directly in create mode, no modal', async ({ page }) => {
   await page.getByRole('button', { name: '+ New Task' }).click()
-  await expect(page.locator('.modal-overlay')).toBeVisible()
-  await expect(page.locator('form.task-form')).toBeVisible()
-  await expect(page.locator('.modal-title')).toHaveText('New Task')
+  await expect(page.locator('.task-page-overlay')).toBeVisible()
+  await expect(page.locator('.task-page .task-name-input')).toBeVisible()
+  await expect(page.locator('.modal-overlay')).not.toBeVisible()
 })
 
-test('Escape closes the create form', async ({ page }) => {
+test('Escape closes the create-mode task page', async ({ page }) => {
   await page.getByRole('button', { name: '+ New Task' }).click()
-  await expect(page.locator('.modal-overlay')).toBeVisible()
+  await expect(page.locator('.task-page-overlay')).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(page.locator('.modal-overlay')).not.toBeVisible()
+  await expect(page.locator('.task-page-overlay')).not.toBeVisible()
 })
 
 test('Escape closes the task page', async ({ page }) => {

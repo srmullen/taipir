@@ -4,11 +4,12 @@
   import type { Board, Task } from './lib/api'
   import BoardView from './routes/BoardView.svelte'
   import ListView from './routes/ListView.svelte'
-  import { TaskPage, TaskForm, Button } from './lib/components'
+  import { TaskPage, Button } from './lib/components'
+
+  type TaskPageState = { kind: 'view'; name: string } | { kind: 'create' }
 
   let view = $state<'board' | 'list'>('board')
-  let taskPageState = $state<{ name: string; mode: 'view' } | null>(null)
-  let showForm = $state(false)
+  let taskPageState = $state<TaskPageState | null>(null)
   let boards = $state<Board[]>([])
   let currentBoard = $state('')
 
@@ -30,7 +31,7 @@
     } catch {}
 
     const taskParam = getUrlParam('task')
-    if (taskParam) taskPageState = { name: taskParam, mode: 'view' }
+    if (taskParam) taskPageState = { kind: 'view', name: taskParam }
   })
 
   function getUrlParam(key: string): string | null {
@@ -61,7 +62,7 @@
   }
 
   function openTaskView(name: string) {
-    taskPageState = { name, mode: 'view' }
+    taskPageState = { kind: 'view', name }
     syncParamToUrl('task', name, true)
   }
 
@@ -78,23 +79,19 @@
   $effect(() => {
     function onPopState() {
       const taskParam = getUrlParam('task')
-      taskPageState = taskParam ? { name: taskParam, mode: 'view' } : null
+      taskPageState = taskParam ? { kind: 'view', name: taskParam } : null
     }
     window.addEventListener('popstate', onPopState)
     return () => window.removeEventListener('popstate', onPopState)
   })
 
   function openCreate() {
-    showForm = true
+    taskPageState = { kind: 'create' }
   }
 
-  function closeModal() {
-    showForm = false
-  }
-
-  async function onFormSaved(saved: Task) {
-    showForm = false
-    openTaskView(saved.name)
+  async function onTaskCreated(task: Task) {
+    taskPageState = { kind: 'view', name: task.name }
+    syncParamToUrl('task', task.name, true)
     await refresh()
   }
 
@@ -117,8 +114,7 @@
 
   function onKeydown(e: KeyboardEvent) {
     if (e.key === 'Escape') {
-      if (showForm) closeModal()
-      else if (taskPageState) closeTaskPage()
+      if (taskPageState) closeTaskPage()
     }
   }
 </script>
@@ -159,34 +155,19 @@
     <div class="task-page-overlay" onclick={e => { if (e.target === e.currentTarget) closeTaskPage() }}>
       <div class="task-page-panel">
         <TaskPage
-          name={taskPageState.name}
+          name={taskPageState.kind === 'view' ? taskPageState.name : undefined}
+          create={taskPageState.kind === 'create'}
           {boards}
+          {currentBoard}
           onclose={closeTaskPage}
           onnavigate={openTaskView}
           ondelete={onDelete}
+          oncreated={onTaskCreated}
         />
       </div>
     </div>
   {/if}
 </div>
-
-{#if showForm}
-  <!-- svelte-ignore a11y_click_events_have_key_events -->
-  <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="modal-overlay" onclick={e => { if (e.target === e.currentTarget) closeModal() }}>
-    <div class="modal">
-      <h2 class="modal-title">New Task</h2>
-      <TaskForm
-        initial={{}}
-        {boards}
-        {currentBoard}
-        mode="create"
-        onsaved={onFormSaved}
-        oncancel={closeModal}
-      />
-    </div>
-  </div>
-{/if}
 
 <style>
   .app-header {
@@ -277,35 +258,5 @@
     max-height: calc(100% - 20px);
     overflow-y: auto;
     box-shadow: 0 20px 60px rgba(0,0,0,0.2);
-  }
-
-  .modal-overlay {
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.4);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 50;
-  }
-
-  .modal {
-    background: #fff;
-    border-radius: 12px;
-    padding: 24px;
-    width: 560px;
-    max-width: 95vw;
-    max-height: 90vh;
-    overflow-y: auto;
-    box-shadow: 0 20px 60px rgba(0,0,0,0.2);
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-  }
-
-  .modal-title {
-    font-size: 1.1rem;
-    font-weight: 700;
-    color: #111827;
   }
 </style>

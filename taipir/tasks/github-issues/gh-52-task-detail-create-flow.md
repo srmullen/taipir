@@ -1,7 +1,7 @@
 ---
 name: gh-52-task-detail-create-flow
 description: Create flow via TaskPage, retire TaskForm
-lane: todo
+lane: review
 tags: frontend
 created-at: "2026-07-23"
 created-by: Claude

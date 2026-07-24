@@ -1,8 +1,7 @@
 import type { Task, PatchTaskRequest } from './api/types'
 
-// The subset of Task fields editable via a plain-input form (TaskForm's edit
-// mode, TaskPage's edit mode). Excludes `name` (immutable after create) and
-// `board` (immutable via PATCH).
+// The subset of Task fields editable via TaskPage's edit mode. Excludes
+// `name` (immutable after create) and `board` (immutable via PATCH).
 export interface EditableFields {
   lane: string
   description: string
