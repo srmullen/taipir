@@ -1,15 +1,15 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { getBoards, getTask, deleteTask, boardLabel } from './lib/api'
+  import { getBoards, deleteTask, boardLabel } from './lib/api'
   import type { Board, Task } from './lib/api'
   import BoardView from './routes/BoardView.svelte'
   import ListView from './routes/ListView.svelte'
-  import { TaskDetail, TaskForm, Button } from './lib/components'
+  import { TaskPage, Button } from './lib/components'
+
+  type TaskPageState = { kind: 'view'; name: string } | { kind: 'create' }
 
   let view = $state<'board' | 'list'>('board')
-  let selectedTask = $state<Task | null>(null)
-  let editingTask = $state<Task | null>(null)
-  let showForm = $state(false)
+  let taskPageState = $state<TaskPageState | null>(null)
   let boards = $state<Board[]>([])
   let currentBoard = $state('')
 
@@ -19,7 +19,7 @@
   onMount(async () => {
     try {
       boards = await getBoards()
-      const boardParam = new URLSearchParams(window.location.search).get('board')
+      const boardParam = getUrlParam('board')
       // An unrecognized board (renamed/removed since the link was made) is
       // treated as absent — fall back to the default board silently.
       if (boardParam !== null && boards.some(b => b.name === boardParam)) {
@@ -29,13 +29,29 @@
         syncBoardToUrl(currentBoard)
       }
     } catch {}
+
+    const taskParam = getUrlParam('task')
+    if (taskParam) taskPageState = { kind: 'view', name: taskParam }
   })
 
-  function syncBoardToUrl(board: string) {
+  function getUrlParam(key: string): string | null {
+    return new URLSearchParams(window.location.search).get(key)
+  }
+
+  // board/task both round-trip through the URL as `?<key>=<value>`, but
+  // differ in one respect: board switches replace the current history entry
+  // (it's a filter), while opening/closing/navigating a task pushes a new
+  // entry so browser back/forward can step through them.
+  function syncParamToUrl(key: string, value: string | null, push: boolean) {
     const url = new URL(window.location.href)
-    if (board) url.searchParams.set('board', board)
-    else url.searchParams.delete('board')
-    history.replaceState(history.state, '', url)
+    if (value) url.searchParams.set(key, value)
+    else url.searchParams.delete(key)
+    if (push) history.pushState(history.state, '', url)
+    else history.replaceState(history.state, '', url)
+  }
+
+  function syncBoardToUrl(board: string) {
+    syncParamToUrl('board', board || null, false)
   }
 
   function onBoardChange(board: string) {
@@ -45,49 +61,50 @@
     syncBoardToUrl(board)
   }
 
+  function openTaskView(name: string) {
+    taskPageState = { kind: 'view', name }
+    syncParamToUrl('task', name, true)
+  }
+
+  function closeTaskPage() {
+    taskPageState = null
+    syncParamToUrl('task', null, true)
+  }
+
   $effect(() => {
     window.addEventListener('keydown', onKeydown)
     return () => window.removeEventListener('keydown', onKeydown)
   })
 
+  $effect(() => {
+    function onPopState() {
+      const taskParam = getUrlParam('task')
+      taskPageState = taskParam ? { kind: 'view', name: taskParam } : null
+    }
+    window.addEventListener('popstate', onPopState)
+    return () => window.removeEventListener('popstate', onPopState)
+  })
+
   function openCreate() {
-    editingTask = null
-    showForm = true
+    taskPageState = { kind: 'create' }
   }
 
-  function closeModal() {
-    showForm = false
-    editingTask = null
-  }
-
-  async function onFormSaved(saved: Task) {
-    showForm = false
-    editingTask = null
-    selectedTask = saved
+  async function onTaskCreated(task: Task) {
+    taskPageState = { kind: 'view', name: task.name }
+    syncParamToUrl('task', task.name, true)
     await refresh()
-  }
-
-  async function onEdit(task: Task) {
-    editingTask = task
-    showForm = true
   }
 
   async function onDelete(task: Task) {
     try {
       await deleteTask(task.name)
     } catch {}
-    selectedTask = null
+    closeTaskPage()
     await refresh()
   }
 
-  async function onNavigate(name: string) {
-    try {
-      selectedTask = await getTask(name)
-    } catch {}
-  }
-
   function onSelect(task: Task) {
-    selectedTask = task
+    openTaskView(task.name)
   }
 
   async function refresh() {
@@ -97,8 +114,7 @@
 
   function onKeydown(e: KeyboardEvent) {
     if (e.key === 'Escape') {
-      if (showForm) closeModal()
-      else selectedTask = null
+      if (taskPageState) closeTaskPage()
     }
   }
 </script>
@@ -133,39 +149,25 @@
     {/if}
   </div>
 
-  {#if selectedTask}
+  {#if taskPageState}
     <!-- svelte-ignore a11y_click_events_have_key_events -->
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="panel-backdrop" onclick={e => { if (e.target === e.currentTarget) selectedTask = null }}>
-      <aside class="detail-panel">
-        <TaskDetail
-          task={selectedTask}
-          onedit={onEdit}
+    <div class="task-page-overlay" onclick={e => { if (e.target === e.currentTarget) closeTaskPage() }}>
+      <div class="task-page-panel">
+        <TaskPage
+          name={taskPageState.kind === 'view' ? taskPageState.name : undefined}
+          create={taskPageState.kind === 'create'}
+          {boards}
+          {currentBoard}
+          onclose={closeTaskPage}
+          onnavigate={openTaskView}
           ondelete={onDelete}
-          onnavigate={onNavigate}
+          oncreated={onTaskCreated}
         />
-      </aside>
+      </div>
     </div>
   {/if}
 </div>
-
-{#if showForm}
-  <!-- svelte-ignore a11y_click_events_have_key_events -->
-  <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="modal-overlay" onclick={e => { if (e.target === e.currentTarget) closeModal() }}>
-    <div class="modal">
-      <h2 class="modal-title">{editingTask ? 'Edit Task' : 'New Task'}</h2>
-      <TaskForm
-        initial={editingTask ?? {}}
-        {boards}
-        {currentBoard}
-        mode={editingTask ? 'edit' : 'create'}
-        onsaved={onFormSaved}
-        oncancel={closeModal}
-      />
-    </div>
-  </div>
-{/if}
 
 <style>
   .app-header {
@@ -237,52 +239,24 @@
     flex-direction: column;
   }
 
-  .panel-backdrop {
+  .task-page-overlay {
     position: absolute;
     inset: 0;
-    background: rgba(0, 0, 0, 0.15);
+    background: rgba(0, 0, 0, 0.35);
     display: flex;
-    justify-content: flex-end;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 40px 20px;
+    overflow-y: auto;
     z-index: 10;
   }
 
-  .detail-panel {
-    width: 420px;
-    max-width: 90vw;
-    background: #fff;
-    border-left: 1px solid #e5e7eb;
-    height: 100%;
-    overflow-y: auto;
-    box-shadow: -4px 0 16px rgba(0,0,0,0.06);
-  }
-
-  .modal-overlay {
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.4);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 50;
-  }
-
-  .modal {
+  .task-page-panel {
     background: #fff;
     border-radius: 12px;
-    padding: 24px;
-    width: 560px;
-    max-width: 95vw;
-    max-height: 90vh;
+    width: min(900px, 100%);
+    max-height: calc(100% - 20px);
     overflow-y: auto;
     box-shadow: 0 20px 60px rgba(0,0,0,0.2);
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-  }
-
-  .modal-title {
-    font-size: 1.1rem;
-    font-weight: 700;
-    color: #111827;
   }
 </style>

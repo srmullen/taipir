@@ -48,6 +48,26 @@ export const mockTasks: Task[] = [
   },
 ]
 
+// A task exercising all three link fields at once, for TaskPage link-row tests.
+export const mockTasksWithLinks: Task[] = [
+  ...mockTasks,
+  {
+    name: 'task-delta',
+    description: 'Links to alpha/beta/gamma',
+    lane: 'todo',
+    status: 'open',
+    priority: 'medium',
+    assigned_to: '',
+    tags: '',
+    created_at: '2026-01-05',
+    created_by: 'carol',
+    parent: 'task-alpha',
+    depends_on: 'task-beta',
+    related: 'task-gamma',
+    body: '# Task Delta',
+  },
+]
+
 export const mockLanes = ['backlog', 'todo', 'in-progress', 'review', 'done', 'cancelled']
 
 export const mockBoards: Board[] = [

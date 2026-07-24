@@ -262,6 +262,25 @@ func TestHandleGetTask_found(t *testing.T) {
 	}
 }
 
+func TestHandleGetTask_returnsBody(t *testing.T) {
+	srv, dir := newTestServer(t)
+	seedTask(t, srv, dir, &task.Task{Name: "my-task", Lane: "todo", BodyMD: "# Hello\n\nBody text."})
+
+	w := do(t, srv, http.MethodGet, "/api/tasks/my-task", "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", w.Code)
+	}
+	var tr TaskResponse
+	json.Unmarshal(w.Body.Bytes(), &tr)
+	// SQLite doesn't store BodyMD (ADR-0001), so this must come from a
+	// file re-read; Format/Parse round-tripping a body that doesn't
+	// already start with "\n" adds one back as the frontmatter separator
+	// (see pkg/task/task_test.go), hence Contains rather than equality.
+	if !strings.Contains(tr.Body, "# Hello\n\nBody text.") {
+		t.Errorf("body = %q, want it to contain %q", tr.Body, "# Hello\n\nBody text.")
+	}
+}
+
 func TestHandleGetTask_notFound(t *testing.T) {
 	srv, _ := newTestServer(t)
 	w := do(t, srv, http.MethodGet, "/api/tasks/nope", "")

@@ -2,6 +2,8 @@
 
 The skills speak in terms of five canonical triage roles. This file maps those roles to the actual label strings used in this repo's issue tracker.
 
+Taipir has no native labels field, so these are recorded in the comma-separated `tags` frontmatter field on a task (see `issue-tracker.md`). When a task is marked `wontfix`, also move its `lane` to `cancelled` so it drops out of active views.
+
 | Label in mattpocock/skills | Label in our tracker | Meaning                                  |
 | -------------------------- | -------------------- | ----------------------------------------- |
 | `needs-triage`             | `needs-triage`       | Maintainer needs to evaluate this issue  |

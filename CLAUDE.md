@@ -117,11 +117,11 @@ lanes     = ["backlog", "todo", "in-progress", "review", "done", "cancelled"]
 
 ### Issue tracker
 
-Issues live in GitHub Issues (`srmullen/taipir`), managed via the `gh` CLI. External PRs are not a triage surface. See `docs/agents/issue-tracker.md`.
+Work items live as taipir tasks (this repo's own task manager) under `tasks/`, managed via the `taipir` CLI. No PR concept. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
-Default label vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`) — no repo-specific overrides. See `docs/agents/triage-labels.md`.
+Default label vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`), recorded as taipir tags — no repo-specific overrides. See `docs/agents/triage-labels.md`.
 
 ### Domain docs
 
