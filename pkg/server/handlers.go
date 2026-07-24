@@ -90,7 +90,18 @@ func (s *Server) handleGetTask(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, taskToResponse(t))
+
+	// Read the file to recover BodyMD (not stored in SQLite)
+	full, err := task.ParseFile(t.FilePath)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to read task file")
+		return
+	}
+	// Board is derived from file location, not part of frontmatter, so
+	// ParseFile never populates it (see ADR-0001); carry it over from the DB.
+	full.Board = t.Board
+
+	writeJSON(w, http.StatusOK, taskToResponse(full))
 }
 
 func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request) {
