@@ -1,7 +1,7 @@
 ---
 name: gh-50-task-detail-view-mode
 description: TaskPage view mode + ?task= deep-linking
-lane: review
+lane: done
 tags: frontend
 created-at: "2026-07-23"
 created-by: Claude
