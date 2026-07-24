@@ -21,6 +21,18 @@ export function optStr(val: string): string | undefined {
   return val.trim() || undefined
 }
 
+// `parent`/`depends_on`/`related` are comma-separated strings on the wire
+// (CreateTaskRequest/PatchTaskRequest); split/join here is the single
+// boundary between that format and in-memory string[] lists.
+export function splitLinks(val?: string): string[] {
+  if (!val) return []
+  return val.split(',').map(s => s.trim()).filter(Boolean)
+}
+
+export function joinLinks(names: string[]): string {
+  return names.join(', ')
+}
+
 // Diffs `fields` against `initial`, producing a PatchTaskRequest containing
 // only the fields that actually changed.
 export function buildPatch(initial: Partial<Task>, fields: EditableFields): PatchTaskRequest {

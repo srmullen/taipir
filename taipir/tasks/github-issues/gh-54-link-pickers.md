@@ -1,7 +1,7 @@
 ---
 name: gh-54-link-pickers
 description: Parent/Depends On/Related link pickers
-lane: todo
+lane: review
 tags: frontend
 created-at: "2026-07-23"
 created-by: Claude
@@ -25,14 +25,14 @@ Replace the plain comma-separated text inputs for `parent`, `depends-on`, and `r
 
 ## Acceptance criteria
 
-- [ ] Typing into the Parent field shows matching existing task names as suggestions, filtered by substring match
-- [ ] Selecting a Parent suggestion replaces any previously selected parent (single-select)
-- [ ] Depends On and Related accept multiple selections via a chip-style multi-select with autocomplete
-- [ ] Suggestions for all three fields include tasks from every board, not just the current one
-- [ ] The task currently open in `TaskPage` never appears in its own picker suggestions
-- [ ] Saving joins picker selections back into the comma-separated string format the existing API expects, unchanged on the wire
-- [ ] Existing comma-separated values on a task load correctly into the picker as pre-selected chips/value when entering edit mode
-- [ ] Playwright e2e coverage: Parent/Depends On/Related picker filtering, cross-board candidates appearing, self-exclusion, single- vs multi-select behavior, round-trip save of selections as the correct comma-separated payload
+- [x] Typing into the Parent field shows matching existing task names as suggestions, filtered by substring match
+- [x] Selecting a Parent suggestion replaces any previously selected parent (single-select)
+- [x] Depends On and Related accept multiple selections via a chip-style multi-select with autocomplete
+- [x] Suggestions for all three fields include tasks from every board, not just the current one
+- [x] The task currently open in `TaskPage` never appears in its own picker suggestions
+- [x] Saving joins picker selections back into the comma-separated string format the existing API expects, unchanged on the wire
+- [x] Existing comma-separated values on a task load correctly into the picker as pre-selected chips/value when entering edit mode
+- [x] Playwright e2e coverage: Parent/Depends On/Related picker filtering, cross-board candidates appearing, self-exclusion, single- vs multi-select behavior, round-trip save of selections as the correct comma-separated payload
 
 ## Blocked by
 

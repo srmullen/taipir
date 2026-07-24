@@ -1,13 +1,14 @@
 <script lang="ts">
   import { marked } from 'marked'
   import DOMPurify from 'dompurify'
-  import { untrack } from 'svelte'
-  import { getTask, createTask, patchTask, lanesForBoard, boardLabel } from '../api'
+  import { untrack, onMount } from 'svelte'
+  import { getTask, listTasks, createTask, patchTask, lanesForBoard, boardLabel } from '../api'
   import type { Task, Board } from '../api/types'
-  import { buildPatch, optStr, type EditableFields } from '../task-fields'
+  import { buildPatch, optStr, splitLinks, type EditableFields } from '../task-fields'
   import Button from './Button.svelte'
   import Spinner from './Spinner.svelte'
   import MarkdownEditor from './MarkdownEditor.svelte'
+  import LinkPicker from './LinkPicker.svelte'
 
   let { name, boards = [], currentBoard = '', create = false, onclose, onnavigate, ondelete, oncreated }: {
     name?: string
@@ -77,11 +78,6 @@
     return DOMPurify.sanitize(marked.parse(body) as string)
   }
 
-  function splitLinks(val?: string): string[] {
-    if (!val) return []
-    return val.split(',').map(s => s.trim()).filter(Boolean)
-  }
-
   // A task's own name should never appear among its own link fields.
   function otherLinks(val: string | undefined, selfName: string | undefined): string[] {
     return splitLinks(val).filter(n => n !== selfName)
@@ -91,6 +87,17 @@
   let dependsOnLinks = $derived(otherLinks(task?.depends_on, task?.name))
   let relatedLinks = $derived(otherLinks(task?.related, task?.name))
   let laneBoard = $derived(task ? (task.board ?? '') : createBoard)
+
+  // Full task list for the link pickers, fetched once when TaskPage opens
+  // (no filters — cross-board candidates are valid per ADR-0002). The task
+  // currently open never appears in its own picker suggestions. A failed
+  // fetch just leaves the pickers with no suggestions rather than blocking
+  // the rest of the page, which still works off the already-loaded task.
+  let allTasks = $state<Task[]>([])
+  onMount(() => {
+    listTasks().then(ts => { allTasks = ts }).catch(() => {})
+  })
+  let pickerCandidates = $derived(task ? allTasks.filter(t => t.name !== task!.name) : allTasks)
 
   function startEdit() {
     if (!task) return
@@ -408,7 +415,7 @@
             <th>Parent</th>
             <td>
               {#if pageMode === 'edit'}
-                <input type="text" bind:value={editFields!.parent} />
+                <LinkPicker bind:value={editFields!.parent} mode="single" candidates={pickerCandidates} placeholder="Search tasks…" />
               {:else}
                 <button class="link-btn" onclick={() => onnavigate?.(parentLink)}>{parentLink}</button>
               {/if}
@@ -421,7 +428,7 @@
             <th>Depends On</th>
             <td class:link-cell={pageMode !== 'edit'}>
               {#if pageMode === 'edit'}
-                <input type="text" bind:value={editFields!.depends_on} placeholder="comma-separated task names" />
+                <LinkPicker bind:value={editFields!.depends_on} mode="multi" candidates={pickerCandidates} placeholder="Search tasks…" />
               {:else}
                 {#each dependsOnLinks as n}
                   <button class="link-btn" onclick={() => onnavigate?.(n)}>{n}</button>
@@ -436,7 +443,7 @@
             <th>Related</th>
             <td class:link-cell={pageMode !== 'edit'}>
               {#if pageMode === 'edit'}
-                <input type="text" bind:value={editFields!.related} placeholder="comma-separated task names" />
+                <LinkPicker bind:value={editFields!.related} mode="multi" candidates={pickerCandidates} placeholder="Search tasks…" />
               {:else}
                 {#each relatedLinks as n}
                   <button class="link-btn" onclick={() => onnavigate?.(n)}>{n}</button>
