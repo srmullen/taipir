@@ -1,7 +1,7 @@
 ---
 name: gh-49-task-detail-page
 description: Unify view/edit/create with a real Markdown editor and link pickers
-lane: backlog
+lane: done
 tags: frontend,epic
 created-at: "2026-07-23"
 created-by: Claude

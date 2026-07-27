@@ -63,6 +63,8 @@ on why the web UI must be built before the Go binary.
 - How to group stories on a board? Sprints? What is the folder structure? Can a user define their own folder structure (in the config)? Organize command? At what point am I just making an inefficient DB?
 - The board should auto update when a story changes.
 - Taipir should have skills. Could have a taipir slash command to interact with the skills in taipir. Or do taipir skill get copied/symlinked to the relevant location?
+- Should have a command that instructs agents how to use it.
+- How to deal with sprints. Don't want to have all ticket visible on a board at all times.
 
 ## Usage
 
