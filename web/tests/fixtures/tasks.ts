@@ -1,4 +1,4 @@
-import type { Board, Task } from '../../src/lib/api/types'
+import type { Board, Lane, Task } from '../../src/lib/api/types'
 
 export const mockTasks: Task[] = [
   {
@@ -68,7 +68,9 @@ export const mockTasksWithLinks: Task[] = [
   },
 ]
 
-export const mockLanes = ['backlog', 'todo', 'in-progress', 'review', 'done', 'cancelled']
+export const mockLanes: Lane[] = ['backlog', 'todo', 'in-progress', 'review', 'done', 'cancelled'].map(
+  name => ({ name, hidden: false }),
+)
 
 export const mockBoards: Board[] = [
   { name: '', lanes: mockLanes, prefix: 'tasks' },
@@ -76,7 +78,14 @@ export const mockBoards: Board[] = [
 
 export const mockBoardsMulti: Board[] = [
   { name: '', lanes: mockLanes, prefix: 'tasks' },
-  { name: 'proja', lanes: ['triage', 'shipped'], prefix: 'PROJA' },
+  {
+    name: 'proja',
+    lanes: [
+      { name: 'triage', hidden: false },
+      { name: 'shipped', hidden: false },
+    ],
+    prefix: 'PROJA',
+  },
 ]
 
 export const mockTasksMulti: Task[] = [

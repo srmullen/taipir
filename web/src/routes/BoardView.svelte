@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { getBoards, listTasks, patchTask, lanesForBoard } from '../lib/api'
+  import { getBoards, listTasks, patchTask, visibleLanesForBoard } from '../lib/api'
   import type { Task } from '../lib/api'
   import { BoardColumn, Spinner } from '../lib/components'
 
@@ -26,7 +26,7 @@
     loading = true
     error = ''
     try {
-      lanes = lanesForBoard(await getBoards(), forBoard)
+      lanes = visibleLanesForBoard(await getBoards(), forBoard)
       const tasks = await listTasks({ board: forBoard })
       taskMap = groupByLane(lanes, tasks)
     } catch (e: any) {

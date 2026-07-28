@@ -1,12 +1,31 @@
 package server
 
-import "srmullen/taipir/pkg/task"
+import (
+	"srmullen/taipir/pkg/config"
+	"srmullen/taipir/pkg/task"
+)
+
+// laneResponse is the JSON representation of a single lane within a board's
+// lane list for GET /api/boards.
+type laneResponse struct {
+	Name   string `json:"name"`
+	Hidden bool   `json:"hidden"`
+}
 
 // boardResponse is the JSON representation of a single board for GET /api/boards.
 type boardResponse struct {
-	Name   string   `json:"name"`
-	Lanes  []string `json:"lanes"`
-	Prefix string   `json:"prefix"`
+	Name   string         `json:"name"`
+	Lanes  []laneResponse `json:"lanes"`
+	Prefix string         `json:"prefix"`
+}
+
+// lanesToResponse converts a config.Lanes into its JSON representation.
+func lanesToResponse(lanes config.Lanes) []laneResponse {
+	out := make([]laneResponse, len(lanes))
+	for i, l := range lanes {
+		out[i] = laneResponse{Name: l.Name, Hidden: l.Hidden}
+	}
+	return out
 }
 
 // TaskResponse is the JSON representation sent to clients.

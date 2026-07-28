@@ -22,10 +22,10 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleGetBoards(w http.ResponseWriter, r *http.Request) {
 	boards := []boardResponse{
-		{Name: "", Lanes: s.cfg.Lanes, Prefix: filepath.Base(s.cfg.TasksDir)},
+		{Name: "", Lanes: lanesToResponse(s.cfg.Lanes), Prefix: filepath.Base(s.cfg.TasksDir)},
 	}
 	for name, b := range s.cfg.Boards {
-		boards = append(boards, boardResponse{Name: name, Lanes: b.Lanes, Prefix: b.Prefix})
+		boards = append(boards, boardResponse{Name: name, Lanes: lanesToResponse(b.Lanes), Prefix: b.Prefix})
 	}
 	sort.Slice(boards, func(i, j int) bool { return boards[i].Name < boards[j].Name })
 	writeJSON(w, http.StatusOK, boards)
@@ -127,7 +127,7 @@ func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request) {
 	}
 	targetDir := bc.Dir
 
-	if !laneValid(req.Lane, bc.Lanes) {
+	if !laneValid(req.Lane, bc.Lanes.Names()) {
 		writeError(w, http.StatusBadRequest, fmt.Sprintf("lane %q is not configured", req.Lane))
 		return
 	}

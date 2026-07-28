@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { setupApiMocks } from './helpers'
 import { mockBoardsMulti, mockTasksMulti } from './fixtures/tasks'
+import { lanesForBoard } from '../src/lib/api/types'
 
 test.describe('TaskPage — create mode', () => {
   test.beforeEach(async ({ page }) => {
@@ -85,19 +86,20 @@ test.describe('TaskPage — create mode, multiple boards', () => {
     const boardRow = page.locator('.task-page .meta-table tr', { has: page.locator('th', { hasText: 'Board' }) })
     const laneRow = page.locator('.task-page .meta-table tr', { has: page.locator('th', { hasText: 'Lane' }) })
     await expect(boardRow.locator('select')).toHaveValue('proja')
-    await expect(laneRow.locator('select option')).toHaveText(mockBoardsMulti[1].lanes)
+    await expect(laneRow.locator('select option')).toHaveText(lanesForBoard(mockBoardsMulti, 'proja'))
   })
 
   test('changing the board updates the lane options and resets the selected lane', async ({ page }) => {
     await page.getByRole('button', { name: '+ New Task' }).click()
     const boardRow = page.locator('.task-page .meta-table tr', { has: page.locator('th', { hasText: 'Board' }) })
     const laneRow = page.locator('.task-page .meta-table tr', { has: page.locator('th', { hasText: 'Lane' }) })
-    await expect(laneRow.locator('select option')).toHaveText(mockBoardsMulti[0].lanes)
+    await expect(laneRow.locator('select option')).toHaveText(lanesForBoard(mockBoardsMulti, ''))
 
     await boardRow.locator('select').selectOption('proja')
 
-    await expect(laneRow.locator('select option')).toHaveText(mockBoardsMulti[1].lanes)
-    await expect(laneRow.locator('select')).toHaveValue(mockBoardsMulti[1].lanes[0])
+    const projaLanes = lanesForBoard(mockBoardsMulti, 'proja')
+    await expect(laneRow.locator('select option')).toHaveText(projaLanes)
+    await expect(laneRow.locator('select')).toHaveValue(projaLanes[0])
   })
 
   test('submitting includes the selected board', async ({ page }) => {

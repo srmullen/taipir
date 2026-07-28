@@ -38,7 +38,7 @@ func printConfigText(cmd *cobra.Command, cfg *config.Config, resolved config.Res
 	}
 	fmt.Fprintf(out, "%-12s%s\n", "tasks_dir", cfg.TasksDir)
 	fmt.Fprintf(out, "%-12s%s\n", "db_path", cfg.DBPath)
-	fmt.Fprintf(out, "%-12s%s\n", "lanes", strings.Join(cfg.Lanes, ", "))
+	fmt.Fprintf(out, "%-12s%s\n", "lanes", strings.Join(cfg.Lanes.Names(), ", "))
 	return nil
 }
 
@@ -57,6 +57,6 @@ func printConfigJSON(cmd *cobra.Command, cfg *config.Config, resolved config.Res
 		Pointer:  resolved.PointerPath,
 		TasksDir: cfg.TasksDir,
 		DBPath:   cfg.DBPath,
-		Lanes:    cfg.Lanes,
+		Lanes:    cfg.Lanes.Names(),
 	})
 }

@@ -24,6 +24,11 @@ func TestLoad_Defaults(t *testing.T) {
 	if len(cfg.Lanes) != 6 {
 		t.Errorf("Lanes = %v, want 6 default lanes", cfg.Lanes)
 	}
+	for _, l := range cfg.Lanes {
+		if l.Hidden {
+			t.Errorf("Lanes = %v, want every default lane visible for a configless project", cfg.Lanes)
+		}
+	}
 }
 
 func TestLoad_CustomConfig(t *testing.T) {
@@ -47,8 +52,73 @@ lanes = ["idea", "doing", "shipped"]
 	if cfg.DBPath != "data/tasks.db" {
 		t.Errorf("DBPath = %q, want %q", cfg.DBPath, "data/tasks.db")
 	}
-	if len(cfg.Lanes) != 3 || cfg.Lanes[0] != "idea" {
+	if len(cfg.Lanes) != 3 || cfg.Lanes[0].Name != "idea" {
 		t.Errorf("Lanes = %v, want [idea doing shipped]", cfg.Lanes)
+	}
+	for _, l := range cfg.Lanes {
+		if l.Hidden {
+			t.Errorf("Lanes = %v, want every legacy-shape lane not-hidden", cfg.Lanes)
+		}
+	}
+}
+
+func TestLoad_PerLaneShape(t *testing.T) {
+	dir := t.TempDir()
+
+	configContent := `
+lanes = [
+    { name = "backlog", hidden = true },
+    { name = "todo" },
+    { name = "done", hidden = true },
+]
+`
+	os.WriteFile(filepath.Join(dir, "taipir.toml"), []byte(configContent), 0644)
+
+	cfg, err := Load(dir)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+
+	want := Lanes{{Name: "backlog", Hidden: true}, {Name: "todo"}, {Name: "done", Hidden: true}}
+	if len(cfg.Lanes) != len(want) {
+		t.Fatalf("Lanes = %+v, want %+v", cfg.Lanes, want)
+	}
+	for i, l := range want {
+		if cfg.Lanes[i] != l {
+			t.Errorf("Lanes[%d] = %+v, want %+v", i, cfg.Lanes[i], l)
+		}
+	}
+}
+
+func TestLoad_PerLaneShape_PerBoardIndependent(t *testing.T) {
+	dir := t.TempDir()
+
+	configContent := `
+lanes = [
+    { name = "backlog", hidden = true },
+    { name = "todo" },
+]
+
+[boards.proja]
+lanes = [
+    { name = "triage" },
+    { name = "shipped", hidden = true },
+]
+`
+	os.WriteFile(filepath.Join(dir, "taipir.toml"), []byte(configContent), 0644)
+
+	cfg, err := Load(dir)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+
+	if !cfg.Lanes[0].Hidden || cfg.Lanes[1].Hidden {
+		t.Errorf("default board Lanes = %+v, want [backlog(hidden) todo(visible)]", cfg.Lanes)
+	}
+
+	proja := cfg.Boards["proja"].Lanes
+	if len(proja) != 2 || proja[0].Hidden || !proja[1].Hidden {
+		t.Errorf("proja Lanes = %+v, want [triage(visible) shipped(hidden)]", proja)
 	}
 }
 
@@ -161,7 +231,7 @@ prefix = "PROJA"
 	if b.Dir != "proja-tasks" {
 		t.Errorf("Dir = %q, want %q", b.Dir, "proja-tasks")
 	}
-	if len(b.Lanes) != 3 || b.Lanes[0] != "triage" {
+	if len(b.Lanes) != 3 || b.Lanes[0].Name != "triage" {
 		t.Errorf("Lanes = %v, want [triage doing shipped]", b.Lanes)
 	}
 	if b.Prefix != "PROJA" {
@@ -248,14 +318,24 @@ prefix = "PROJA"
 	}
 }
 
+// namedLanes builds a Lanes value from plain names, all not-hidden, for
+// tests that don't care about visibility.
+func namedLanes(names ...string) Lanes {
+	lanes := make(Lanes, len(names))
+	for i, n := range names {
+		lanes[i] = Lane{Name: n}
+	}
+	return lanes
+}
+
 func TestResolve_BoardDirs(t *testing.T) {
 	root := t.TempDir()
 	externDir := t.TempDir()
 	cfg := &Config{
 		TasksDir: "tasks",
 		Boards: map[string]BoardConfig{
-			"proja":  {Dir: "proja", Lanes: []string{"triage"}},
-			"extern": {Dir: externDir, Lanes: []string{"triage"}},
+			"proja":  {Dir: "proja", Lanes: namedLanes("triage")},
+			"extern": {Dir: externDir, Lanes: namedLanes("triage")},
 		},
 	}
 	cfg.Resolve(root)
@@ -273,7 +353,7 @@ func TestBoardForFile(t *testing.T) {
 	cfg := &Config{
 		TasksDir: filepath.Join(root, "tasks"),
 		Boards: map[string]BoardConfig{
-			"proja": {Dir: filepath.Join(root, "tasks", "proja"), Lanes: []string{"triage"}},
+			"proja": {Dir: filepath.Join(root, "tasks", "proja"), Lanes: namedLanes("triage")},
 		},
 	}
 
@@ -296,9 +376,9 @@ func TestBoardForFile(t *testing.T) {
 
 func TestLanesForBoard(t *testing.T) {
 	cfg := &Config{
-		Lanes: []string{"backlog", "todo", "done"},
+		Lanes: namedLanes("backlog", "todo", "done"),
 		Boards: map[string]BoardConfig{
-			"proja": {Lanes: []string{"triage", "doing", "shipped"}},
+			"proja": {Lanes: namedLanes("triage", "doing", "shipped")},
 		},
 	}
 
@@ -313,12 +393,36 @@ func TestLanesForBoard(t *testing.T) {
 	}
 }
 
+func TestLaneDetails_HiddenFlag(t *testing.T) {
+	cfg := &Config{
+		Lanes: Lanes{{Name: "backlog", Hidden: true}, {Name: "todo"}, {Name: "done", Hidden: true}},
+		Boards: map[string]BoardConfig{
+			"proja": {Lanes: Lanes{{Name: "triage"}, {Name: "shipped", Hidden: true}}},
+		},
+	}
+
+	def := cfg.LaneDetails("")
+	if len(def) != 3 || !def[0].Hidden || def[1].Hidden || !def[2].Hidden {
+		t.Errorf("LaneDetails(\"\") = %+v, want backlog and done hidden, todo visible", def)
+	}
+
+	proja := cfg.LaneDetails("proja")
+	if len(proja) != 2 || proja[0].Hidden || !proja[1].Hidden {
+		t.Errorf("LaneDetails(proja) = %+v, want triage visible, shipped hidden", proja)
+	}
+
+	// LanesForBoard keeps returning plain names regardless of hidden flags.
+	if got := cfg.LanesForBoard(""); len(got) != 3 || got[0] != "backlog" || got[2] != "done" {
+		t.Errorf("LanesForBoard(\"\") = %v, want [backlog todo done] unaffected by hidden flags", got)
+	}
+}
+
 func TestResolveBoard(t *testing.T) {
 	cfg := &Config{
 		TasksDir: "/project/tasks",
-		Lanes:    []string{"backlog", "todo", "done"},
+		Lanes:    namedLanes("backlog", "todo", "done"),
 		Boards: map[string]BoardConfig{
-			"proja": {Dir: "/project/tasks/proja", Lanes: []string{"triage"}, Prefix: "PROJA"},
+			"proja": {Dir: "/project/tasks/proja", Lanes: namedLanes("triage"), Prefix: "PROJA"},
 		},
 	}
 

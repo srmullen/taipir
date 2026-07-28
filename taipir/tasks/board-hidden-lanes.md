@@ -2,7 +2,7 @@
 name: board-hidden-lanes
 description: Let boards mark specific lanes as hidden so backlog/done tasks don't clutter the board but stay searchable
 lane: backlog
-tags: ready-for-agent,enhancement
+tags: ready-for-agent, enhancement, prd
 created-at: "2026-07-27"
 created-by: Claude
 ---
@@ -71,6 +71,13 @@ Good tests here assert observable, external behavior — parsed config shape, JS
 - Additional per-lane settings beyond visibility (WIP limits, colors, etc.) — the new per-lane config structure leaves room for these later, but none are being added now.
 - Automatic migration of existing `taipir.toml` files to the new per-lane structure — the legacy flat-string shape keeps working indefinitely; adopting the new shape is manual and optional.
 - Changes to CLI output (`taipir config`, `taipir list`, `taipir show`) to visually flag a lane as hidden — hidden-lane awareness is a web-UI concern for this pass; all CLI commands remain fully functional against hidden lanes regardless.
+
+## Child Issues
+
+This spec was broken into two vertical-slice issues (see `/to-issues`):
+
+1. `board-hidden-lanes-config-columns` — per-lane `hidden` config flag, `GET /api/boards` wire contract, board view filters columns to visible lanes only, plus regression guarantees for existing lane consumers (`execute`/`build`/`config`/`create`). Not blocked.
+2. `board-hidden-lanes-ux` — hidden lanes stay editable (task detail lane selector), filterable (list view dropdown), and discoverable (board-side count + link into a pre-scoped list view). Blocked by `board-hidden-lanes-config-columns`.
 
 ## Further Notes
 

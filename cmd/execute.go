@@ -44,7 +44,7 @@ func newExecuteCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			completedLanes := completedLaneSet(cfg.Lanes)
+			completedLanes := completedLaneSet(cfg.Lanes.Names())
 			for _, b := range blockers {
 				if !completedLanes[b.Lane] {
 					return fmt.Errorf("task %q is blocked by %q (lane: %s)", name, b.Name, b.Lane)
@@ -52,7 +52,7 @@ func newExecuteCmd() *cobra.Command {
 			}
 
 			// Move to in-progress
-			inProgressLane := cfg.Lanes[2] // third lane by convention
+			inProgressLane := cfg.Lanes[2].Name // third lane by convention
 			t.Lane = inProgressLane
 			if err := writeAndSync(t, st); err != nil {
 				return fmt.Errorf("moving task to in-progress: %w", err)
@@ -91,8 +91,8 @@ func buildExecutor(execType string, cfg *config.Config, st store.Store) (executo
 		ec := cfg.Executors[execType] // zero value if absent
 		return &executor.LocalExecutor{
 			ScriptDir:   ec.ScriptDir,
-			DoneLane:    resolveDoneLane(cfg.Lanes),
-			BlockedLane: cfg.Lanes[1], // second lane = todo / ready
+			DoneLane:    resolveDoneLane(cfg.Lanes.Names()),
+			BlockedLane: cfg.Lanes[1].Name, // second lane = todo / ready
 			WriteTask: func(t *task.Task) error {
 				return writeAndSync(t, st)
 			},

@@ -1,11 +1,20 @@
+export interface Lane {
+  name: string
+  hidden: boolean
+}
+
 export interface Board {
   name: string
-  lanes: string[]
+  lanes: Lane[]
   prefix: string
 }
 
 export function lanesForBoard(boards: Board[], board: string): string[] {
-  return boards.find(b => b.name === board)?.lanes ?? []
+  return boards.find(b => b.name === board)?.lanes.map(l => l.name) ?? []
+}
+
+export function visibleLanesForBoard(boards: Board[], board: string): string[] {
+  return boards.find(b => b.name === board)?.lanes.filter(l => !l.hidden).map(l => l.name) ?? []
 }
 
 export function boardLabel(name: string): string {

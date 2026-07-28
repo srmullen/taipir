@@ -50,7 +50,7 @@ func newCreateCmd() *cobra.Command {
 			if !ok {
 				return fmt.Errorf("board %q is not configured", board)
 			}
-			targetDir, lanes := bc.Dir, bc.Lanes
+			targetDir, lanes := bc.Dir, bc.Lanes.Names()
 
 			if board != "" && name == "" {
 				name, err = task.SuggestName(targetDir, bc.Prefix)

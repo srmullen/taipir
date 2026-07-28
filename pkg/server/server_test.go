@@ -48,9 +48,9 @@ func newTestServerWithBoard(t *testing.T) (srv *Server, dir string, boardDir str
 	cfg := &config.Config{
 		TasksDir: dir,
 		DBPath:   ":memory:",
-		Lanes:    config.DefaultLanes,
+		Lanes:    config.Lanes{{Name: "backlog", Hidden: true}, {Name: "todo"}, {Name: "done"}},
 		Boards: map[string]config.BoardConfig{
-			"proja": {Dir: boardDir, Lanes: []string{"triage", "shipped"}, Prefix: "PROJA"},
+			"proja": {Dir: boardDir, Lanes: config.Lanes{{Name: "triage"}, {Name: "shipped", Hidden: true}}, Prefix: "PROJA"},
 		},
 	}
 	return New(cfg, s), dir, boardDir
@@ -148,15 +148,15 @@ func TestHandleGetBoards_includesNamedBoard(t *testing.T) {
 	if !ok {
 		t.Fatal("expected default board entry with name \"\"")
 	}
-	if len(def.Lanes) == 0 {
-		t.Error("expected non-empty lanes for default board")
+	if want := []laneResponse{{Name: "backlog", Hidden: true}, {Name: "todo"}, {Name: "done"}}; !reflect.DeepEqual(def.Lanes, want) {
+		t.Errorf("default board Lanes = %v, want %v", def.Lanes, want)
 	}
 
 	proja, ok := byName["proja"]
 	if !ok {
 		t.Fatal("expected \"proja\" board entry")
 	}
-	if want := []string{"triage", "shipped"}; !reflect.DeepEqual(proja.Lanes, want) {
+	if want := []laneResponse{{Name: "triage"}, {Name: "shipped", Hidden: true}}; !reflect.DeepEqual(proja.Lanes, want) {
 		t.Errorf("proja.Lanes = %v, want %v", proja.Lanes, want)
 	}
 	if proja.Prefix != "PROJA" {
