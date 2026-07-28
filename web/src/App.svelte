@@ -78,6 +78,18 @@
   })
 
   $effect(() => {
+    if (taskPageState?.kind === 'create') {
+      document.title = 'New Task – Taipir'
+    } else if (taskPageState?.kind === 'view') {
+      document.title = `${taskPageState.name} – Taipir`
+    } else if (view === 'list') {
+      document.title = `${boardLabel(currentBoard)} List – Taipir`
+    } else {
+      document.title = `${boardLabel(currentBoard)} – Taipir`
+    }
+  })
+
+  $effect(() => {
     function onPopState() {
       const taskParam = getUrlParam('task')
       taskPageState = taskParam ? { kind: 'view', name: taskParam } : null

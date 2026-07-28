@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="32" height="32">
+  <g fill="#2563eb">
+    <!-- legs -->
+    <rect x="27" y="68" width="8" height="16" rx="3"/>
+    <rect x="40" y="70" width="8" height="14" rx="3"/>
+    <rect x="60" y="70" width="8" height="14" rx="3"/>
+    <rect x="72" y="68" width="8" height="16" rx="3"/>
+    <!-- tail -->
+    <ellipse cx="18" cy="55" rx="5" ry="4"/>
+    <!-- body -->
+    <ellipse cx="48" cy="55" rx="32" ry="20"/>
+    <!-- head -->
+    <ellipse cx="78" cy="45" rx="15" ry="13"/>
+    <!-- ear -->
+    <ellipse cx="70" cy="32" rx="5" ry="7" transform="rotate(-20 70 32)"/>
+    <!-- trunk -->
+    <path d="M 90 48 Q 98 50 97 60 Q 96 68 91 68 Q 87 68 87 62 L 87 50 Z"/>
+  </g>
+  <circle cx="83" cy="42" r="2" fill="#fff"/>
+</svg>

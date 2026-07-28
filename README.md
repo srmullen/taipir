@@ -54,17 +54,15 @@ on why the web UI must be built before the Go binary.
 - Taipir should be able to move tasks between columns with a command. When the task is moved it should be able to kick off a relevant process to execute the task.
    - That should mean turning execute-task into a script/command rather than a skill.
 
-- When creating a new task, depends on should be a searchable list of other tasks.
 - Status field should have options (maybe other statuses that have already been used)
 - Users / Agents that can be assigned to.
-- Task details page (create/edit on this page)
-- Taipir actions are costing a lot to run on github. Consider reducing usage
 - Would a vector database be useful for holding info about the files?
 - How to group stories on a board? Sprints? What is the folder structure? Can a user define their own folder structure (in the config)? Organize command? At what point am I just making an inefficient DB?
-- The board should auto update when a story changes.
 - Taipir should have skills. Could have a taipir slash command to interact with the skills in taipir. Or do taipir skill get copied/symlinked to the relevant location?
+- The board should auto update when a story changes.
 - Should have a command that instructs agents how to use it.
-- How to deal with sprints. Don't want to have all ticket visible on a board at all times.
+- Board should be a question asked with `taipir create` wizard.
+- Need to be able to filter by tags on the board and list pages
 
 ## Usage
 
