@@ -12,6 +12,7 @@
   let taskPageState = $state<TaskPageState | null>(null)
   let boards = $state<Board[]>([])
   let currentBoard = $state('')
+  let listLaneFilter = $state('')
 
   let boardRef = $state<BoardView>(null!)
   let listRef = $state<ListView>(null!)
@@ -107,6 +108,13 @@
     openTaskView(task.name)
   }
 
+  // From the board view's hidden-lane count: opens List view already
+  // scoped to the current board and that specific lane.
+  function onHiddenLaneClick(lane: string) {
+    listLaneFilter = lane
+    view = 'list'
+  }
+
   async function refresh() {
     if (view === 'board' && boardRef) await boardRef.refresh()
     if (view === 'list' && listRef) await listRef.refresh()
@@ -135,7 +143,7 @@
   {/if}
   <div class="view-toggle">
     <button class:active={view === 'board'} onclick={() => { view = 'board'; refresh() }}>Board</button>
-    <button class:active={view === 'list'}  onclick={() => { view = 'list';  refresh() }}>List</button>
+    <button class:active={view === 'list'}  onclick={() => { view = 'list'; listLaneFilter = ''; refresh() }}>List</button>
   </div>
   <Button variant="primary" onclick={openCreate}>+ New Task</Button>
 </header>
@@ -143,9 +151,15 @@
 <div class="app-body">
   <div class="main-content">
     {#if view === 'board'}
-      <BoardView bind:this={boardRef} board={currentBoard} onselect={onSelect} />
+      <BoardView bind:this={boardRef} board={currentBoard} onselect={onSelect} onhiddenlaneclick={onHiddenLaneClick} />
     {:else}
-      <ListView bind:this={listRef} board={currentBoard} onselect={onSelect} onboardchange={onBoardChange} />
+      <ListView
+        bind:this={listRef}
+        board={currentBoard}
+        lane={listLaneFilter}
+        onselect={onSelect}
+        onboardchange={onBoardChange}
+      />
     {/if}
   </div>
 

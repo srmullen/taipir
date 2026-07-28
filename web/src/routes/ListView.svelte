@@ -8,12 +8,17 @@
 
   let {
     board = '',
+    lane = '',
     onselect,
     onboardchange,
-  }: { board?: string; onselect?: (task: Task) => void; onboardchange?: (board: string) => void } = $props()
+  }: {
+    board?: string
+    lane?: string
+    onselect?: (task: Task) => void
+    onboardchange?: (board: string) => void
+  } = $props()
 
   let tasks = $state<Task[]>([])
-  let lanes = $state<string[]>([])
   let boards = $state<Board[]>([])
   let loading = $state(true)
   let error = $state('')
@@ -23,7 +28,8 @@
   // filter thereafter, independent of the app-level board switcher.
   let boardFilter = $state(untrack(() => board))
 
-  let laneFilter     = $state('')
+  // Seeded once the same way, e.g. from a board-view hidden-lane count link.
+  let laneFilter     = $state(untrack(() => lane))
   let statusFilter   = $state('')
   let assignedFilter = $state('')
   let priorityFilter = $state('')
@@ -32,6 +38,10 @@
   let sortAsc = $state(false)
 
   let debounceTimer = $state<ReturnType<typeof setTimeout> | undefined>(undefined)
+
+  // "All boards" has no single lane set of its own — falls back to the
+  // default board's lanes, matching the dropdown's pre-existing behavior.
+  let lanes = $derived(lanesForBoard(boards, boardFilter === ALL_BOARDS ? '' : boardFilter))
 
   let sorted = $derived([...tasks].sort((a, b) => {
     const av = a[sortCol] ?? ''
@@ -44,7 +54,6 @@
   onMount(async () => {
     try {
       boards = await getBoards()
-      lanes = lanesForBoard(boards, '')
     } catch {}
     await fetchTasks()
   })
@@ -119,7 +128,7 @@
       </select>
     {/if}
 
-    <select bind:value={laneFilter} onchange={fetchTasks}>
+    <select class="lane-filter" aria-label="Filter by lane" bind:value={laneFilter} onchange={fetchTasks}>
       <option value="">All lanes</option>
       {#each lanes as lane}
         <option value={lane}>{lane}</option>

@@ -8,7 +8,9 @@ interface MockOptions {
 }
 
 export async function setupApiMocks(page: Page, opts: MockOptions = {}) {
-  const tasks = opts.tasks ?? mockTasks
+  // A mutable per-test copy: PATCH/PUT persist into it so a subsequent GET
+  // (e.g. a board refetch after editing a task's lane) reflects the change.
+  const tasks = [...(opts.tasks ?? mockTasks)]
   const boards = opts.boards ?? mockBoards
 
   await page.route(/\/api\//, async route => {
@@ -75,11 +77,14 @@ export async function setupApiMocks(page: Page, opts: MockOptions = {}) {
         return route.fulfill({ status: 204 })
       }
       if (method === 'PATCH' || method === 'PUT') {
-        const task = tasks.find(t => t.name === name) ?? tasks[0]
+        const idx = tasks.findIndex(t => t.name === name)
+        const body = JSON.parse(route.request().postData() ?? '{}')
+        const merged = { ...(idx !== -1 ? tasks[idx] : tasks[0]), ...body }
+        if (idx !== -1) tasks[idx] = merged
         return route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify(task),
+          body: JSON.stringify(merged),
         })
       }
     }

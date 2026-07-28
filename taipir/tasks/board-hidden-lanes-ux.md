@@ -1,7 +1,7 @@
 ---
 name: board-hidden-lanes-ux
 description: Hidden lanes stay editable, filterable, and discoverable off the board
-lane: backlog
+lane: done
 tags: ready-for-agent,enhancement
 created-at: "2026-07-27"
 created-by: Claude
@@ -23,13 +23,13 @@ The board view gains a small discoverability element near the board (e.g. "Backl
 
 ## Acceptance criteria
 
-- [ ] The task detail page's lane selector lists every lane configured for the task's board, hidden or not.
-- [ ] The list view's lane filter dropdown lists every lane configured for the board, hidden or not, and selecting a hidden lane correctly filters to just its tasks.
-- [ ] Changing a task's lane to a hidden lane via the task detail page succeeds, and the task no longer appears in any board column.
-- [ ] Changing a task's lane from a hidden lane back to a visible lane via the task detail page succeeds, and the task reappears in the correct board column.
-- [ ] The board view shows a count for each hidden lane that currently has at least one task, and shows nothing for a hidden lane with zero tasks.
-- [ ] Hidden-lane counts are scoped to the board currently being viewed and do not include another board's tasks.
-- [ ] Clicking a hidden-lane count opens the list view pre-filtered to the correct board and lane.
+- [x] The task detail page's lane selector lists every lane configured for the task's board, hidden or not.
+- [x] The list view's lane filter dropdown lists every lane configured for the board, hidden or not, and selecting a hidden lane correctly filters to just its tasks.
+- [x] Changing a task's lane to a hidden lane via the task detail page succeeds, and the task no longer appears in any board column.
+- [x] Changing a task's lane from a hidden lane back to a visible lane via the task detail page succeeds, and the task reappears in the correct board column.
+- [x] The board view shows a count for each hidden lane that currently has at least one task, and shows nothing for a hidden lane with zero tasks.
+- [x] Hidden-lane counts are scoped to the board currently being viewed and do not include another board's tasks.
+- [x] Clicking a hidden-lane count opens the list view pre-filtered to the correct board and lane.
 
 ## Blocked by
 

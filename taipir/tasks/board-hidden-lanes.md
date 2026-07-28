@@ -1,7 +1,7 @@
 ---
 name: board-hidden-lanes
 description: Let boards mark specific lanes as hidden so backlog/done tasks don't clutter the board but stay searchable
-lane: backlog
+lane: done
 tags: ready-for-agent, enhancement, prd
 created-at: "2026-07-27"
 created-by: Claude

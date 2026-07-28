@@ -1,15 +1,29 @@
 <script lang="ts">
-  import { getBoards, listTasks, patchTask, visibleLanesForBoard } from '../lib/api'
+  import { getBoards, listTasks, patchTask, visibleLanesForBoard, hiddenLanesForBoard } from '../lib/api'
   import type { Task } from '../lib/api'
   import { BoardColumn, Spinner } from '../lib/components'
 
-  let { board = '', onselect }: { board?: string; onselect?: (task: Task) => void } = $props()
+  let { board = '', onselect, onhiddenlaneclick }: {
+    board?: string
+    onselect?: (task: Task) => void
+    onhiddenlaneclick?: (lane: string) => void
+  } = $props()
 
   let lanes = $state<string[]>([])
+  let hiddenLanes = $state<string[]>([])
   let taskMap = $state(new Map<string, Task[]>())
   let loading = $state(true)
   let error = $state('')
   let toast = $state('')
+
+  // Hidden lanes with at least one task, in board-configured order — derived
+  // from the same taskMap the columns render from (groupByLane keys every
+  // lane a task actually belongs to, visible or not), so no extra fetch.
+  let hiddenLaneCounts = $derived(
+    hiddenLanes
+      .map(lane => ({ lane, count: (taskMap.get(lane) ?? []).length }))
+      .filter(({ count }) => count > 0),
+  )
 
   // Reads `board` synchronously (before the first await) so changing the
   // prop re-triggers this effect and refetches scoped to the new board.
@@ -26,7 +40,9 @@
     loading = true
     error = ''
     try {
-      lanes = visibleLanesForBoard(await getBoards(), forBoard)
+      const boards = await getBoards()
+      lanes = visibleLanesForBoard(boards, forBoard)
+      hiddenLanes = hiddenLanesForBoard(boards, forBoard)
       const tasks = await listTasks({ board: forBoard })
       taskMap = groupByLane(lanes, tasks)
     } catch (e: any) {
@@ -108,6 +124,18 @@
         />
       {/each}
     </div>
+
+    {#if hiddenLaneCounts.length}
+      <div class="hidden-lanes">
+        {#each hiddenLaneCounts as { lane, count }, i (lane)}
+          {#if i > 0}<span class="hidden-lanes-sep">·</span>{/if}
+          <button
+            class="hidden-lane-link"
+            onclick={() => onhiddenlaneclick?.(lane)}
+          >{lane} ({count})</button>
+        {/each}
+      </div>
+    {/if}
   {/if}
 </div>
 
@@ -140,6 +168,28 @@
     border-radius: 6px;
     font-size: 0.875rem;
   }
+
+  .hidden-lanes {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+    font-size: 0.8rem;
+    color: #6b7280;
+  }
+
+  .hidden-lanes-sep { color: #d1d5db; }
+
+  .hidden-lane-link {
+    background: none;
+    border: none;
+    padding: 0;
+    color: #2563eb;
+    font-size: inherit;
+    cursor: pointer;
+    text-decoration: underline;
+  }
+  .hidden-lane-link:hover { color: #1d4ed8; }
 
   .toast {
     position: fixed;
