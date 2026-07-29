@@ -1,7 +1,7 @@
 ---
 name: cli-execute-command-docker
 description: Add DockerExecutor backend that runs tasks inside a Docker container.
-lane: backlog
+lane: cancelled
 tags: epic, cli
 created-at: "2026-02-24"
 created-by: Claude

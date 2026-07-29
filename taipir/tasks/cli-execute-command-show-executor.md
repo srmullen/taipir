@@ -1,7 +1,7 @@
 ---
 name: cli-execute-command-show-executor
 description: Display the executor field in taipir show and taipir list output.
-lane: backlog
+lane: cancelled
 tags: cli
 created-at: "2026-02-24"
 created-by: Claude

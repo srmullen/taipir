@@ -59,10 +59,11 @@ on why the web UI must be built before the Go binary.
 - Would a vector database be useful for holding info about the files?
 - How to group stories on a board? Sprints? What is the folder structure? Can a user define their own folder structure (in the config)? Organize command? At what point am I just making an inefficient DB?
 - Taipir should have skills. Could have a taipir slash command to interact with the skills in taipir. Or do taipir skill get copied/symlinked to the relevant location?
-- The board should auto update when a story changes.
 - Should have a command that instructs agents how to use it.
+- The board should auto update when a story changes.
 - Board should be a question asked with `taipir create` wizard.
 - Need to be able to filter by tags on the board and list pages
+- Changes to taipir config should reflect without needing to restart the server
 
 ## Usage
 

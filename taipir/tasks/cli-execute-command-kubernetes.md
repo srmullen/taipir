@@ -1,7 +1,7 @@
 ---
 name: cli-execute-command-kubernetes
 description: Add KubernetesExecutor backend that runs tasks as Kubernetes Jobs.
-lane: backlog
+lane: cancelled
 tags: epic, cli
 created-at: "2026-02-24"
 created-by: Claude

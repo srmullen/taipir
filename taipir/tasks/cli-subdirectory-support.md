@@ -1,7 +1,7 @@
 ---
 name: cli-subdirectory-support
 description: Support running taipir commands from any subdirectory of the project
-lane: backlog
+lane: cancelled
 tags: enhancement
 created-at: "2026-02-24"
 created-by: Claude
