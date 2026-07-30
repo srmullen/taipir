@@ -64,6 +64,7 @@ on why the web UI must be built before the Go binary.
 - Board should be a question asked with `taipir create` wizard.
 - Need to be able to filter by tags on the board and list pages
 - Changes to taipir config should reflect without needing to restart the server
+- Every story should get an id. Should be same as the default name of a task if not name is provided. Tasks can be referenced by their id, which will be more wieldy the the title.
 
 ## Usage
 

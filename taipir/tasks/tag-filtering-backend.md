@@ -1,7 +1,7 @@
 ---
 name: tag-filtering-backend
 description: Extend Go tag filter matching from single-value exact match to OR-match across multiple tags
-lane: backlog
+lane: todo
 tags: ready-for-agent,enhancement
 created-at: "2026-07-28"
 created-by: Claude

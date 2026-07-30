@@ -1,7 +1,7 @@
 ---
 name: tag-filtering
 description: 'PRD: tag filtering on board and list views'
-lane: backlog
+lane: todo
 tags: ready-for-agent,enhancement,prd
 created-at: "2026-07-28"
 created-by: Claude
