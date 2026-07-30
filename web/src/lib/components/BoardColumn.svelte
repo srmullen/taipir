@@ -2,11 +2,13 @@
   import type { Task } from '../api/types'
   import TaskCard from './TaskCard.svelte'
 
-  let { lane, tasks, oncardclick, oncardmove }: {
+  let { lane, tasks, oncardclick, oncardmove, ondragstart, ondragend }: {
     lane: string
     tasks: Task[]
     oncardclick?: (task: Task) => void
     oncardmove?: (payload: { task: Task; toLane: string }) => void
+    ondragstart?: () => void
+    ondragend?: () => void
   } = $props()
 
   let dragOver = $state(false)
@@ -14,6 +16,7 @@
   function onDragStart(e: DragEvent, task: Task) {
     e.dataTransfer?.setData('text/plain', task.name)
     e.dataTransfer?.setData('application/taipir-task', JSON.stringify(task))
+    ondragstart?.()
   }
 
   function onDragOver(e: DragEvent) {
@@ -54,6 +57,7 @@
         role="listitem"
         draggable="true"
         ondragstart={e => onDragStart(e, task)}
+        ondragend={() => ondragend?.()}
       >
         <TaskCard {task} onClick={() => oncardclick?.(task)} />
       </div>

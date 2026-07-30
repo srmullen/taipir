@@ -2,6 +2,7 @@
   import { getBoards, listTasks, patchTask, visibleLanesForBoard, hiddenLanesForBoard } from '../lib/api'
   import type { Task } from '../lib/api'
   import { BoardColumn, Spinner } from '../lib/components'
+  import { startPolling } from '../lib/poll'
 
   let { board = '', onselect, onhiddenlaneclick }: {
     board?: string
@@ -15,6 +16,7 @@
   let loading = $state(true)
   let error = $state('')
   let toast = $state('')
+  let isDragging = $state(false)
 
   // Hidden lanes with at least one task, in board-configured order — derived
   // from the same taskMap the columns render from (groupByLane keys every
@@ -31,24 +33,38 @@
     fetchAll()
   })
 
+  // Set up once on mount (doesn't read `board` synchronously, so it isn't
+  // torn down/rebuilt on board switches — each tick just reads whatever
+  // `board` is current via fetchAll's own closure).
+  $effect(() => startPolling(() => fetchAll({ silent: true }), () => isDragging))
+
   export async function refresh() {
     await fetchAll()
   }
 
-  async function fetchAll() {
+  async function fetchAll(opts: { silent?: boolean } = {}) {
+    const silent = opts.silent ?? false
     const forBoard = board
-    loading = true
-    error = ''
+    if (!silent) {
+      loading = true
+      error = ''
+    }
     try {
       const boards = await getBoards()
-      lanes = visibleLanesForBoard(boards, forBoard)
-      hiddenLanes = hiddenLanesForBoard(boards, forBoard)
+      const newLanes = visibleLanesForBoard(boards, forBoard)
+      const newHidden = hiddenLanesForBoard(boards, forBoard)
       const tasks = await listTasks({ board: forBoard })
-      taskMap = groupByLane(lanes, tasks)
+      // The board prop may have moved on while this was in flight (a
+      // switch, or a slower poll tick overtaken by a newer one) — a stale
+      // response landing now would clobber the correct, already-loaded data.
+      if (forBoard !== board) return
+      lanes = newLanes
+      hiddenLanes = newHidden
+      taskMap = groupByLane(newLanes, tasks)
     } catch (e: any) {
-      error = e.message ?? 'Failed to load board'
+      if (!silent) error = e.message ?? 'Failed to load board'
     } finally {
-      loading = false
+      if (!silent) loading = false
     }
   }
 
@@ -121,6 +137,8 @@
           tasks={taskMap.get(lane) ?? []}
           oncardclick={task => onselect?.(task)}
           oncardmove={e => handleCardMove(e.task, e.toLane)}
+          ondragstart={() => (isDragging = true)}
+          ondragend={() => (isDragging = false)}
         />
       {/each}
     </div>

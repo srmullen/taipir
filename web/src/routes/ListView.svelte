@@ -3,6 +3,7 @@
   import { getBoards, listTasks, lanesForBoard, boardLabel } from '../lib/api'
   import type { Board, Task, TaskListFilters } from '../lib/api'
   import { Spinner } from '../lib/components'
+  import { startPolling } from '../lib/poll'
 
   const ALL_BOARDS = '__all__'
 
@@ -58,25 +59,43 @@
     await fetchTasks()
   })
 
+  // Silent background polling: set up once on mount, independent of onMount
+  // above (a Svelte onMount only treats a *synchronously* returned function
+  // as cleanup — the async callback above always returns a Promise instead).
+  $effect(() => startPolling(() => fetchTasks({ silent: true })))
+
   export async function refresh() {
     await fetchTasks()
   }
 
-  async function fetchTasks() {
-    loading = true
-    error = ''
+  function currentFilters(): TaskListFilters {
+    const filters: TaskListFilters = {}
+    if (laneFilter)     filters.lane     = laneFilter
+    if (statusFilter)   filters.status   = statusFilter
+    if (assignedFilter) filters.assigned = assignedFilter
+    if (priorityFilter) filters.priority = priorityFilter
+    if (boardFilter !== ALL_BOARDS) filters.board = boardFilter
+    return filters
+  }
+
+  async function fetchTasks(opts: { silent?: boolean } = {}) {
+    const silent = opts.silent ?? false
+    const filters = currentFilters()
+    if (!silent) {
+      loading = true
+      error = ''
+    }
     try {
-      const filters: TaskListFilters = {}
-      if (laneFilter)     filters.lane     = laneFilter
-      if (statusFilter)   filters.status   = statusFilter
-      if (assignedFilter) filters.assigned = assignedFilter
-      if (priorityFilter) filters.priority = priorityFilter
-      if (boardFilter !== ALL_BOARDS) filters.board = boardFilter
-      tasks = await listTasks(filters)
+      const result = await listTasks(filters)
+      // The active filters may have moved on while this was in flight (a
+      // newer explicit fetch, or a slower poll tick overtaken by a newer
+      // one) — a stale response landing now would clobber correct results.
+      if (JSON.stringify(filters) !== JSON.stringify(currentFilters())) return
+      tasks = result
     } catch (e: any) {
-      error = e.message ?? 'Failed to load tasks'
+      if (!silent) error = e.message ?? 'Failed to load tasks'
     } finally {
-      loading = false
+      if (!silent) loading = false
     }
   }
 
@@ -128,14 +147,14 @@
       </select>
     {/if}
 
-    <select class="lane-filter" aria-label="Filter by lane" bind:value={laneFilter} onchange={fetchTasks}>
+    <select class="lane-filter" aria-label="Filter by lane" bind:value={laneFilter} onchange={() => fetchTasks()}>
       <option value="">All lanes</option>
       {#each lanes as lane}
         <option value={lane}>{lane}</option>
       {/each}
     </select>
 
-    <select bind:value={priorityFilter} onchange={fetchTasks}>
+    <select bind:value={priorityFilter} onchange={() => fetchTasks()}>
       <option value="">All priorities</option>
       <option value="high">high</option>
       <option value="medium">medium</option>

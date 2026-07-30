@@ -1,7 +1,7 @@
 ---
 name: auto-refresh-board-list
 description: Board and list views silently poll for changes and auto-refresh
-lane: todo
+lane: done
 tags: ready-for-agent,enhancement
 created-at: "2026-07-28"
 created-by: Claude
@@ -19,12 +19,12 @@ See docs/adr/0015-board-list-auto-refresh.md for the full rationale and rejected
 
 ## Acceptance criteria
 
-- [ ] BoardView polls GET /api/tasks every 5s and silently updates its columns without showing the loading spinner
-- [ ] ListView polls GET /api/tasks every 5s and silently updates its table without showing the loading spinner
-- [ ] Polling pauses when the tab is hidden and resumes with an immediate refetch when the tab becomes visible again
-- [ ] BoardView polling pauses during an active card drag and resumes after drop
-- [ ] TaskPage (task detail/edit overlay) does not participate in polling
-- [ ] Existing initial-load and explicit-action (board switch, view toggle) spinner behavior is unchanged
+- [x] BoardView polls GET /api/tasks every 5s and silently updates its columns without showing the loading spinner
+- [x] ListView polls GET /api/tasks every 5s and silently updates its table without showing the loading spinner
+- [x] Polling pauses when the tab is hidden and resumes with an immediate refetch when the tab becomes visible again
+- [x] BoardView polling pauses during an active card drag and resumes after drop
+- [x] TaskPage (task detail/edit overlay) does not participate in polling
+- [x] Existing initial-load and explicit-action (board switch, view toggle) spinner behavior is unchanged
 
 ## Blocked by
 
