@@ -24,10 +24,7 @@ func TestCreateCmd_NoBuild(t *testing.T) {
 }
 
 func TestCreateCmd_WithFlags(t *testing.T) {
-	dir := t.TempDir()
-	dbPath := filepath.Join(dir, "test.db")
-
-	initDB(t, dir, dbPath)
+	dir, dbPath := createIsolatedTasksDir(t)
 
 	stdout, stderr, err := executeCommand([]string{
 		"create",
@@ -62,10 +59,7 @@ func TestCreateCmd_WithFlags(t *testing.T) {
 }
 
 func TestCreateCmd_CreatedByDefault(t *testing.T) {
-	dir := t.TempDir()
-	dbPath := filepath.Join(dir, "test.db")
-
-	initDB(t, dir, dbPath)
+	dir, dbPath := createIsolatedTasksDir(t)
 
 	_, stderr, err := executeCommand([]string{
 		"create",
@@ -89,10 +83,7 @@ func TestCreateCmd_CreatedByDefault(t *testing.T) {
 }
 
 func TestCreateCmd_LaneSelection(t *testing.T) {
-	dir := t.TempDir()
-	dbPath := filepath.Join(dir, "test.db")
-
-	initDB(t, dir, dbPath)
+	dir, dbPath := createIsolatedTasksDir(t)
 
 	// stdin: empty description (Enter), then select lane 2 (todo)
 	stdin := strings.NewReader("\n2\n")
@@ -121,7 +112,7 @@ func TestCreateCmd_LaneSelection(t *testing.T) {
 }
 
 func TestCreateCmd_DuplicateName(t *testing.T) {
-	dir := t.TempDir()
+	dir := writeIsolatedConfig(t)
 	dbPath := filepath.Join(dir, "test.db")
 
 	existing := "---\nname: existing\nlane: backlog\n---\n"
@@ -147,10 +138,7 @@ func TestCreateCmd_DuplicateName(t *testing.T) {
 }
 
 func TestCreateCmd_InvalidLane(t *testing.T) {
-	dir := t.TempDir()
-	dbPath := filepath.Join(dir, "test.db")
-
-	initDB(t, dir, dbPath)
+	dir, dbPath := createIsolatedTasksDir(t)
 
 	_, _, err := executeCommand([]string{
 		"create",
@@ -166,10 +154,7 @@ func TestCreateCmd_InvalidLane(t *testing.T) {
 }
 
 func TestCreateCmd_MissingName(t *testing.T) {
-	dir := t.TempDir()
-	dbPath := filepath.Join(dir, "test.db")
-
-	initDB(t, dir, dbPath)
+	dir, dbPath := createIsolatedTasksDir(t)
 
 	// no --name; stdin will be EOF which causes an error on the name prompt
 	_, _, err := executeCommand([]string{
@@ -189,6 +174,28 @@ func createTaipirToml(t *testing.T, boardsTOML string) (dir, dbPath string) {
 	t.Helper()
 	dir = chdirTemp(t)
 	os.WriteFile(filepath.Join(dir, "taipir.toml"), []byte("tasks_dir = \"tasks\"\n"+boardsTOML), 0644)
+	dbPath = filepath.Join(dir, "test.db")
+	initDB(t, dir, dbPath)
+	return dir, dbPath
+}
+
+// writeIsolatedConfig chdirs into a fresh temp dir and writes a bare
+// taipir.toml with no boards configured, so config resolution can't walk
+// up past the temp dir and pick up this repo's own taipir.toml (which
+// declares a board) — that would spuriously trigger the board prompt in
+// tests exercising the single-board (no board configured) path.
+func writeIsolatedConfig(t *testing.T) (dir string) {
+	t.Helper()
+	dir = chdirTemp(t)
+	os.WriteFile(filepath.Join(dir, "taipir.toml"), []byte("tasks_dir = \".\"\n"), 0644)
+	return dir
+}
+
+// createIsolatedTasksDir is writeIsolatedConfig plus an initialized index
+// database at dir/test.db.
+func createIsolatedTasksDir(t *testing.T) (dir, dbPath string) {
+	t.Helper()
+	dir = writeIsolatedConfig(t)
 	dbPath = filepath.Join(dir, "test.db")
 	initDB(t, dir, dbPath)
 	return dir, dbPath
@@ -263,6 +270,68 @@ func TestCreateCmd_UnconfiguredBoard(t *testing.T) {
 	})
 	if err == nil {
 		t.Fatal("expected error for unconfigured board, got nil")
+	}
+}
+
+func TestCreateCmd_BoardPrompt(t *testing.T) {
+	dir, dbPath := createTaipirToml(t, `
+[boards.proja]
+lanes = ["triage", "done"]
+prefix = "PROJA"
+
+[boards.projb]
+lanes = ["triage", "done"]
+`)
+
+	// stdin: select board 2 (proja, alphabetically first named board after Default),
+	// then empty description (Enter), then select lane 1 (triage).
+	stdin := strings.NewReader("2\n\n1\n")
+
+	stdout, stderr, err := executeCommandWithStdin(stdin, []string{
+		"create",
+		"--db-path", dbPath,
+		// no --board, --lane, or --description; will prompt for all
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v\nstderr: %s", err, stderr)
+	}
+	if !strings.Contains(stdout, "Board:") {
+		t.Errorf("expected board prompt in stdout:\n%s", stdout)
+	}
+	if !strings.Contains(stdout, "  1. Default") || !strings.Contains(stdout, "  2. proja") || !strings.Contains(stdout, "  3. projb") {
+		t.Errorf("expected numbered board list (Default, proja, projb) in stdout:\n%s", stdout)
+	}
+	if !strings.Contains(stdout, `Created task "PROJA-1"`) {
+		t.Errorf("expected suggested name PROJA-1 in output (name suggestion should fire for interactively-picked board):\n%s", stdout)
+	}
+
+	if _, err := os.Stat(filepath.Join(dir, "tasks", "proja", "PROJA-1.md")); err != nil {
+		t.Errorf("expected task file in proja board dir: %v", err)
+	}
+}
+
+func TestCreateCmd_BoardPromptSkippedWhenSingleBoard(t *testing.T) {
+	dir, dbPath := createIsolatedTasksDir(t)
+
+	// stdin: empty description (Enter), then select lane 2 (todo).
+	// No board-selection input is provided; if a board prompt appeared,
+	// this input would be consumed by it instead and the lane parse would fail.
+	stdin := strings.NewReader("\n2\n")
+
+	stdout, stderr, err := executeCommandWithStdin(stdin, []string{
+		"create",
+		"--tasks-dir", dir,
+		"--db-path", dbPath,
+		"--name", "no-board-project-task",
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v\nstderr: %s", err, stderr)
+	}
+	if strings.Contains(stdout, "Board:") {
+		t.Errorf("did not expect board prompt for a single-board project:\n%s", stdout)
+	}
+	if !strings.Contains(stdout, `Created task "no-board-project-task"`) {
+		t.Errorf("expected success message:\n%s", stdout)
 	}
 }
 

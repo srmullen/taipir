@@ -7,10 +7,12 @@ import (
 	"io"
 	"os/user"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
 
+	"srmullen/taipir/pkg/config"
 	"srmullen/taipir/pkg/task"
 	"srmullen/taipir/pkg/writepath"
 
@@ -46,6 +48,15 @@ func newCreateCmd() *cobra.Command {
 			dueDate, _ := flags.GetString("due-date")
 			board, _ := flags.GetString("board")
 
+			reader := bufio.NewReader(cmd.InOrStdin())
+
+			if board == "" && len(cfg.Boards) > 0 {
+				board, err = promptBoard(cmd, reader, cfg.Boards)
+				if err != nil {
+					return err
+				}
+			}
+
 			bc, ok := cfg.ResolveBoard(board)
 			if !ok {
 				return fmt.Errorf("board %q is not configured", board)
@@ -58,8 +69,6 @@ func newCreateCmd() *cobra.Command {
 					return fmt.Errorf("suggesting name: %w", err)
 				}
 			}
-
-			reader := bufio.NewReader(cmd.InOrStdin())
 
 			if name == "" {
 				fmt.Fprint(cmd.OutOrStdout(), "Name: ")
@@ -186,4 +195,38 @@ func promptLane(cmd *cobra.Command, reader *bufio.Reader, lanes []string) (strin
 		return "", fmt.Errorf("invalid selection %q, enter a number between 1 and %d", input, len(lanes))
 	}
 	return lanes[n-1], nil
+}
+
+// promptBoard shows a numbered list of boards ("Default" first, followed by
+// each configured named board sorted by name) and returns the selected
+// board name, or "" for the default board.
+func promptBoard(cmd *cobra.Command, reader *bufio.Reader, boards map[string]config.BoardConfig) (string, error) {
+	names := make([]string, 0, len(boards))
+	for name := range boards {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+
+	out := cmd.OutOrStdout()
+	fmt.Fprintln(out, "Board:")
+	fmt.Fprintln(out, "  1. Default")
+	for i, n := range names {
+		fmt.Fprintf(out, "  %d. %s\n", i+2, n)
+	}
+	fmt.Fprint(out, "Select: ")
+
+	input, err := reader.ReadString('\n')
+	if err != nil {
+		return "", fmt.Errorf("reading board: %w", err)
+	}
+	input = strings.TrimSpace(input)
+
+	n, err := strconv.Atoi(input)
+	if err != nil || n < 1 || n > len(names)+1 {
+		return "", fmt.Errorf("invalid selection %q, enter a number between 1 and %d", input, len(names)+1)
+	}
+	if n == 1 {
+		return "", nil
+	}
+	return names[n-2], nil
 }

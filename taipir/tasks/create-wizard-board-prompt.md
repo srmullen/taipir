@@ -1,7 +1,7 @@
 ---
 name: create-wizard-board-prompt
 description: taipir create's interactive wizard prompts for board when more than one is configured
-lane: todo
+lane: review
 tags: ready-for-agent,enhancement
 created-at: "2026-07-28"
 created-by: Claude
@@ -19,12 +19,12 @@ See docs/adr/0016-create-wizard-board-prompt.md for full rationale and rejected 
 
 ## Acceptance criteria
 
-- [ ] `taipir create` (no `--board` flag) prompts for board via a numbered list when the project has 2+ boards configured
-- [ ] The prompt is skipped when the project has only the default board (matches current single-board behavior exactly)
-- [ ] "Default" is listed first, followed by named boards
-- [ ] Board resolution (from flag or prompt) happens before the name/description/lane prompts
-- [ ] Name auto-suggestion fires when a named board is chosen interactively, not just via `--board` flag
-- [ ] `--board` flag usage is unchanged (no prompt shown when the flag is passed)
+- [x] `taipir create` (no `--board` flag) prompts for board via a numbered list when the project has 2+ boards configured
+- [x] The prompt is skipped when the project has only the default board (matches current single-board behavior exactly)
+- [x] "Default" is listed first, followed by named boards
+- [x] Board resolution (from flag or prompt) happens before the name/description/lane prompts
+- [x] Name auto-suggestion fires when a named board is chosen interactively, not just via `--board` flag
+- [x] `--board` flag usage is unchanged (no prompt shown when the flag is passed)
 
 ## Blocked by
 
