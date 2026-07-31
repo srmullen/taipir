@@ -2,7 +2,8 @@
   import { onMount, untrack } from 'svelte'
   import { getBoards, listTasks, lanesForBoard, boardLabel } from '../lib/api'
   import type { Board, Task, TaskListFilters } from '../lib/api'
-  import { Spinner } from '../lib/components'
+  import { splitCSV, distinctTags } from '../lib/task-fields'
+  import { Badge, Spinner, TagInput } from '../lib/components'
   import { startPolling } from '../lib/poll'
 
   const ALL_BOARDS = '__all__'
@@ -34,11 +35,18 @@
   let statusFilter   = $state('')
   let assignedFilter = $state('')
   let priorityFilter = $state('')
+  let tagsFilter     = $state('')
 
   let sortCol = $state<keyof Task>('created_at')
   let sortAsc = $state(false)
 
   let debounceTimer = $state<ReturnType<typeof setTimeout> | undefined>(undefined)
+
+  // Unfiltered, fetched once, purely to derive the tag candidate list for
+  // the filter's TagInput — mirrors TaskPage's own candidate derivation
+  // (ADR-0017), independent of whatever filters currently narrow the table.
+  let allTasksForTags = $state<Task[]>([])
+  let tagCandidates = $derived(distinctTags(allTasksForTags))
 
   // "All boards" has no single lane set of its own — falls back to the
   // default board's lanes, matching the dropdown's pre-existing behavior.
@@ -59,6 +67,10 @@
     await fetchTasks()
   })
 
+  onMount(() => {
+    listTasks().then(ts => { allTasksForTags = ts }).catch(() => {})
+  })
+
   // Silent background polling: set up once on mount, independent of onMount
   // above (a Svelte onMount only treats a *synchronously* returned function
   // as cleanup — the async callback above always returns a Promise instead).
@@ -74,6 +86,7 @@
     if (statusFilter)   filters.status   = statusFilter
     if (assignedFilter) filters.assigned = assignedFilter
     if (priorityFilter) filters.priority = priorityFilter
+    if (tagsFilter)     filters.tags     = tagsFilter
     if (boardFilter !== ALL_BOARDS) filters.board = boardFilter
     return filters
   }
@@ -125,6 +138,7 @@
     { key: 'lane',       label: 'Lane' },
     { key: 'status',     label: 'Status' },
     { key: 'priority',   label: 'Priority' },
+    { key: 'tags',       label: 'Tags' },
     { key: 'assigned_to', label: 'Assigned' },
     { key: 'created_at', label: 'Created' },
   ]
@@ -174,6 +188,8 @@
       bind:value={assignedFilter}
       oninput={onFilterChange}
     />
+
+    <TagInput bind:value={tagsFilter} candidates={tagCandidates} placeholder="Filter by tag…" onchange={() => fetchTasks()} />
   </div>
 
   {#if error}
@@ -212,6 +228,11 @@
               <td>{task.lane}</td>
               <td>{task.status ?? ''}</td>
               <td>{task.priority ?? ''}</td>
+              <td class="tags-cell">
+                {#each splitCSV(task.tags) as tag (tag)}
+                  <Badge label={tag} />
+                {/each}
+              </td>
               <td>{task.assigned_to ?? ''}</td>
               <td>{task.created_at ?? ''}</td>
             </tr>
@@ -229,6 +250,7 @@
     display: flex;
     gap: 8px;
     flex-wrap: wrap;
+    align-items: flex-start;
   }
   .filter-bar select,
   .filter-bar input {
@@ -276,6 +298,11 @@
     vertical-align: top;
   }
   td.name-cell { font-weight: 500; }
+  td.tags-cell {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
 
   tr:hover td { background: #f9fafb; cursor: pointer; }
 

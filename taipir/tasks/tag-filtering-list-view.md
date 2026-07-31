@@ -1,7 +1,7 @@
 ---
 name: tag-filtering-list-view
 description: Add tag filter (TagInput) and Tags column to the list view
-lane: todo
+lane: review
 tags: ready-for-agent,enhancement
 created-at: "2026-07-28"
 created-by: Claude

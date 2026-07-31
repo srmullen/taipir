@@ -2,7 +2,7 @@
   import { onMount, untrack } from 'svelte'
   import { getBoards, listTasks, patchTask, visibleLanesForBoard, hiddenLanesForBoard } from '../lib/api'
   import type { Task, TaskListFilters } from '../lib/api'
-  import { splitCSV } from '../lib/task-fields'
+  import { distinctTags } from '../lib/task-fields'
   import { BoardColumn, Spinner, TagInput } from '../lib/components'
   import { startPolling } from '../lib/poll'
 
@@ -34,7 +34,7 @@
   // the filter's TagInput — mirrors TaskPage's own candidate derivation
   // (ADR-0017), independent of whatever filters currently narrow the board.
   let allTasksForTags = $state<Task[]>([])
-  let tagCandidates = $derived(Array.from(new Set(allTasksForTags.flatMap(t => splitCSV(t.tags)))).sort())
+  let tagCandidates = $derived(distinctTags(allTasksForTags))
 
   onMount(() => {
     listTasks().then(ts => { allTasksForTags = ts }).catch(() => {})

@@ -34,6 +34,13 @@ export function joinCSV(values: string[]): string {
   return values.join(', ')
 }
 
+// The distinct, sorted set of tags across `tasks` — used to seed a TagInput's
+// autocomplete candidates (TaskPage, BoardView, ListView all derive this the
+// same way from an unfiltered task list, per ADR-0017).
+export function distinctTags(tasks: Task[]): string[] {
+  return Array.from(new Set(tasks.flatMap(t => splitCSV(t.tags)))).sort()
+}
+
 // Diffs `fields` against `initial`, producing a PatchTaskRequest containing
 // only the fields that actually changed.
 export function buildPatch(initial: Partial<Task>, fields: EditableFields): PatchTaskRequest {

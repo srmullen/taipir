@@ -4,7 +4,7 @@
   import { untrack, onMount } from 'svelte'
   import { getTask, listTasks, createTask, patchTask, lanesForBoard, boardLabel } from '../api'
   import type { Task, Board } from '../api/types'
-  import { buildPatch, optStr, splitCSV, type EditableFields } from '../task-fields'
+  import { buildPatch, optStr, splitCSV, distinctTags, type EditableFields } from '../task-fields'
   import Button from './Button.svelte'
   import Spinner from './Spinner.svelte'
   import MarkdownEditor from './MarkdownEditor.svelte'
@@ -103,7 +103,7 @@
   // Distinct tag values already used across the same task list, for the
   // Tags chip input's suggestions (gh-55). Unlike the link pickers this is
   // an open vocabulary — TagInput accepts free-typed values too.
-  let tagCandidates = $derived(Array.from(new Set(allTasks.flatMap(t => splitCSV(t.tags)))).sort())
+  let tagCandidates = $derived(distinctTags(allTasks))
 
   function startEdit() {
     if (!task) return
