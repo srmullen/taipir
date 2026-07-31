@@ -5,10 +5,11 @@
   // an open vocabulary: `candidates` only seed suggestions, typing a value
   // that matches nothing is still accepted as a new chip on Enter/comma.
   // Owns the same comma-separated-string <-> chip-list wire boundary.
-  let { value = $bindable(''), candidates, placeholder = 'Add tag…' }: {
+  let { value = $bindable(''), candidates, placeholder = 'Add tag…', onchange }: {
     value?: string
     candidates: string[]
     placeholder?: string
+    onchange?: (value: string) => void
   } = $props()
 
   let query = $state('')
@@ -37,10 +38,12 @@
     query = ''
     if (!tag || selected.includes(tag)) return
     value = joinCSV([...selected, tag])
+    onchange?.(value)
   }
 
   function remove(tag: string) {
     value = joinCSV(selected.filter(t => t !== tag))
+    onchange?.(value)
   }
 
   function onKeydown(e: KeyboardEvent) {

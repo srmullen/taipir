@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import type { Board, Task } from '../../src/lib/api/types'
+import { splitCSV } from '../../src/lib/task-fields'
 import { mockTasks, mockBoards } from '../fixtures/tasks'
 
 interface MockOptions {
@@ -32,11 +33,17 @@ export async function setupApiMocks(page: Page, opts: MockOptions = {}) {
         const assignedParam = url.searchParams.get('assigned')
         const priorityParam = url.searchParams.get('priority')
         const statusParam = url.searchParams.get('status')
+        const tagsParam = url.searchParams.get('tags')
         let filtered = tasks
         if (laneParam) filtered = filtered.filter(t => t.lane === laneParam)
         if (assignedParam) filtered = filtered.filter(t => t.assigned_to === assignedParam)
         if (priorityParam) filtered = filtered.filter(t => t.priority === priorityParam)
         if (statusParam) filtered = filtered.filter(t => t.status === statusParam)
+        if (tagsParam) {
+          // OR-match, case-insensitive — mirrors pkg/task/filter.go's matchesAnyTag.
+          const selected = splitCSV(tagsParam).map(t => t.toLowerCase())
+          filtered = filtered.filter(t => splitCSV(t.tags).some(tag => selected.includes(tag.toLowerCase())))
+        }
         // Mirrors the backend: an explicit ?board= (even empty, meaning the
         // default board) scopes results; the param being absent doesn't.
         if (url.searchParams.has('board')) {

@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Task } from '../api/types'
+  import { splitCSV } from '../task-fields'
   import Badge from './Badge.svelte'
 
   let { task, onClick = () => {} }: {
@@ -30,6 +31,9 @@
     {#if task.status}
       <Badge label={task.status} />
     {/if}
+    {#each splitCSV(task.tags) as tag (tag)}
+      <Badge label={tag} />
+    {/each}
   </div>
   {#if task.assigned_to}
     <span class="card-assignee">{task.assigned_to}</span>

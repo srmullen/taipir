@@ -1,7 +1,9 @@
 <script lang="ts">
+  import { onMount, untrack } from 'svelte'
   import { getBoards, listTasks, patchTask, visibleLanesForBoard, hiddenLanesForBoard } from '../lib/api'
-  import type { Task } from '../lib/api'
-  import { BoardColumn, Spinner } from '../lib/components'
+  import type { Task, TaskListFilters } from '../lib/api'
+  import { splitCSV } from '../lib/task-fields'
+  import { BoardColumn, Spinner, TagInput } from '../lib/components'
   import { startPolling } from '../lib/poll'
 
   let { board = '', onselect, onhiddenlaneclick }: {
@@ -18,6 +20,26 @@
   let toast = $state('')
   let isDragging = $state(false)
 
+  // Deliberately no lane filter here — the board's columns already
+  // partition tasks by lane, so a redundant lane filter would be
+  // confusing rather than useful (ADR-0017).
+  let statusFilter   = $state('')
+  let assignedFilter = $state('')
+  let priorityFilter = $state('')
+  let tagsFilter     = $state('')
+
+  let debounceTimer = $state<ReturnType<typeof setTimeout> | undefined>(undefined)
+
+  // Unfiltered, fetched once, purely to derive the tag candidate list for
+  // the filter's TagInput — mirrors TaskPage's own candidate derivation
+  // (ADR-0017), independent of whatever filters currently narrow the board.
+  let allTasksForTags = $state<Task[]>([])
+  let tagCandidates = $derived(Array.from(new Set(allTasksForTags.flatMap(t => splitCSV(t.tags)))).sort())
+
+  onMount(() => {
+    listTasks().then(ts => { allTasksForTags = ts }).catch(() => {})
+  })
+
   // Hidden lanes with at least one task, in board-configured order — derived
   // from the same taskMap the columns render from (groupByLane keys every
   // lane a task actually belongs to, visible or not), so no extra fetch.
@@ -29,8 +51,12 @@
 
   // Reads `board` synchronously (before the first await) so changing the
   // prop re-triggers this effect and refetches scoped to the new board.
+  // The fetch itself runs untracked so filter-state reads inside it (via
+  // currentFilters) don't also become effect dependencies — filter changes
+  // trigger their own explicit refetch via the controls' onchange handlers.
   $effect(() => {
-    fetchAll()
+    board
+    untrack(() => fetchAll())
   })
 
   // Set up once on mount (doesn't read `board` synchronously, so it isn't
@@ -42,9 +68,19 @@
     await fetchAll()
   }
 
+  function currentFilters(forBoard: string): TaskListFilters {
+    const filters: TaskListFilters = { board: forBoard }
+    if (statusFilter)   filters.status   = statusFilter
+    if (assignedFilter) filters.assigned = assignedFilter
+    if (priorityFilter) filters.priority = priorityFilter
+    if (tagsFilter)     filters.tags     = tagsFilter
+    return filters
+  }
+
   async function fetchAll(opts: { silent?: boolean } = {}) {
     const silent = opts.silent ?? false
     const forBoard = board
+    const filters = currentFilters(forBoard)
     if (!silent) {
       loading = true
       error = ''
@@ -53,11 +89,12 @@
       const boards = await getBoards()
       const newLanes = visibleLanesForBoard(boards, forBoard)
       const newHidden = hiddenLanesForBoard(boards, forBoard)
-      const tasks = await listTasks({ board: forBoard })
-      // The board prop may have moved on while this was in flight (a
-      // switch, or a slower poll tick overtaken by a newer one) — a stale
-      // response landing now would clobber the correct, already-loaded data.
-      if (forBoard !== board) return
+      const tasks = await listTasks(filters)
+      // The board or filters may have moved on while this was in flight (a
+      // switch, an edited filter, or a slower poll tick overtaken by a
+      // newer one) — a stale response landing now would clobber the
+      // correct, already-loaded data.
+      if (JSON.stringify(filters) !== JSON.stringify(currentFilters(board))) return
       lanes = newLanes
       hiddenLanes = newHidden
       taskMap = groupByLane(newLanes, tasks)
@@ -66,6 +103,11 @@
     } finally {
       if (!silent) loading = false
     }
+  }
+
+  function onFilterChange() {
+    clearTimeout(debounceTimer)
+    debounceTimer = setTimeout(() => fetchAll(), 300)
   }
 
   function groupByLane(lanes: string[], tasks: Task[]): Map<string, Task[]> {
@@ -123,6 +165,31 @@
     <div class="toast">{toast}</div>
   {/if}
 
+  <div class="filter-bar">
+    <select aria-label="Filter by priority" bind:value={priorityFilter} onchange={() => fetchAll()}>
+      <option value="">All priorities</option>
+      <option value="high">high</option>
+      <option value="medium">medium</option>
+      <option value="low">low</option>
+    </select>
+
+    <input
+      type="text"
+      placeholder="Status…"
+      bind:value={statusFilter}
+      oninput={onFilterChange}
+    />
+
+    <input
+      type="text"
+      placeholder="Assigned…"
+      bind:value={assignedFilter}
+      oninput={onFilterChange}
+    />
+
+    <TagInput bind:value={tagsFilter} candidates={tagCandidates} placeholder="Filter by tag…" onchange={() => fetchAll()} />
+  </div>
+
   {#if error}
     <div class="error-banner">{error}</div>
   {/if}
@@ -171,6 +238,21 @@
     overflow-x: auto;
     flex: 1;
     padding-bottom: 8px;
+  }
+
+  .filter-bar {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+  .filter-bar select,
+  .filter-bar input {
+    padding: 6px 10px;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    font-size: 0.875rem;
+    background: #fff;
   }
 
   .center {
