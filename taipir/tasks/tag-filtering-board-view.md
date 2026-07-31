@@ -1,7 +1,7 @@
 ---
 name: tag-filtering-board-view
 description: Add BoardView's first filter bar (priority/status/assigned/tags) and tag badges on cards
-lane: review
+lane: done
 tags: ready-for-agent,enhancement
 created-at: "2026-07-28"
 created-by: Claude

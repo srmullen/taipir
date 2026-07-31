@@ -1,7 +1,7 @@
 ---
 name: tag-filtering
 description: 'PRD: tag filtering on board and list views'
-lane: in-progress
+lane: done
 tags: ready-for-agent,enhancement,prd
 created-at: "2026-07-28"
 created-by: Claude
@@ -17,8 +17,8 @@ Umbrella task for adding tag-based filtering to both the board and list views. S
 
 ## Acceptance criteria
 
-- [ ] All three child slices complete
-- [ ] Tag filtering works identically (OR-match) on both board and list views
+- [x] All three child slices complete
+- [x] Tag filtering works identically (OR-match) on both board and list views
 
 ## Blocked by
 
