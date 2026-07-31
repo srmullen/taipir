@@ -538,6 +538,44 @@ func TestHandleListTasks_filterByTags(t *testing.T) {
 	}
 }
 
+func TestHandleListTasks_filterByTags_MultiValueOrMatch(t *testing.T) {
+	srv, dir := newTestServer(t)
+	seedTask(t, srv, dir, &task.Task{Name: "task-a", Lane: "backlog", Tags: "enhancement, planning"})
+	seedTask(t, srv, dir, &task.Task{Name: "task-b", Lane: "backlog", Tags: "bug"})
+	seedTask(t, srv, dir, &task.Task{Name: "task-c", Lane: "backlog", Tags: "docs"})
+
+	w := do(t, srv, http.MethodGet, "/api/tasks?tags=planning,bug", "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", w.Code)
+	}
+	var body map[string][]TaskResponse
+	json.Unmarshal(w.Body.Bytes(), &body)
+	if len(body["tasks"]) != 2 {
+		t.Fatalf("want 2 tasks, got %d: %v", len(body["tasks"]), body["tasks"])
+	}
+	for _, tr := range body["tasks"] {
+		if tr.Name == "task-c" {
+			t.Errorf("task-c (tags: docs) should not appear in results")
+		}
+	}
+}
+
+func TestHandleListTasks_filterByTags_MultiValueOrMatch_NoneMatch(t *testing.T) {
+	srv, dir := newTestServer(t)
+	seedTask(t, srv, dir, &task.Task{Name: "task-a", Lane: "backlog", Tags: "enhancement"})
+	seedTask(t, srv, dir, &task.Task{Name: "task-b", Lane: "backlog", Tags: "bug"})
+
+	w := do(t, srv, http.MethodGet, "/api/tasks?tags=nonexistent,alsomissing", "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", w.Code)
+	}
+	var body map[string][]TaskResponse
+	json.Unmarshal(w.Body.Bytes(), &body)
+	if len(body["tasks"]) != 0 {
+		t.Fatalf("want 0 tasks, got %d: %v", len(body["tasks"]), body["tasks"])
+	}
+}
+
 func TestHandleListTasks_filterByPriority(t *testing.T) {
 	srv, dir := newTestServer(t)
 	seedTask(t, srv, dir, &task.Task{Name: "high-task", Lane: "backlog", Priority: "high"})

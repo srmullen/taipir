@@ -32,7 +32,7 @@ func (f Filter) Apply(tasks []*Task) []*Task {
 		if f.AssignedTo != "" && t.AssignedTo != f.AssignedTo {
 			continue
 		}
-		if f.Tags != "" && !ContainsValue(t.Tags, f.Tags) {
+		if f.Tags != "" && !matchesAnyTag(t.Tags, f.Tags) {
 			continue
 		}
 		if f.Priority != "" && t.Priority != f.Priority {
@@ -47,4 +47,15 @@ func (f Filter) Apply(tasks []*Task) []*Task {
 		filtered = append(filtered, t)
 	}
 	return filtered
+}
+
+// matchesAnyTag reports whether csv contains any one of the comma-separated
+// tags in selected (OR-match, case-insensitive).
+func matchesAnyTag(csv, selected string) bool {
+	for _, tag := range splitCSV(selected) {
+		if ContainsValue(csv, tag) {
+			return true
+		}
+	}
+	return false
 }

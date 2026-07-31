@@ -90,6 +90,21 @@ func TestFilter_Tags_NoMatch(t *testing.T) {
 	assertNames(t, f.Apply(sampleTasks()), []string{})
 }
 
+func TestFilter_Tags_MultiValueOrMatch(t *testing.T) {
+	f := Filter{Tags: "urgent,frontend"}
+	assertNames(t, f.Apply(sampleTasks()), []string{"a", "b"})
+}
+
+func TestFilter_Tags_MultiValueOrMatch_CaseInsensitive(t *testing.T) {
+	f := Filter{Tags: "URGENT, FRONTEND"}
+	assertNames(t, f.Apply(sampleTasks()), []string{"a", "b"})
+}
+
+func TestFilter_Tags_MultiValueOrMatch_NoneMatch(t *testing.T) {
+	f := Filter{Tags: "nonexistent,alsomissing"}
+	assertNames(t, f.Apply(sampleTasks()), []string{})
+}
+
 func TestFilter_MultiField(t *testing.T) {
 	f := Filter{Status: "open", AssignedTo: "alice", Board: "proja"}
 	assertNames(t, f.Apply(sampleTasks()), []string{"a", "c"})
