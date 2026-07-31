@@ -1,7 +1,7 @@
 ---
 name: board-hidden-lanes-config-columns
 description: Per-lane hidden config flag; board stops rendering hidden lanes as columns
-lane: review
+lane: done
 tags: ready-for-agent,enhancement
 created-at: "2026-07-27"
 created-by: Claude

@@ -64,6 +64,7 @@ on why the web UI must be built before the Go binary.
 - Changes to taipir config should reflect without needing to restart the server
 - Every story should get an id. Should be same as the default name of a task if not name is provided. Tasks can be referenced by their id, which will be more wieldy the the title.
 - Improve task cards. (Don't need to display column in the card. add other tags. add assigned to.)
+- There should be a way to see tickets that don't have a lane, or have a lane that isn't on a board (ex. misspelled lane).
 
 ## Usage
 

@@ -1,7 +1,7 @@
 ---
 name: create-wizard-board-prompt
 description: taipir create's interactive wizard prompts for board when more than one is configured
-lane: review
+lane: done
 tags: ready-for-agent,enhancement
 created-at: "2026-07-28"
 created-by: Claude
