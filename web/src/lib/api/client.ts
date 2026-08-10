@@ -1,4 +1,4 @@
-import type { Board, Task, CreateTaskRequest, UpdateTaskRequest, PatchTaskRequest, TaskListFilters, User } from './types'
+import type { Board, Task, CreateTaskRequest, UpdateTaskRequest, PatchTaskRequest, TaskListFilters, User, CreateUserRequest, PatchUserRequest, UserBundle } from './types'
 
 async function checkResponse(res: Response): Promise<Response> {
   if (!res.ok) {
@@ -71,4 +71,32 @@ export async function listUsers(): Promise<User[]> {
   const res = await checkResponse(await fetch('/api/users'))
   const data = await res.json()
   return data.users as User[]
+}
+
+export async function getUser(name: string): Promise<User> {
+  const res = await checkResponse(await fetch(`/api/users/${encodeURIComponent(name)}`))
+  return res.json()
+}
+
+export async function createUser(req: CreateUserRequest): Promise<User> {
+  const res = await checkResponse(await fetch('/api/users', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(req),
+  }))
+  return res.json()
+}
+
+export async function patchUser(name: string, patch: PatchUserRequest): Promise<User> {
+  const res = await checkResponse(await fetch(`/api/users/${encodeURIComponent(name)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(patch),
+  }))
+  return res.json()
+}
+
+export async function getUserBundle(name: string): Promise<UserBundle> {
+  const res = await checkResponse(await fetch(`/api/users/${encodeURIComponent(name)}/bundle`))
+  return res.json()
 }

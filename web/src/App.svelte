@@ -4,11 +4,12 @@
   import type { Board, Task } from './lib/api'
   import BoardView from './routes/BoardView.svelte'
   import ListView from './routes/ListView.svelte'
+  import UsersView from './routes/UsersView.svelte'
   import { TaskPage, Button } from './lib/components'
 
   type TaskPageState = { kind: 'view'; name: string } | { kind: 'create' }
 
-  let view = $state<'board' | 'list'>('board')
+  let view = $state<'board' | 'list' | 'users'>('board')
   let taskPageState = $state<TaskPageState | null>(null)
   let boards = $state<Board[]>([])
   let currentBoard = $state('')
@@ -82,6 +83,8 @@
       document.title = 'New Task – Taipir'
     } else if (taskPageState?.kind === 'view') {
       document.title = `${taskPageState.name} – Taipir`
+    } else if (view === 'users') {
+      document.title = 'Users – Taipir'
     } else if (view === 'list') {
       document.title = `${boardLabel(currentBoard)} List – Taipir`
     } else {
@@ -141,7 +144,7 @@
 
 <header class="app-header">
   <span class="app-title">taipir</span>
-  {#if boards.length > 1}
+  {#if boards.length > 1 && view !== 'users'}
     <select
       class="board-switcher"
       aria-label="Board"
@@ -156,15 +159,18 @@
   <div class="view-toggle">
     <button class:active={view === 'board'} onclick={() => { view = 'board'; refresh() }}>Board</button>
     <button class:active={view === 'list'}  onclick={() => { view = 'list'; listLaneFilter = ''; refresh() }}>List</button>
+    <button class:active={view === 'users'} onclick={() => { view = 'users' }}>Users</button>
   </div>
-  <Button variant="primary" onclick={openCreate}>+ New Task</Button>
+  {#if view !== 'users'}
+    <Button variant="primary" onclick={openCreate}>+ New Task</Button>
+  {/if}
 </header>
 
 <div class="app-body">
   <div class="main-content">
     {#if view === 'board'}
       <BoardView bind:this={boardRef} board={currentBoard} onselect={onSelect} onhiddenlaneclick={onHiddenLaneClick} />
-    {:else}
+    {:else if view === 'list'}
       <ListView
         bind:this={listRef}
         board={currentBoard}
@@ -172,6 +178,8 @@
         onselect={onSelect}
         onboardchange={onBoardChange}
       />
+    {:else}
+      <UsersView />
     {/if}
   </div>
 

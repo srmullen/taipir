@@ -72,10 +72,16 @@ export const mockTasksWithLinks: Task[] = [
 // (alice/bob) so picker-selection tests and pre-populated-value tests share
 // the same fixture data.
 export const mockUsers: User[] = [
-  { name: 'alice', kind: 'human', description: 'Backend engineer' },
-  { name: 'bob', kind: 'human', description: 'Frontend engineer' },
-  { name: 'agent-1', kind: 'agent', description: 'Triage agent' },
+  { name: 'alice', kind: 'human', description: 'Backend engineer', created_at: '2026-01-01', created_by: 'admin' },
+  { name: 'bob', kind: 'human', description: 'Frontend engineer', created_at: '2026-01-02', created_by: 'admin' },
+  { name: 'agent-1', kind: 'agent', description: 'Triage agent', created_at: '2026-01-03', created_by: 'admin' },
 ]
+
+// GET /api/users/{name}/bundle's skills, keyed by user name — only agent-1
+// has any, matching the "agents may have skills, humans never do" shape.
+export const mockUserBundles: Record<string, { name: string }[]> = {
+  'agent-1': [{ name: 'triage' }],
+}
 
 export const mockLanes: Lane[] = ['backlog', 'todo', 'in-progress', 'review', 'done', 'cancelled'].map(
   name => ({ name, hidden: false }),

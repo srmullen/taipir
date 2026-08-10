@@ -102,3 +102,37 @@ export interface User {
   dir?: string
   body?: string
 }
+
+export interface CreateUserRequest {
+  name: string
+  kind: string
+  description?: string
+  created_at?: string
+  created_by?: string
+  body?: string
+}
+
+// PatchUserRequest deliberately excludes `name` — renaming a user means
+// moving its directory, a different operation than a field update
+// (mirrors pkg/server/types.go's PatchUserRequest, docs/adr/0022).
+export interface PatchUserRequest {
+  description?: string | null
+  kind?: string | null
+  body?: string | null
+}
+
+export interface Skill {
+  name: string
+}
+
+// UserBundle is the shape of GET /api/users/{name}/bundle. Only `name` is
+// used from each Skill on the web UI's read-only skills list — the bundle
+// endpoint also inlines each skill's file contents, which this type doesn't
+// model since nothing here renders them.
+export interface UserBundle {
+  name: string
+  kind: string
+  description?: string
+  body?: string
+  skills: Skill[]
+}

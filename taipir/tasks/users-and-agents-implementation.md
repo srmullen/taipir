@@ -1,7 +1,7 @@
 ---
 name: users-and-agents-implementation
 description: 'PRD: implement the User (human|agent) entity spec across storage, CLI, HTTP API, and web UI'
-lane: in-progress
+lane: done
 tags: ready-for-agent,enhancement,prd
 created-at: "2026-08-10"
 created-by: Claude
@@ -22,9 +22,19 @@ Split into six child slices:
 
 ## Acceptance criteria
 
-- [ ] All six child slices complete
-- [ ] `CONTEXT.md`/`docs/agents/domain.md`'s User/Agent/Assignment glossary terms (already added while designing) match the shipped behavior
+- [x] All six child slices complete
+- [x] `CONTEXT.md`/`docs/agents/domain.md`'s User/Agent/Assignment glossary terms (already added while designing) match the shipped behavior
 
 ## Blocked by
 
 None - can start immediately (children have their own blocking relationships)
+
+## Comments
+
+All six child slices are done. Verified `CONTEXT.md`'s User/Agent/Assignment/
+Agent bundle glossary entries against the shipped behavior: Assignment
+stays a soft, unvalidated reference (the web picker sets `assigned_to` to a
+User's `name` but adds no existence check, matching ADR-0019); Agent bundle
+matches `GET /api/users/{name}/bundle`'s shape exactly (body + inlined skill
+files); nothing in the glossary claims skills are editable anywhere, which
+holds for both the CLI and the new web UI. No mismatches found.
