@@ -18,6 +18,9 @@ func TestLoad_Defaults(t *testing.T) {
 	if cfg.TasksDir != "tasks" {
 		t.Errorf("TasksDir = %q, want %q", cfg.TasksDir, "tasks")
 	}
+	if cfg.UsersDir != "users" {
+		t.Errorf("UsersDir = %q, want %q", cfg.UsersDir, "users")
+	}
 	if cfg.DBPath != filepath.Join(".taipir", "index.db") {
 		t.Errorf("DBPath = %q, want %q", cfg.DBPath, filepath.Join(".taipir", "index.db"))
 	}
@@ -36,6 +39,7 @@ func TestLoad_CustomConfig(t *testing.T) {
 
 	configContent := `
 tasks_dir = "my-tasks"
+users_dir = "my-users"
 db_path = "data/tasks.db"
 lanes = ["idea", "doing", "shipped"]
 `
@@ -48,6 +52,9 @@ lanes = ["idea", "doing", "shipped"]
 
 	if cfg.TasksDir != "my-tasks" {
 		t.Errorf("TasksDir = %q, want %q", cfg.TasksDir, "my-tasks")
+	}
+	if cfg.UsersDir != "my-users" {
+		t.Errorf("UsersDir = %q, want %q", cfg.UsersDir, "my-users")
 	}
 	if cfg.DBPath != "data/tasks.db" {
 		t.Errorf("DBPath = %q, want %q", cfg.DBPath, "data/tasks.db")
@@ -181,12 +188,16 @@ tasks_dir = "my-tasks"
 func TestResolve(t *testing.T) {
 	cfg := &Config{
 		TasksDir: "tasks",
+		UsersDir: "users",
 		DBPath:   filepath.Join(".taipir", "index.db"),
 	}
 	cfg.Resolve("/project")
 
 	if cfg.TasksDir != filepath.Join("/project", "tasks") {
 		t.Errorf("TasksDir = %q, want %q", cfg.TasksDir, filepath.Join("/project", "tasks"))
+	}
+	if cfg.UsersDir != filepath.Join("/project", "users") {
+		t.Errorf("UsersDir = %q, want %q", cfg.UsersDir, filepath.Join("/project", "users"))
 	}
 	if cfg.DBPath != filepath.Join("/project", ".taipir", "index.db") {
 		t.Errorf("DBPath = %q, want %q", cfg.DBPath, filepath.Join("/project", ".taipir", "index.db"))

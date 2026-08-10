@@ -77,6 +77,10 @@ var DefaultLanes = Lanes{
 // or leaves the field unset.
 const DefaultTasksDir = "tasks"
 
+// DefaultUsersDir is the users_dir used when a project has no config file
+// or leaves the field unset.
+const DefaultUsersDir = "users"
+
 // DefaultDBPath is the db_path used when a project has no config file or
 // leaves the field unset.
 var DefaultDBPath = filepath.Join(".taipir", "index.db")
@@ -99,6 +103,7 @@ type BoardConfig struct {
 // Config holds the project configuration.
 type Config struct {
 	TasksDir  string                    `toml:"tasks_dir"`
+	UsersDir  string                    `toml:"users_dir"`
 	DBPath    string                    `toml:"db_path"`
 	Lanes     Lanes                     `toml:"lanes"`
 	Boards    map[string]BoardConfig    `toml:"boards"`
@@ -110,6 +115,7 @@ type Config struct {
 func Load(rootDir string) (*Config, error) {
 	cfg := &Config{
 		TasksDir: DefaultTasksDir,
+		UsersDir: DefaultUsersDir,
 		DBPath:   DefaultDBPath,
 		Lanes:    DefaultLanes,
 	}
@@ -130,6 +136,9 @@ func Load(rootDir string) (*Config, error) {
 	// Apply defaults for empty fields
 	if cfg.TasksDir == "" {
 		cfg.TasksDir = DefaultTasksDir
+	}
+	if cfg.UsersDir == "" {
+		cfg.UsersDir = DefaultUsersDir
 	}
 	if cfg.DBPath == "" {
 		cfg.DBPath = DefaultDBPath
@@ -158,6 +167,9 @@ func Load(rootDir string) (*Config, error) {
 func (c *Config) Resolve(rootDir string) {
 	if !filepath.IsAbs(c.TasksDir) {
 		c.TasksDir = filepath.Join(rootDir, c.TasksDir)
+	}
+	if !filepath.IsAbs(c.UsersDir) {
+		c.UsersDir = filepath.Join(rootDir, c.UsersDir)
 	}
 	if !filepath.IsAbs(c.DBPath) {
 		c.DBPath = filepath.Join(rootDir, c.DBPath)

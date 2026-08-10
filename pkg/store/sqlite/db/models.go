@@ -28,3 +28,12 @@ type Task struct {
 	Executor    sql.NullString
 	FilePath    string
 }
+
+type User struct {
+	Name        string
+	Kind        string
+	Description sql.NullString
+	CreatedAt   sql.NullString
+	CreatedBy   sql.NullString
+	DirPath     string
+}

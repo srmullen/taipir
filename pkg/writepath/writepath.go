@@ -15,10 +15,46 @@ import (
 	"srmullen/taipir/pkg/task"
 )
 
+// ErrExists indicates CreateFile was asked to write to a path that already
+// has a file. Callers can check for it with errors.Is.
+var ErrExists = errors.New("file already exists")
+
 // ErrTaskExists indicates Create was asked to write a task whose file
 // already exists on disk. Callers can check for it with errors.Is and map
 // it to their own status code or message.
 var ErrTaskExists = errors.New("task already exists")
+
+// CreateFile writes content to a new file at filePath (creating dir first)
+// and syncs it via upsert, generalizing the write-then-sync invariant this
+// package centralizes (see the package doc) for entities other than Task
+// that follow the same shape — e.g. taipir user create. If filePath already
+// exists, it returns an error wrapping ErrExists and leaves the existing
+// file untouched. If the write succeeds but upsert fails, CreateFile
+// removes the file it just wrote (safe, since nothing existed there before)
+// and returns the upsert error; if that removal also fails, it returns a
+// single combined error naming the orphaned file's path.
+func CreateFile(dir, filePath, content string, upsert func() error) error {
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		return fmt.Errorf("creating directory: %w", err)
+	}
+
+	if _, err := os.Stat(filePath); err == nil {
+		return fmt.Errorf("%w: %s", ErrExists, filePath)
+	}
+
+	if err := os.WriteFile(filePath, []byte(content), 0644); err != nil {
+		return fmt.Errorf("writing file: %w", err)
+	}
+
+	if err := upsert(); err != nil {
+		if rmErr := os.Remove(filePath); rmErr != nil {
+			return fmt.Errorf("syncing to database: %v; additionally failed to remove orphaned file %s: %v", err, filePath, rmErr)
+		}
+		return fmt.Errorf("syncing to database: %w", err)
+	}
+
+	return nil
+}
 
 // Create writes a new task file under targetDir and syncs it to the store.
 // It sets t.FilePath as a side effect. If a file already exists at the
@@ -28,25 +64,14 @@ var ErrTaskExists = errors.New("task already exists")
 // existed there before) and returns the Upsert error; if that removal also
 // fails, it returns a single combined error naming the orphaned file's path.
 func Create(targetDir string, t *task.Task, s store.Store) error {
-	if err := os.MkdirAll(targetDir, 0755); err != nil {
-		return fmt.Errorf("creating board directory: %w", err)
-	}
-
 	filePath := filepath.Join(targetDir, t.Name+".md")
-	if _, err := os.Stat(filePath); err == nil {
-		return fmt.Errorf("%w: %s", ErrTaskExists, filePath)
-	}
-
 	t.FilePath = filePath
-	if err := os.WriteFile(filePath, []byte(task.Format(*t)), 0644); err != nil {
-		return fmt.Errorf("writing task file: %w", err)
-	}
 
-	if err := s.Upsert(t); err != nil {
-		if rmErr := os.Remove(filePath); rmErr != nil {
-			return fmt.Errorf("syncing task to database: %v; additionally failed to remove orphaned file %s: %v", err, filePath, rmErr)
+	if err := CreateFile(targetDir, filePath, task.Format(*t), func() error { return s.Upsert(t) }); err != nil {
+		if errors.Is(err, ErrExists) {
+			return fmt.Errorf("%w: %s", ErrTaskExists, filePath)
 		}
-		return fmt.Errorf("syncing task to database: %w", err)
+		return err
 	}
 
 	return nil

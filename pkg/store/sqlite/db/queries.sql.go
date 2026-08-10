@@ -19,6 +19,15 @@ func (q *Queries) DeleteAllTasks(ctx context.Context) error {
 	return err
 }
 
+const deleteAllUsers = `-- name: DeleteAllUsers :exec
+DELETE FROM users
+`
+
+func (q *Queries) DeleteAllUsers(ctx context.Context) error {
+	_, err := q.db.ExecContext(ctx, deleteAllUsers)
+	return err
+}
+
 const getDependsOn = `-- name: GetDependsOn :one
 SELECT depends_on FROM tasks WHERE name = ?
 `
@@ -56,6 +65,24 @@ func (q *Queries) GetTaskByName(ctx context.Context, name string) (Task, error) 
 		&i.Estimate,
 		&i.Executor,
 		&i.FilePath,
+	)
+	return i, err
+}
+
+const getUserByName = `-- name: GetUserByName :one
+SELECT name, kind, description, created_at, created_by, dir_path FROM users WHERE name = ?
+`
+
+func (q *Queries) GetUserByName(ctx context.Context, name string) (User, error) {
+	row := q.db.QueryRowContext(ctx, getUserByName, name)
+	var i User
+	err := row.Scan(
+		&i.Name,
+		&i.Kind,
+		&i.Description,
+		&i.CreatedAt,
+		&i.CreatedBy,
+		&i.DirPath,
 	)
 	return i, err
 }
@@ -336,6 +363,40 @@ func (q *Queries) ListTasksWithDeps(ctx context.Context) ([]Task, error) {
 	return items, nil
 }
 
+const listUsers = `-- name: ListUsers :many
+SELECT name, kind, description, created_at, created_by, dir_path FROM users ORDER BY name
+`
+
+func (q *Queries) ListUsers(ctx context.Context) ([]User, error) {
+	rows, err := q.db.QueryContext(ctx, listUsers)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []User
+	for rows.Next() {
+		var i User
+		if err := rows.Scan(
+			&i.Name,
+			&i.Kind,
+			&i.Description,
+			&i.CreatedAt,
+			&i.CreatedBy,
+			&i.DirPath,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const upsertTask = `-- name: UpsertTask :exec
 INSERT INTO tasks (
     name, lane, board, description, status, tags, created_at, created_by,
@@ -403,6 +464,39 @@ func (q *Queries) UpsertTask(ctx context.Context, arg UpsertTaskParams) error {
 		arg.Estimate,
 		arg.Executor,
 		arg.FilePath,
+	)
+	return err
+}
+
+const upsertUser = `-- name: UpsertUser :exec
+INSERT INTO users (
+    name, kind, description, created_at, created_by, dir_path
+) VALUES (?, ?, ?, ?, ?, ?)
+ON CONFLICT(name) DO UPDATE SET
+    kind = excluded.kind,
+    description = excluded.description,
+    created_at = excluded.created_at,
+    created_by = excluded.created_by,
+    dir_path = excluded.dir_path
+`
+
+type UpsertUserParams struct {
+	Name        string
+	Kind        string
+	Description sql.NullString
+	CreatedAt   sql.NullString
+	CreatedBy   sql.NullString
+	DirPath     string
+}
+
+func (q *Queries) UpsertUser(ctx context.Context, arg UpsertUserParams) error {
+	_, err := q.db.ExecContext(ctx, upsertUser,
+		arg.Name,
+		arg.Kind,
+		arg.Description,
+		arg.CreatedAt,
+		arg.CreatedBy,
+		arg.DirPath,
 	)
 	return err
 }

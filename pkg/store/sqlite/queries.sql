@@ -49,3 +49,23 @@ SELECT depends_on FROM tasks WHERE name = ?;
 
 -- name: ListTasksWithDeps :many
 SELECT * FROM tasks WHERE depends_on IS NOT NULL AND depends_on != '' ORDER BY name;
+
+-- name: GetUserByName :one
+SELECT * FROM users WHERE name = ?;
+
+-- name: ListUsers :many
+SELECT * FROM users ORDER BY name;
+
+-- name: UpsertUser :exec
+INSERT INTO users (
+    name, kind, description, created_at, created_by, dir_path
+) VALUES (?, ?, ?, ?, ?, ?)
+ON CONFLICT(name) DO UPDATE SET
+    kind = excluded.kind,
+    description = excluded.description,
+    created_at = excluded.created_at,
+    created_by = excluded.created_by,
+    dir_path = excluded.dir_path;
+
+-- name: DeleteAllUsers :exec
+DELETE FROM users;

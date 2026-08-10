@@ -1,7 +1,7 @@
 ---
 name: users-store-and-cli
 description: User file format/layout, SQLite store, and taipir user create/list/show/sync
-lane: backlog
+lane: done
 tags: ready-for-agent,enhancement
 created-at: "2026-08-10"
 created-by: Claude
@@ -26,13 +26,27 @@ Extend `taipir build` to also rebuild the `users` table in the same pass (one "r
 
 ## Acceptance criteria
 
-- [ ] `users_dir` config field (default `users`) resolves the same way `tasks_dir` does
-- [ ] `taipir user create --name X --kind human|agent [...]` writes `<users_dir>/X/user.md` with the minimal frontmatter schema
-- [ ] `taipir build` and `taipir user sync <file>` index users into the new `users` SQLite table
-- [ ] `taipir user list [--kind human|agent]` and `taipir user show <name>` read from the index/disk correctly, including skill presence/count for agents
-- [ ] Contract-style tests for the new store (mirroring `pkg/store/storetest/contract.go`'s pattern) and unit tests for `pkg/user`'s parse/format round-trip
-- [ ] Both `human` and `agent` kind users can be created, listed, and shown end-to-end
+- [x] `users_dir` config field (default `users`) resolves the same way `tasks_dir` does
+- [x] `taipir user create --name X --kind human|agent [...]` writes `<users_dir>/X/user.md` with the minimal frontmatter schema
+- [x] `taipir build` and `taipir user sync <file>` index users into the new `users` SQLite table
+- [x] `taipir user list [--kind human|agent]` and `taipir user show <name>` read from the index/disk correctly, including skill presence/count for agents
+- [x] Contract-style tests for the new store (mirroring `pkg/store/storetest/contract.go`'s pattern) and unit tests for `pkg/user`'s parse/format round-trip
+- [x] Both `human` and `agent` kind users can be created, listed, and shown end-to-end
 
 ## Blocked by
 
 None - can start immediately
+
+## Comments
+
+Implemented: `pkg/user` (User struct, Parse/Format/ParseFile/ParseDir, Filter),
+`users_dir` config field, `users` SQLite table + sqlc regen, `store.UserStore`
+interface backed by `SQLiteStore.UserStore()` (shares the one connection per
+docs/adr/0020), and the `taipir user create/list/show/sync` command group.
+`taipir build` now indexes both tables in one pass. Generalized
+`pkg/writepath` with a `CreateFile` helper so `user create`'s
+write-then-rollback-on-sync-failure logic reuses the same machinery
+docs/adr/0007 centralized for Task, rather than duplicating it. Full test
+suite (`go build/vet/test ./...`) green; reviewed via /code-review (Standards
++ Spec) with two Standards findings fixed (writepath duplication, a
+hardcoded `user.md` filename literal) and zero Spec findings.

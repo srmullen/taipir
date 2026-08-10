@@ -5,6 +5,7 @@ import (
 
 	"srmullen/taipir/pkg/config"
 	"srmullen/taipir/pkg/task"
+	"srmullen/taipir/pkg/user"
 	"srmullen/taipir/pkg/validate"
 
 	"github.com/spf13/cobra"
@@ -25,9 +26,15 @@ func newBuildCmd() *cobra.Command {
 				return err
 			}
 
+			users, err := parseAndValidateUsers(cmd, cfg)
+			if err != nil {
+				return err
+			}
+
 			check, _ := cmd.Flags().GetBool("check")
 			if check {
 				fmt.Fprintf(cmd.OutOrStdout(), "Validated %d tasks from %s\n", len(tasks), cfg.TasksDir)
+				fmt.Fprintf(cmd.OutOrStdout(), "Validated %d users from %s\n", len(users), cfg.UsersDir)
 				return nil
 			}
 
@@ -40,8 +47,12 @@ func newBuildCmd() *cobra.Command {
 			if err := s.Build(tasks); err != nil {
 				return fmt.Errorf("building database: %w", err)
 			}
+			if err := s.UserStore().Build(users); err != nil {
+				return fmt.Errorf("building database: %w", err)
+			}
 
-			fmt.Fprintf(cmd.OutOrStdout(), "Parsed %d tasks from %s\nBuilt database at %s\n", len(tasks), cfg.TasksDir, cfg.DBPath)
+			fmt.Fprintf(cmd.OutOrStdout(), "Parsed %d tasks from %s\nParsed %d users from %s\nBuilt database at %s\n",
+				len(tasks), cfg.TasksDir, len(users), cfg.UsersDir, cfg.DBPath)
 			return nil
 		},
 	}
@@ -95,4 +106,30 @@ func parseAndValidateTasks(cmd *cobra.Command, cfg *config.Config) ([]*task.Task
 	}
 
 	return tasks, nil
+}
+
+// parseAndValidateUsers parses every user under cfg.UsersDir and validates
+// each one, reporting errors to cmd's stderr. It returns an error if
+// validation fails, in which case the database must not be written. A
+// missing users_dir is not an error (see user.ParseDir) — most projects
+// won't have created one yet.
+func parseAndValidateUsers(cmd *cobra.Command, cfg *config.Config) ([]*user.User, error) {
+	users, err := user.ParseDir(cfg.UsersDir)
+	if err != nil {
+		return nil, fmt.Errorf("parsing users: %w", err)
+	}
+
+	hasErrors := false
+	for _, u := range users {
+		for _, e := range u.Validate() {
+			fmt.Fprintf(cmd.ErrOrStderr(), "error: %s: %s\n", u.FilePath, e)
+			hasErrors = true
+		}
+	}
+
+	if hasErrors {
+		return nil, fmt.Errorf("validation failed, database not updated")
+	}
+
+	return users, nil
 }

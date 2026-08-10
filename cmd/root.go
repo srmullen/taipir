@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 
 	"srmullen/taipir/pkg/config"
-	"srmullen/taipir/pkg/store"
 	"srmullen/taipir/pkg/store/sqlite"
 
 	"github.com/spf13/cobra"
@@ -35,6 +34,7 @@ func NewRootCommand() *cobra.Command {
 	rootCmd.AddCommand(newConfigCmd())
 	rootCmd.AddCommand(newVersionCmd())
 	rootCmd.AddCommand(newExecuteCmd())
+	rootCmd.AddCommand(newUserCmd())
 
 	return rootCmd
 }
@@ -102,10 +102,13 @@ func loadConfigResolved(cmd *cobra.Command) (*config.Config, config.ResolvedRoot
 
 // openStore creates a store from the config for read/write commands that
 // don't own rebuilding the index (list, show, create, sync, execute,
-// server). If the on-disk schema is stale, it returns an error pointing the
-// user at 'taipir build' rather than attempting to repair the index itself
-// — only 'taipir build' and 'taipir init' do that, via openStoreForRebuild.
-func openStore(cfg *config.Config) (store.Store, error) {
+// server, user create/list/show/sync). If the on-disk schema is stale, it
+// returns an error pointing the user at 'taipir build' rather than
+// attempting to repair the index itself — only 'taipir build' and 'taipir
+// init' do that, via openStoreForRebuild. The returned *sqlite.SQLiteStore
+// satisfies store.Store directly and exposes store.UserStore via its
+// UserStore() method, both backed by the one connection this opens.
+func openStore(cfg *config.Config) (*sqlite.SQLiteStore, error) {
 	s, err := sqlite.Open(cfg.DBPath)
 	if err != nil {
 		if errors.Is(err, sqlite.ErrStaleSchema) {
@@ -118,9 +121,10 @@ func openStore(cfg *config.Config) (store.Store, error) {
 
 // openStoreForRebuild creates a store for the commands that own rebuilding
 // the whole index from markdown (build, init). It unconditionally discards
-// and recreates the tasks table, self-healing a stale schema for free since
-// these commands already discard and reinsert every row on every run.
-func openStoreForRebuild(cfg *config.Config) (store.Store, error) {
+// and recreates the tasks and users tables, self-healing a stale schema for
+// free since these commands already discard and reinsert every row on
+// every run.
+func openStoreForRebuild(cfg *config.Config) (*sqlite.SQLiteStore, error) {
 	s, err := sqlite.OpenReset(cfg.DBPath)
 	if err != nil {
 		return nil, fmt.Errorf("opening database: %w", err)
