@@ -21,12 +21,12 @@ func newBuildCmd() *cobra.Command {
 				return err
 			}
 
-			tasks, err := parseAndValidateTasks(cmd, cfg)
+			users, err := parseAndValidateUsers(cmd, cfg)
 			if err != nil {
 				return err
 			}
 
-			users, err := parseAndValidateUsers(cmd, cfg)
+			tasks, err := parseAndValidateTasks(cmd, cfg, users)
 			if err != nil {
 				return err
 			}
@@ -62,10 +62,11 @@ func newBuildCmd() *cobra.Command {
 }
 
 // parseAndValidateTasks parses every task under cfg.TasksDir, validates each
-// task and the cross-task links between them, and reports warnings/errors to
-// cmd's stderr. It returns an error if validation fails, in which case the
-// database must not be written.
-func parseAndValidateTasks(cmd *cobra.Command, cfg *config.Config) ([]*task.Task, error) {
+// task, the cross-task links between them, and each task's assigned-to
+// against the known users, and reports warnings/errors to cmd's stderr. It
+// returns an error if validation fails, in which case the database must not
+// be written.
+func parseAndValidateTasks(cmd *cobra.Command, cfg *config.Config, users []*user.User) ([]*task.Task, error) {
 	tasks, err := task.ParseDir(cfg.TasksDir, cfg.BoardDirs())
 	if err != nil {
 		return nil, fmt.Errorf("parsing tasks: %w", err)
@@ -103,6 +104,10 @@ func parseAndValidateTasks(cmd *cobra.Command, cfg *config.Config) ([]*task.Task
 			fmt.Fprintf(cmd.ErrOrStderr(), "error: %s\n", e)
 		}
 		return nil, fmt.Errorf("link validation failed, database not updated")
+	}
+
+	for _, w := range validate.AssignedTo(tasks, users) {
+		fmt.Fprintf(cmd.ErrOrStderr(), "warning: %s\n", w)
 	}
 
 	return tasks, nil

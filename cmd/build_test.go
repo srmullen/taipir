@@ -117,6 +117,52 @@ func TestBuildCmd_CheckFlag(t *testing.T) {
 	}
 }
 
+func TestBuildCmd_AssignedToWarning(t *testing.T) {
+	dir, usersDir, dbPath := userIsolatedDir(t)
+
+	if err := os.MkdirAll(filepath.Join(usersDir, "alice"), 0755); err != nil {
+		t.Fatalf("MkdirAll: %v", err)
+	}
+	os.WriteFile(filepath.Join(usersDir, "alice", "user.md"), []byte("---\nname: alice\nkind: human\n---\n"), 0644)
+	os.WriteFile(filepath.Join(dir, "unassigned-task.md"), []byte("---\nname: unassigned-task\nlane: backlog\nassigned-to: nobody\n---\n"), 0644)
+
+	stdout, stderr, err := executeCommand([]string{
+		"build", "--db-path", dbPath,
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v\nstderr: %s", err, stderr)
+	}
+	if !strings.Contains(stderr, `warning: unassigned-task: assigned-to "nobody" does not match any user`) {
+		t.Errorf("expected assigned-to warning in stderr:\n%s", stderr)
+	}
+	if !strings.Contains(stdout, "Built database at") {
+		t.Errorf("expected build to still succeed:\n%s", stdout)
+	}
+}
+
+func TestBuildCmd_AssignedToMatchNoWarning(t *testing.T) {
+	dir, usersDir, dbPath := userIsolatedDir(t)
+
+	if err := os.MkdirAll(filepath.Join(usersDir, "alice"), 0755); err != nil {
+		t.Fatalf("MkdirAll: %v", err)
+	}
+	os.WriteFile(filepath.Join(usersDir, "alice", "user.md"), []byte("---\nname: alice\nkind: human\n---\n"), 0644)
+	os.WriteFile(filepath.Join(dir, "assigned-task.md"), []byte("---\nname: assigned-task\nlane: backlog\nassigned-to: alice\n---\n"), 0644)
+
+	stdout, stderr, err := executeCommand([]string{
+		"build", "--db-path", dbPath,
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v\nstderr: %s", err, stderr)
+	}
+	if strings.Contains(stderr, "assigned-to") {
+		t.Errorf("expected no assigned-to warning, got:\n%s", stderr)
+	}
+	if !strings.Contains(stdout, "Built database at") {
+		t.Errorf("expected build to still succeed:\n%s", stdout)
+	}
+}
+
 func TestBuildCmd_DuplicateNameAcrossBoards(t *testing.T) {
 	dir := chdirTemp(t)
 	tasksDir := filepath.Join(dir, "tasks")

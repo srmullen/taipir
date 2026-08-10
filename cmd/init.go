@@ -73,7 +73,7 @@ func newInitCmd() *cobra.Command {
 				return fmt.Errorf("creating tasks directory: %w", err)
 			}
 
-			tasks, err := parseAndValidateTasks(cmd, cfg)
+			tasks, err := parseAndValidateTasks(cmd, cfg, nil)
 			if err != nil {
 				return err
 			}
