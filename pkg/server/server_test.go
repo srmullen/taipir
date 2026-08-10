@@ -1,6 +1,8 @@
 package server
 
 import (
+	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -1134,6 +1136,145 @@ func TestHandleDeleteUser_fileAlreadyGone(t *testing.T) {
 	w := do(t, srv, http.MethodDelete, "/api/users/alice", "")
 	if w.Code != http.StatusNoContent {
 		t.Fatalf("status = %d, want 204", w.Code)
+	}
+}
+
+// --- GET /api/users/{name}/bundle ---
+
+// writeSkillFile writes a file under usersDir/<userName>/skills/<skillName>/<rel>.
+func writeSkillFile(t *testing.T, usersDir, userName, skillName, rel string, content []byte) {
+	t.Helper()
+	full := filepath.Join(usersDir, userName, "skills", skillName, rel)
+	if err := os.MkdirAll(filepath.Dir(full), 0755); err != nil {
+		t.Fatalf("MkdirAll: %v", err)
+	}
+	if err := os.WriteFile(full, content, 0644); err != nil {
+		t.Fatalf("WriteFile: %v", err)
+	}
+}
+
+func TestHandleGetUserBundle_multiSkillMultiFile(t *testing.T) {
+	srv, dir := newTestServer(t)
+	usersDir := filepath.Join(dir, "users")
+	seedUser(t, srv, usersDir, &user.User{Name: "agent-1", Kind: user.KindAgent, Description: "Handles triage", BodyMD: "# System prompt\n\nBe helpful."})
+	writeSkillFile(t, usersDir, "agent-1", "triage", "SKILL.md", []byte("# Triage"))
+	writeSkillFile(t, usersDir, "agent-1", "triage", "scripts/run.sh", []byte("#!/bin/sh\necho hi"))
+	writeSkillFile(t, usersDir, "agent-1", "research", "SKILL.md", []byte("# Research"))
+
+	w := do(t, srv, http.MethodGet, "/api/users/agent-1/bundle", "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200; body: %s", w.Code, w.Body.String())
+	}
+
+	var body UserBundleResponse
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if body.Name != "agent-1" || body.Kind != user.KindAgent {
+		t.Errorf("name/kind = %q/%q, want agent-1/agent", body.Name, body.Kind)
+	}
+	if !strings.Contains(body.Body, "# System prompt\n\nBe helpful.") {
+		t.Errorf("body = %q, want it to contain the seeded system prompt", body.Body)
+	}
+	if len(body.Skills) != 2 {
+		t.Fatalf("want 2 skills, got %d: %+v", len(body.Skills), body.Skills)
+	}
+
+	byName := make(map[string]SkillResponse, len(body.Skills))
+	for _, sk := range body.Skills {
+		byName[sk.Name] = sk
+	}
+
+	research, ok := byName["research"]
+	if !ok || len(research.Files) != 1 || research.Files[0].Path != "SKILL.md" || research.Files[0].Content != "# Research" {
+		t.Errorf("research skill = %+v, want single SKILL.md with content # Research", research)
+	}
+
+	triage, ok := byName["triage"]
+	if !ok || len(triage.Files) != 2 {
+		t.Fatalf("triage skill = %+v, want 2 files", triage)
+	}
+	triageByPath := make(map[string]SkillFileResponse, len(triage.Files))
+	for _, f := range triage.Files {
+		triageByPath[f.Path] = f
+	}
+	if f := triageByPath["SKILL.md"]; f.Content != "# Triage" || f.Encoding != "text" {
+		t.Errorf("triage SKILL.md = %+v, want text content # Triage", f)
+	}
+	if f := triageByPath["scripts/run.sh"]; f.Content != "#!/bin/sh\necho hi" || f.Encoding != "text" {
+		t.Errorf("triage scripts/run.sh = %+v, want text content", f)
+	}
+}
+
+func TestHandleGetUserBundle_mixedTextAndBinary(t *testing.T) {
+	srv, dir := newTestServer(t)
+	usersDir := filepath.Join(dir, "users")
+	seedUser(t, srv, usersDir, &user.User{Name: "agent-1", Kind: user.KindAgent})
+	writeSkillFile(t, usersDir, "agent-1", "assets", "SKILL.md", []byte("# Assets"))
+	writeSkillFile(t, usersDir, "agent-1", "assets", "logo.png", []byte{0x89, 0x50, 0x4e, 0x47, 0x00, 0x0d, 0x0a, 0x1a})
+
+	w := do(t, srv, http.MethodGet, "/api/users/agent-1/bundle", "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200; body: %s", w.Code, w.Body.String())
+	}
+
+	var body UserBundleResponse
+	json.Unmarshal(w.Body.Bytes(), &body)
+	if len(body.Skills) != 1 {
+		t.Fatalf("want 1 skill, got %d", len(body.Skills))
+	}
+	byPath := make(map[string]SkillFileResponse, len(body.Skills[0].Files))
+	for _, f := range body.Skills[0].Files {
+		byPath[f.Path] = f
+	}
+	if f := byPath["SKILL.md"]; f.Encoding != "text" {
+		t.Errorf("SKILL.md encoding = %q, want text", f.Encoding)
+	}
+	png, ok := byPath["logo.png"]
+	if !ok || png.Encoding != "base64" {
+		t.Errorf("logo.png = %+v, want base64 encoding", png)
+	}
+	decoded, err := base64.StdEncoding.DecodeString(png.Content)
+	if err != nil {
+		t.Fatalf("decoding base64 content: %v", err)
+	}
+	if !bytes.Equal(decoded, []byte{0x89, 0x50, 0x4e, 0x47, 0x00, 0x0d, 0x0a, 0x1a}) {
+		t.Errorf("decoded content = %v, want original PNG bytes", decoded)
+	}
+}
+
+func TestHandleGetUserBundle_noSkillsYet(t *testing.T) {
+	srv, dir := newTestServer(t)
+	usersDir := filepath.Join(dir, "users")
+	seedUser(t, srv, usersDir, &user.User{Name: "agent-1", Kind: user.KindAgent})
+
+	w := do(t, srv, http.MethodGet, "/api/users/agent-1/bundle", "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200; body: %s", w.Code, w.Body.String())
+	}
+	var body UserBundleResponse
+	json.Unmarshal(w.Body.Bytes(), &body)
+	if len(body.Skills) != 0 {
+		t.Errorf("want 0 skills, got %d: %+v", len(body.Skills), body.Skills)
+	}
+}
+
+func TestHandleGetUserBundle_humanKindRejected(t *testing.T) {
+	srv, dir := newTestServer(t)
+	usersDir := filepath.Join(dir, "users")
+	seedUser(t, srv, usersDir, &user.User{Name: "sean", Kind: user.KindHuman})
+
+	w := do(t, srv, http.MethodGet, "/api/users/sean/bundle", "")
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400; body: %s", w.Code, w.Body.String())
+	}
+}
+
+func TestHandleGetUserBundle_notFound(t *testing.T) {
+	srv, _ := newTestServer(t)
+	w := do(t, srv, http.MethodGet, "/api/users/ghost/bundle", "")
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, want 404", w.Code)
 	}
 }
 

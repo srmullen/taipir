@@ -43,6 +43,7 @@ func New(cfg *config.Config, s store.Store, us store.UserStore) *Server {
 	srv.mux.HandleFunc("PUT /api/users/{name}", srv.handleUpdateUser)
 	srv.mux.HandleFunc("PATCH /api/users/{name}", srv.handlePatchUser)
 	srv.mux.HandleFunc("DELETE /api/users/{name}", srv.handleDeleteUser)
+	srv.mux.HandleFunc("GET /api/users/{name}/bundle", srv.handleGetUserBundle)
 
 	srv.mux.Handle("/", staticHandler())
 

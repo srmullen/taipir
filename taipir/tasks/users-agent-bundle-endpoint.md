@@ -1,7 +1,7 @@
 ---
 name: users-agent-bundle-endpoint
 description: GET /api/users/{name}/bundle returns inlined agent content
-lane: backlog
+lane: done
 tags: ready-for-agent,enhancement
 created-at: "2026-08-10"
 created-by: Claude
@@ -19,11 +19,34 @@ Add `GET /api/users/{name}/bundle` to `pkg/server` (400/404 if the user's `kind`
 
 ## Acceptance criteria
 
-- [ ] `GET /api/users/{agent-name}/bundle` returns inlined skill file content, grouped by skill, for an agent-kind user
-- [ ] Calling it on a `human`-kind user or a nonexistent user returns an error response (400/404)
-- [ ] Binary/non-UTF-8 files in a skill directory degrade to `encoding: "base64"` rather than corrupting the response
-- [ ] Test coverage includes a multi-skill, multi-file agent bundle and a mixed text/binary file case
+- [x] `GET /api/users/{agent-name}/bundle` returns inlined skill file content, grouped by skill, for an agent-kind user
+- [x] Calling it on a `human`-kind user or a nonexistent user returns an error response (400/404)
+- [x] Binary/non-UTF-8 files in a skill directory degrade to `encoding: "base64"` rather than corrupting the response
+- [x] Test coverage includes a multi-skill, multi-file agent bundle and a mixed text/binary file case
 
 ## Blocked by
 
 users-http-api
+
+## Comments
+
+Added `handleGetUserBundle` plus `loadSkills`/`loadSkillFiles`/`encodeSkillFile`
+helpers and `UserBundleResponse`/`SkillResponse`/`SkillFileResponse` types in a
+new `pkg/server/bundle.go` (kept out of the already-large `handlers.go`/`types.go`,
+mirroring how `static.go` already separates out one distinct concern). 404
+resolves via the existing `QueryByName` not-found check; 400 if `kind != agent`.
+Skill directories are walked recursively per skill, sorted by name/path for
+deterministic output; `encodeSkillFile` sniffs UTF-8 validity + a NUL-byte
+heuristic to choose `"text"` vs `"base64"`.
+
+Code review flagged a real issue: the initial version followed symlinks
+inside a skill directory via `os.ReadFile`, which would inline whatever a
+symlink pointed at (including files outside the skill/user directory) into
+the HTTP response. Fixed by skipping symlinks in the walk
+(`d.Type()&fs.ModeSymlink != 0`), with a regression test
+(`TestLoadSkills_SkipsSymlinks`) proving a symlinked file's target is not
+leaked into the bundle.
+
+Full test suite (`go build/vet/test ./...`) green; reviewed via
+/code-review (Standards flagged and this session fixed the symlink issue;
+Spec clean, no findings).
