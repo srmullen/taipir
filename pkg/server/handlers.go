@@ -6,13 +6,14 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"os/user"
+	osuser "os/user"
 	"path/filepath"
 	"sort"
 	"strings"
 	"time"
 
 	"srmullen/taipir/pkg/task"
+	"srmullen/taipir/pkg/user"
 	"srmullen/taipir/pkg/writepath"
 )
 
@@ -138,7 +139,7 @@ func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request) {
 	}
 	createdBy := req.CreatedBy
 	if createdBy == "" {
-		if u, err := user.Current(); err == nil {
+		if u, err := osuser.Current(); err == nil {
 			createdBy = u.Username
 		}
 	}
@@ -313,4 +314,215 @@ func laneValid(lane string, lanes []string) bool {
 		}
 	}
 	return false
+}
+
+// writeUserValidationErrors writes a 400 response joining u.Validate()'s
+// errors and returns true if there were any, false (and writes nothing) if
+// u is valid.
+func writeUserValidationErrors(w http.ResponseWriter, u *user.User) bool {
+	errs := u.Validate()
+	if len(errs) == 0 {
+		return false
+	}
+	msgs := make([]string, len(errs))
+	for i, e := range errs {
+		msgs[i] = e.Error()
+	}
+	writeError(w, http.StatusBadRequest, strings.Join(msgs, "; "))
+	return true
+}
+
+func (s *Server) handleListUsers(w http.ResponseWriter, r *http.Request) {
+	users, err := s.userStore.QueryAll()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	responses := make([]UserResponse, len(users))
+	for i, u := range users {
+		responses[i] = userToResponse(u)
+	}
+	writeJSON(w, http.StatusOK, map[string][]UserResponse{"users": responses})
+}
+
+func (s *Server) handleGetUser(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("name")
+	u, err := s.userStore.QueryByName(name)
+	if err != nil {
+		if strings.Contains(err.Error(), "not found") {
+			writeError(w, http.StatusNotFound, fmt.Sprintf("user %q not found", name))
+			return
+		}
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	// Read the file to recover BodyMD (not stored in SQLite, see ADR-0020)
+	full, err := user.ParseFile(u.FilePath)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to read user file")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, userToResponse(full))
+}
+
+func (s *Server) handleCreateUser(w http.ResponseWriter, r *http.Request) {
+	var req CreateUserRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid JSON body")
+		return
+	}
+
+	createdAt := req.CreatedAt
+	if createdAt == "" {
+		createdAt = time.Now().Format("2006-01-02")
+	}
+	createdBy := req.CreatedBy
+	if createdBy == "" {
+		if u, err := osuser.Current(); err == nil {
+			createdBy = u.Username
+		}
+	}
+
+	dir := filepath.Join(s.cfg.UsersDir, req.Name)
+	u := &user.User{
+		Name:        req.Name,
+		Kind:        req.Kind,
+		Description: req.Description,
+		CreatedAt:   createdAt,
+		CreatedBy:   createdBy,
+		BodyMD:      req.Body,
+		Dir:         dir,
+		FilePath:    filepath.Join(dir, user.FileName),
+	}
+
+	if writeUserValidationErrors(w, u) {
+		return
+	}
+
+	if err := writepath.CreateFile(dir, u.FilePath, user.Format(*u), func() error { return s.userStore.Upsert(u) }); err != nil {
+		if errors.Is(err, writepath.ErrExists) {
+			writeError(w, http.StatusConflict, fmt.Sprintf("user %q already exists", req.Name))
+			return
+		}
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	writeJSON(w, http.StatusCreated, userToResponse(u))
+}
+
+func (s *Server) handleUpdateUser(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("name")
+
+	var req UpdateUserRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid JSON body")
+		return
+	}
+
+	if req.Name != name {
+		writeError(w, http.StatusBadRequest, "name in body does not match URL")
+		return
+	}
+
+	existing, err := s.userStore.QueryByName(name)
+	if err != nil {
+		if strings.Contains(err.Error(), "not found") {
+			writeError(w, http.StatusNotFound, fmt.Sprintf("user %q not found", name))
+			return
+		}
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	u := &user.User{
+		Name:        req.Name,
+		Kind:        req.Kind,
+		Description: req.Description,
+		CreatedAt:   req.CreatedAt,
+		CreatedBy:   req.CreatedBy,
+		BodyMD:      req.Body,
+		Dir:         existing.Dir,
+		FilePath:    existing.FilePath,
+	}
+
+	if writeUserValidationErrors(w, u) {
+		return
+	}
+
+	if err := writepath.UpdateFile(u.FilePath, user.Format(*u), func() error { return s.userStore.Upsert(u) }); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	writeJSON(w, http.StatusOK, userToResponse(u))
+}
+
+func (s *Server) handlePatchUser(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("name")
+
+	existing, err := s.userStore.QueryByName(name)
+	if err != nil {
+		if strings.Contains(err.Error(), "not found") {
+			writeError(w, http.StatusNotFound, fmt.Sprintf("user %q not found", name))
+			return
+		}
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	// Read the file to recover BodyMD (not stored in SQLite, see ADR-0020)
+	full, err := user.ParseFile(existing.FilePath)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to read user file")
+		return
+	}
+
+	var patch PatchUserRequest
+	if err := json.NewDecoder(r.Body).Decode(&patch); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid JSON body")
+		return
+	}
+
+	applyUserPatch(full, patch)
+
+	if writeUserValidationErrors(w, full) {
+		return
+	}
+
+	if err := writepath.UpdateFile(full.FilePath, user.Format(*full), func() error { return s.userStore.Upsert(full) }); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	writeJSON(w, http.StatusOK, userToResponse(full))
+}
+
+func (s *Server) handleDeleteUser(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("name")
+
+	existing, err := s.userStore.QueryByName(name)
+	if err != nil {
+		if strings.Contains(err.Error(), "not found") {
+			writeError(w, http.StatusNotFound, fmt.Sprintf("user %q not found", name))
+			return
+		}
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	if err := os.Remove(existing.FilePath); err != nil && !os.IsNotExist(err) {
+		writeError(w, http.StatusInternalServerError, "failed to delete user file")
+		return
+	}
+
+	if err := s.userStore.Delete(name); err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to remove user from database")
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
 }

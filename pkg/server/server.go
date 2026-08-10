@@ -13,17 +13,19 @@ import (
 
 // Server is an HTTP server for the taipir task API.
 type Server struct {
-	cfg   *config.Config
-	store store.Store
-	mux   *http.ServeMux
+	cfg       *config.Config
+	store     store.Store
+	userStore store.UserStore
+	mux       *http.ServeMux
 }
 
 // New creates a Server and registers all routes.
-func New(cfg *config.Config, s store.Store) *Server {
+func New(cfg *config.Config, s store.Store, us store.UserStore) *Server {
 	srv := &Server{
-		cfg:   cfg,
-		store: s,
-		mux:   http.NewServeMux(),
+		cfg:       cfg,
+		store:     s,
+		userStore: us,
+		mux:       http.NewServeMux(),
 	}
 
 	srv.mux.HandleFunc("GET /health", srv.handleHealth)
@@ -34,6 +36,13 @@ func New(cfg *config.Config, s store.Store) *Server {
 	srv.mux.HandleFunc("PUT /api/tasks/{name}", srv.handleUpdateTask)
 	srv.mux.HandleFunc("PATCH /api/tasks/{name}", srv.handlePatchTask)
 	srv.mux.HandleFunc("DELETE /api/tasks/{name}", srv.handleDeleteTask)
+
+	srv.mux.HandleFunc("GET /api/users", srv.handleListUsers)
+	srv.mux.HandleFunc("GET /api/users/{name}", srv.handleGetUser)
+	srv.mux.HandleFunc("POST /api/users", srv.handleCreateUser)
+	srv.mux.HandleFunc("PUT /api/users/{name}", srv.handleUpdateUser)
+	srv.mux.HandleFunc("PATCH /api/users/{name}", srv.handlePatchUser)
+	srv.mux.HandleFunc("DELETE /api/users/{name}", srv.handleDeleteUser)
 
 	srv.mux.Handle("/", staticHandler())
 

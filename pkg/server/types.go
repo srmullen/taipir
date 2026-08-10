@@ -3,6 +3,7 @@ package server
 import (
 	"srmullen/taipir/pkg/config"
 	"srmullen/taipir/pkg/task"
+	"srmullen/taipir/pkg/user"
 )
 
 // laneResponse is the JSON representation of a single lane within a board's
@@ -155,5 +156,65 @@ func applyPatch(t *task.Task, p PatchRequest) {
 	}
 	if p.Body != nil {
 		t.BodyMD = *p.Body
+	}
+}
+
+// UserResponse is the JSON representation of a User sent to clients.
+type UserResponse struct {
+	Name        string `json:"name"`
+	Kind        string `json:"kind"`
+	Description string `json:"description,omitempty"`
+	CreatedAt   string `json:"created_at,omitempty"`
+	CreatedBy   string `json:"created_by,omitempty"`
+	Dir         string `json:"dir,omitempty"`
+	Body        string `json:"body,omitempty"`
+}
+
+// CreateUserRequest is the body for POST /api/users.
+type CreateUserRequest struct {
+	Name        string `json:"name"`
+	Kind        string `json:"kind"`
+	Description string `json:"description"`
+	CreatedAt   string `json:"created_at"`
+	CreatedBy   string `json:"created_by"`
+	Body        string `json:"body"`
+}
+
+// UpdateUserRequest is the body for PUT /api/users/{name} (full replacement).
+type UpdateUserRequest = CreateUserRequest
+
+// PatchUserRequest is the body for PATCH /api/users/{name}. All fields are
+// pointers so absent fields are distinguishable from empty strings. name is
+// deliberately excluded — renaming a user means moving its directory, a
+// different kind of operation than a field update (docs/adr/0022-user-http-api-surface.md).
+type PatchUserRequest struct {
+	Description *string `json:"description"`
+	Kind        *string `json:"kind"`
+	Body        *string `json:"body"`
+}
+
+// userToResponse converts a user.User to its JSON representation.
+func userToResponse(u *user.User) UserResponse {
+	return UserResponse{
+		Name:        u.Name,
+		Kind:        u.Kind,
+		Description: u.Description,
+		CreatedAt:   u.CreatedAt,
+		CreatedBy:   u.CreatedBy,
+		Dir:         u.Dir,
+		Body:        u.BodyMD,
+	}
+}
+
+// applyUserPatch applies non-nil fields from a PatchUserRequest onto a user.User.
+func applyUserPatch(u *user.User, p PatchUserRequest) {
+	if p.Description != nil {
+		u.Description = *p.Description
+	}
+	if p.Kind != nil {
+		u.Kind = *p.Kind
+	}
+	if p.Body != nil {
+		u.BodyMD = *p.Body
 	}
 }

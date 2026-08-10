@@ -124,6 +124,57 @@ func TestCreateFile_RemovesFileWhenUpsertFails(t *testing.T) {
 	}
 }
 
+func TestUpdateFile_WritesAndUpserts(t *testing.T) {
+	dir := t.TempDir()
+	filePath := filepath.Join(dir, "record.md")
+	if err := os.WriteFile(filePath, []byte("old content"), 0644); err != nil {
+		t.Fatalf("seeding old file: %v", err)
+	}
+
+	var upserted bool
+	err := writepath.UpdateFile(filePath, "new content", func() error {
+		upserted = true
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("UpdateFile: %v", err)
+	}
+	if !upserted {
+		t.Error("expected upsert to be called")
+	}
+
+	got, err := os.ReadFile(filePath)
+	if err != nil {
+		t.Fatalf("reading file: %v", err)
+	}
+	if string(got) != "new content" {
+		t.Errorf("content = %q, want %q", got, "new content")
+	}
+}
+
+func TestUpdateFile_LeavesFileInPlaceWhenUpsertFails(t *testing.T) {
+	dir := t.TempDir()
+	filePath := filepath.Join(dir, "record.md")
+	if err := os.WriteFile(filePath, []byte("old content"), 0644); err != nil {
+		t.Fatalf("seeding old file: %v", err)
+	}
+
+	err := writepath.UpdateFile(filePath, "new content", func() error {
+		return errors.New("upsert failed")
+	})
+	if err == nil {
+		t.Fatal("expected error from upsert failure, got nil")
+	}
+
+	content, readErr := os.ReadFile(filePath)
+	if readErr != nil {
+		t.Fatalf("reading file: %v", readErr)
+	}
+	if string(content) != "new content" {
+		t.Fatalf("expected new content to be written even though upsert failed, got %q", content)
+	}
+}
+
 func TestUpdate_LeavesFileInPlaceWhenUpsertFails(t *testing.T) {
 	dir := t.TempDir()
 	filePath := filepath.Join(dir, "task-1.md")

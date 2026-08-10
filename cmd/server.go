@@ -28,7 +28,7 @@ func newServerCmd() *cobra.Command {
 			port, _ := cmd.Flags().GetInt("port")
 			addr := fmt.Sprintf(":%d", port)
 
-			srv := server.New(cfg, s)
+			srv := server.New(cfg, s, s.UserStore())
 
 			fmt.Fprintf(cmd.OutOrStdout(), "Listening on http://localhost%s\n", addr)
 			return http.ListenAndServe(addr, srv)

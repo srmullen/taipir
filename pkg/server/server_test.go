@@ -13,6 +13,7 @@ import (
 	"srmullen/taipir/pkg/config"
 	"srmullen/taipir/pkg/store/sqlite"
 	"srmullen/taipir/pkg/task"
+	"srmullen/taipir/pkg/user"
 )
 
 func newTestServer(t *testing.T) (*Server, string) {
@@ -25,10 +26,11 @@ func newTestServer(t *testing.T) (*Server, string) {
 	t.Cleanup(func() { s.Close() })
 	cfg := &config.Config{
 		TasksDir: dir,
+		UsersDir: filepath.Join(dir, "users"),
 		DBPath:   ":memory:",
 		Lanes:    config.DefaultLanes,
 	}
-	return New(cfg, s), dir
+	return New(cfg, s, s.UserStore()), dir
 }
 
 // newTestServerWithBoard is like newTestServer but configures a "proja"
@@ -47,13 +49,14 @@ func newTestServerWithBoard(t *testing.T) (srv *Server, dir string, boardDir str
 	t.Cleanup(func() { s.Close() })
 	cfg := &config.Config{
 		TasksDir: dir,
+		UsersDir: filepath.Join(dir, "users"),
 		DBPath:   ":memory:",
 		Lanes:    config.Lanes{{Name: "backlog", Hidden: true}, {Name: "todo"}, {Name: "done"}},
 		Boards: map[string]config.BoardConfig{
 			"proja": {Dir: boardDir, Lanes: config.Lanes{{Name: "triage"}, {Name: "shipped", Hidden: true}}, Prefix: "PROJA"},
 		},
 	}
-	return New(cfg, s), dir, boardDir
+	return New(cfg, s, s.UserStore()), dir, boardDir
 }
 
 func do(t *testing.T, srv *Server, method, path, body string) *httptest.ResponseRecorder {
@@ -82,6 +85,24 @@ func seedTask(t *testing.T, srv *Server, dir string, tk *task.Task) {
 	}
 	if err := srv.store.Upsert(tk); err != nil {
 		t.Fatalf("seedTask Upsert: %v", err)
+	}
+}
+
+// seedUser writes a user.md file under usersDir/<name>/ and upserts it into
+// the store, mirroring seedTask.
+func seedUser(t *testing.T, srv *Server, usersDir string, u *user.User) {
+	t.Helper()
+	dir := filepath.Join(usersDir, u.Name)
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		t.Fatalf("seedUser MkdirAll: %v", err)
+	}
+	u.Dir = dir
+	u.FilePath = filepath.Join(dir, user.FileName)
+	if err := os.WriteFile(u.FilePath, []byte(user.Format(*u)), 0644); err != nil {
+		t.Fatalf("seedUser WriteFile: %v", err)
+	}
+	if err := srv.userStore.Upsert(u); err != nil {
+		t.Fatalf("seedUser Upsert: %v", err)
 	}
 }
 
@@ -758,6 +779,371 @@ func TestHandlePatchTask_preservesBoard(t *testing.T) {
 	json.Unmarshal(w.Body.Bytes(), &resp)
 	if resp.Board != "proja" {
 		t.Errorf("Board = %q, want %q (preserved from existing task)", resp.Board, "proja")
+	}
+}
+
+// --- GET /api/users ---
+
+func TestHandleListUsers_empty(t *testing.T) {
+	srv, _ := newTestServer(t)
+	w := do(t, srv, http.MethodGet, "/api/users", "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", w.Code)
+	}
+	var body map[string][]UserResponse
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if body["users"] == nil || len(body["users"]) != 0 {
+		t.Errorf("expected empty users array, got %v", body["users"])
+	}
+}
+
+func TestHandleListUsers_returnsAll(t *testing.T) {
+	srv, dir := newTestServer(t)
+	usersDir := filepath.Join(dir, "users")
+	seedUser(t, srv, usersDir, &user.User{Name: "alice", Kind: user.KindHuman})
+	seedUser(t, srv, usersDir, &user.User{Name: "agent-1", Kind: user.KindAgent})
+
+	w := do(t, srv, http.MethodGet, "/api/users", "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", w.Code)
+	}
+	var body map[string][]UserResponse
+	json.Unmarshal(w.Body.Bytes(), &body)
+	if len(body["users"]) != 2 {
+		t.Errorf("want 2 users, got %d", len(body["users"]))
+	}
+}
+
+// --- GET /api/users/{name} ---
+
+func TestHandleGetUser_found(t *testing.T) {
+	srv, dir := newTestServer(t)
+	usersDir := filepath.Join(dir, "users")
+	seedUser(t, srv, usersDir, &user.User{Name: "alice", Kind: user.KindHuman, Description: "maintainer"})
+
+	w := do(t, srv, http.MethodGet, "/api/users/alice", "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", w.Code)
+	}
+	var ur UserResponse
+	json.Unmarshal(w.Body.Bytes(), &ur)
+	if ur.Name != "alice" {
+		t.Errorf("name = %q, want %q", ur.Name, "alice")
+	}
+	if ur.Kind != user.KindHuman {
+		t.Errorf("kind = %q, want %q", ur.Kind, user.KindHuman)
+	}
+}
+
+func TestHandleGetUser_returnsBody(t *testing.T) {
+	srv, dir := newTestServer(t)
+	usersDir := filepath.Join(dir, "users")
+	seedUser(t, srv, usersDir, &user.User{Name: "agent-1", Kind: user.KindAgent, BodyMD: "# System prompt\n\nBe helpful."})
+
+	w := do(t, srv, http.MethodGet, "/api/users/agent-1", "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", w.Code)
+	}
+	var ur UserResponse
+	json.Unmarshal(w.Body.Bytes(), &ur)
+	if !strings.Contains(ur.Body, "# System prompt\n\nBe helpful.") {
+		t.Errorf("body = %q, want it to contain the seeded body", ur.Body)
+	}
+}
+
+func TestHandleGetUser_notFound(t *testing.T) {
+	srv, _ := newTestServer(t)
+	w := do(t, srv, http.MethodGet, "/api/users/nope", "")
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, want 404", w.Code)
+	}
+}
+
+// --- POST /api/users ---
+
+func TestHandleCreateUser_success(t *testing.T) {
+	srv, dir := newTestServer(t)
+	body := `{"name":"alice","kind":"human","description":"maintainer"}`
+	w := do(t, srv, http.MethodPost, "/api/users", body)
+	if w.Code != http.StatusCreated {
+		t.Fatalf("status = %d, want 201; body: %s", w.Code, w.Body.String())
+	}
+	var ur UserResponse
+	json.Unmarshal(w.Body.Bytes(), &ur)
+	if ur.Name != "alice" {
+		t.Errorf("name = %q, want alice", ur.Name)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "users", "alice", "user.md")); err != nil {
+		t.Errorf("expected file on disk: %v", err)
+	}
+}
+
+func TestHandleCreateUser_missingName(t *testing.T) {
+	srv, _ := newTestServer(t)
+	w := do(t, srv, http.MethodPost, "/api/users", `{"kind":"human"}`)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400", w.Code)
+	}
+}
+
+func TestHandleCreateUser_missingKind(t *testing.T) {
+	srv, _ := newTestServer(t)
+	w := do(t, srv, http.MethodPost, "/api/users", `{"name":"alice"}`)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400", w.Code)
+	}
+}
+
+func TestHandleCreateUser_invalidKind(t *testing.T) {
+	srv, _ := newTestServer(t)
+	w := do(t, srv, http.MethodPost, "/api/users", `{"name":"alice","kind":"robot"}`)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400", w.Code)
+	}
+}
+
+func TestHandleCreateUser_invalidJSON(t *testing.T) {
+	srv, _ := newTestServer(t)
+	w := do(t, srv, http.MethodPost, "/api/users", `{"name":`)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400", w.Code)
+	}
+}
+
+func TestHandleCreateUser_conflict(t *testing.T) {
+	srv, dir := newTestServer(t)
+	usersDir := filepath.Join(dir, "users")
+	seedUser(t, srv, usersDir, &user.User{Name: "alice", Kind: user.KindHuman})
+
+	w := do(t, srv, http.MethodPost, "/api/users", `{"name":"alice","kind":"human"}`)
+	if w.Code != http.StatusConflict {
+		t.Fatalf("status = %d, want 409", w.Code)
+	}
+}
+
+// --- PUT /api/users/{name} ---
+
+func TestHandleUpdateUser_success(t *testing.T) {
+	srv, dir := newTestServer(t)
+	usersDir := filepath.Join(dir, "users")
+	seedUser(t, srv, usersDir, &user.User{Name: "alice", Kind: user.KindHuman, Description: "orig"})
+
+	body := `{"name":"alice","kind":"human","description":"updated"}`
+	w := do(t, srv, http.MethodPut, "/api/users/alice", body)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200; body: %s", w.Code, w.Body.String())
+	}
+	var ur UserResponse
+	json.Unmarshal(w.Body.Bytes(), &ur)
+	if ur.Description != "updated" {
+		t.Errorf("description = %q, want updated", ur.Description)
+	}
+}
+
+func TestHandleUpdateUser_nameMismatch(t *testing.T) {
+	srv, dir := newTestServer(t)
+	usersDir := filepath.Join(dir, "users")
+	seedUser(t, srv, usersDir, &user.User{Name: "alice", Kind: user.KindHuman})
+
+	body := `{"name":"other","kind":"human"}`
+	w := do(t, srv, http.MethodPut, "/api/users/alice", body)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400", w.Code)
+	}
+}
+
+func TestHandleUpdateUser_notFound(t *testing.T) {
+	srv, _ := newTestServer(t)
+	body := `{"name":"ghost","kind":"human"}`
+	w := do(t, srv, http.MethodPut, "/api/users/ghost", body)
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, want 404", w.Code)
+	}
+}
+
+func TestHandleUpdateUser_invalidJSON(t *testing.T) {
+	srv, dir := newTestServer(t)
+	usersDir := filepath.Join(dir, "users")
+	seedUser(t, srv, usersDir, &user.User{Name: "alice", Kind: user.KindHuman})
+
+	w := do(t, srv, http.MethodPut, "/api/users/alice", `{"name":`)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400", w.Code)
+	}
+}
+
+func TestHandleUpdateUser_invalidKind(t *testing.T) {
+	srv, dir := newTestServer(t)
+	usersDir := filepath.Join(dir, "users")
+	seedUser(t, srv, usersDir, &user.User{Name: "alice", Kind: user.KindHuman})
+
+	w := do(t, srv, http.MethodPut, "/api/users/alice", `{"name":"alice","kind":"robot"}`)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400", w.Code)
+	}
+}
+
+// --- PATCH /api/users/{name} ---
+
+func TestHandlePatchUser_success(t *testing.T) {
+	srv, dir := newTestServer(t)
+	usersDir := filepath.Join(dir, "users")
+	seedUser(t, srv, usersDir, &user.User{Name: "alice", Kind: user.KindHuman, Description: "orig"})
+
+	w := do(t, srv, http.MethodPatch, "/api/users/alice", `{"description":"patched"}`)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200; body: %s", w.Code, w.Body.String())
+	}
+	var ur UserResponse
+	json.Unmarshal(w.Body.Bytes(), &ur)
+	if ur.Description != "patched" {
+		t.Errorf("description = %q, want patched", ur.Description)
+	}
+	if ur.Kind != user.KindHuman {
+		t.Errorf("kind = %q, want %q (should be preserved)", ur.Kind, user.KindHuman)
+	}
+}
+
+func TestHandlePatchUser_absentFieldPreservesExisting(t *testing.T) {
+	srv, dir := newTestServer(t)
+	usersDir := filepath.Join(dir, "users")
+	seedUser(t, srv, usersDir, &user.User{Name: "alice", Kind: user.KindHuman, Description: "orig"})
+
+	// Absent "description" must leave it untouched (distinguished from "").
+	w := do(t, srv, http.MethodPatch, "/api/users/alice", `{}`)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200; body: %s", w.Code, w.Body.String())
+	}
+	var ur UserResponse
+	json.Unmarshal(w.Body.Bytes(), &ur)
+	if ur.Description != "orig" {
+		t.Errorf("description = %q, want orig (absent field should not clear it)", ur.Description)
+	}
+}
+
+func TestHandlePatchUser_explicitEmptyStringClears(t *testing.T) {
+	srv, dir := newTestServer(t)
+	usersDir := filepath.Join(dir, "users")
+	seedUser(t, srv, usersDir, &user.User{Name: "alice", Kind: user.KindHuman, Description: "orig"})
+
+	// An explicit "" is distinguished from absent and does clear the field.
+	w := do(t, srv, http.MethodPatch, "/api/users/alice", `{"description":""}`)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200; body: %s", w.Code, w.Body.String())
+	}
+	var ur UserResponse
+	json.Unmarshal(w.Body.Bytes(), &ur)
+	if ur.Description != "" {
+		t.Errorf("description = %q, want empty (explicit \"\" should clear it)", ur.Description)
+	}
+}
+
+func TestHandlePatchUser_ignoresNameField(t *testing.T) {
+	srv, dir := newTestServer(t)
+	usersDir := filepath.Join(dir, "users")
+	seedUser(t, srv, usersDir, &user.User{Name: "alice", Kind: user.KindHuman})
+
+	w := do(t, srv, http.MethodPatch, "/api/users/alice", `{"name":"renamed","description":"patched"}`)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200; body: %s", w.Code, w.Body.String())
+	}
+	var ur UserResponse
+	json.Unmarshal(w.Body.Bytes(), &ur)
+	if ur.Name != "alice" {
+		t.Errorf("name = %q, want alice (name field must be ignored by PATCH)", ur.Name)
+	}
+
+	// Renamed user must not exist under the new name.
+	w2 := do(t, srv, http.MethodGet, "/api/users/renamed", "")
+	if w2.Code != http.StatusNotFound {
+		t.Errorf("GET /api/users/renamed status = %d, want 404", w2.Code)
+	}
+}
+
+func TestHandlePatchUser_notFound(t *testing.T) {
+	srv, _ := newTestServer(t)
+	w := do(t, srv, http.MethodPatch, "/api/users/ghost", `{"description":"x"}`)
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, want 404", w.Code)
+	}
+}
+
+func TestHandlePatchUser_invalidJSON(t *testing.T) {
+	srv, dir := newTestServer(t)
+	usersDir := filepath.Join(dir, "users")
+	seedUser(t, srv, usersDir, &user.User{Name: "alice", Kind: user.KindHuman})
+
+	w := do(t, srv, http.MethodPatch, "/api/users/alice", `{"description":`)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400", w.Code)
+	}
+}
+
+func TestHandlePatchUser_invalidKind(t *testing.T) {
+	srv, dir := newTestServer(t)
+	usersDir := filepath.Join(dir, "users")
+	seedUser(t, srv, usersDir, &user.User{Name: "alice", Kind: user.KindHuman})
+
+	w := do(t, srv, http.MethodPatch, "/api/users/alice", `{"kind":"robot"}`)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400", w.Code)
+	}
+}
+
+// --- DELETE /api/users/{name} ---
+
+func TestHandleDeleteUser_success(t *testing.T) {
+	srv, dir := newTestServer(t)
+	usersDir := filepath.Join(dir, "users")
+	seedUser(t, srv, usersDir, &user.User{Name: "alice", Kind: user.KindHuman})
+
+	w := do(t, srv, http.MethodDelete, "/api/users/alice", "")
+	if w.Code != http.StatusNoContent {
+		t.Fatalf("status = %d, want 204", w.Code)
+	}
+
+	if _, err := os.Stat(filepath.Join(usersDir, "alice", "user.md")); !os.IsNotExist(err) {
+		t.Error("expected file to be deleted")
+	}
+
+	w2 := do(t, srv, http.MethodGet, "/api/users/alice", "")
+	if w2.Code != http.StatusNotFound {
+		t.Fatalf("after delete, GET status = %d, want 404", w2.Code)
+	}
+}
+
+func TestHandleDeleteUser_notFound(t *testing.T) {
+	srv, _ := newTestServer(t)
+	w := do(t, srv, http.MethodDelete, "/api/users/ghost", "")
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, want 404", w.Code)
+	}
+}
+
+func TestHandleDeleteUser_fileAlreadyGone(t *testing.T) {
+	srv, dir := newTestServer(t)
+	usersDir := filepath.Join(dir, "users")
+	seedUser(t, srv, usersDir, &user.User{Name: "alice", Kind: user.KindHuman})
+
+	if err := os.Remove(filepath.Join(usersDir, "alice", "user.md")); err != nil {
+		t.Fatalf("pre-removing file: %v", err)
+	}
+
+	w := do(t, srv, http.MethodDelete, "/api/users/alice", "")
+	if w.Code != http.StatusNoContent {
+		t.Fatalf("status = %d, want 204", w.Code)
+	}
+}
+
+// --- CORS (/api/users) ---
+
+func TestCORSHeaders_users(t *testing.T) {
+	srv, _ := newTestServer(t)
+	w := do(t, srv, http.MethodGet, "/api/users", "")
+	if w.Header().Get("Access-Control-Allow-Origin") != "*" {
+		t.Error("expected CORS Allow-Origin: *")
 	}
 }
 

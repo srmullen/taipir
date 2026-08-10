@@ -77,20 +77,30 @@ func Create(targetDir string, t *task.Task, s store.Store) error {
 	return nil
 }
 
-// Update writes t (whose FilePath the caller has already set from the
-// existing DB record) to disk and syncs it to the store. If the Upsert
-// fails, Update does not touch the file — the newly written content stays
-// in place, since the markdown file is the source of truth and a stale DB
-// index is recoverable via 'taipir sync'/'taipir build', but destroying a
-// just-written edit is not. See docs/adr/0007-write-path-rollback-asymmetry.md.
-func Update(t *task.Task, s store.Store) error {
-	if err := os.WriteFile(t.FilePath, []byte(task.Format(*t)), 0644); err != nil {
-		return fmt.Errorf("writing task file: %w", err)
+// UpdateFile writes content to the already-existing file at filePath and
+// syncs it via upsert, generalizing the update half of the write-then-sync
+// invariant (see the package doc and CreateFile) for entities other than
+// Task that follow the same shape — e.g. the User HTTP handlers. If the
+// write succeeds but upsert fails, UpdateFile does not touch the file — the
+// newly written content stays in place, since the markdown file is the
+// source of truth and a stale DB index is recoverable via 'taipir
+// sync'/'taipir build', but destroying a just-written edit is not. See
+// docs/adr/0007-write-path-rollback-asymmetry.md.
+func UpdateFile(filePath, content string, upsert func() error) error {
+	if err := os.WriteFile(filePath, []byte(content), 0644); err != nil {
+		return fmt.Errorf("writing file: %w", err)
 	}
 
-	if err := s.Upsert(t); err != nil {
-		return fmt.Errorf("syncing task to database: %w", err)
+	if err := upsert(); err != nil {
+		return fmt.Errorf("syncing to database: %w", err)
 	}
 
 	return nil
+}
+
+// Update writes t (whose FilePath the caller has already set from the
+// existing DB record) to disk and syncs it to the store. See UpdateFile for
+// the rollback-asymmetry rationale.
+func Update(t *task.Task, s store.Store) error {
+	return UpdateFile(t.FilePath, task.Format(*t), func() error { return s.Upsert(t) })
 }
