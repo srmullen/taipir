@@ -2,14 +2,15 @@
   import { marked } from 'marked'
   import DOMPurify from 'dompurify'
   import { untrack, onMount } from 'svelte'
-  import { getTask, listTasks, createTask, patchTask, lanesForBoard, boardLabel } from '../api'
-  import type { Task, Board } from '../api/types'
+  import { getTask, listTasks, listUsers, createTask, patchTask, lanesForBoard, boardLabel } from '../api'
+  import type { Task, Board, User } from '../api/types'
   import { buildPatch, optStr, splitCSV, distinctTags, type EditableFields } from '../task-fields'
   import Button from './Button.svelte'
   import Spinner from './Spinner.svelte'
   import MarkdownEditor from './MarkdownEditor.svelte'
   import LinkPicker from './LinkPicker.svelte'
   import TagInput from './TagInput.svelte'
+  import UserPicker from './UserPicker.svelte'
 
   let { name, boards = [], currentBoard = '', create = false, onclose, onnavigate, ondelete, oncreated }: {
     name?: string
@@ -99,6 +100,14 @@
     listTasks().then(ts => { allTasks = ts }).catch(() => {})
   })
   let pickerCandidates = $derived(task ? allTasks.filter(t => t.name !== task!.name) : allTasks)
+
+  // Candidates for the "Assigned To" picker, fetched once the same way
+  // (docs/adr/0023-user-web-ui.md) — a failed fetch just leaves the picker
+  // with no candidates rather than blocking the rest of the page.
+  let allUsers = $state<User[]>([])
+  onMount(() => {
+    listUsers().then(us => { allUsers = us }).catch(() => {})
+  })
 
   // Distinct tag values already used across the same task list, for the
   // Tags chip input's suggestions (gh-55). Unlike the link pickers this is
@@ -373,7 +382,7 @@
             <th>Assigned To</th>
             <td>
               {#if pageMode === 'edit'}
-                <input type="text" bind:value={editFields!.assigned_to} />
+                <UserPicker bind:value={editFields!.assigned_to} users={allUsers} />
               {:else}
                 {task?.assigned_to}
               {/if}

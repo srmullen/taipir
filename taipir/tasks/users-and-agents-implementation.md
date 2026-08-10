@@ -1,7 +1,7 @@
 ---
 name: users-and-agents-implementation
 description: 'PRD: implement the User (human|agent) entity spec across storage, CLI, HTTP API, and web UI'
-lane: backlog
+lane: in-progress
 tags: ready-for-agent,enhancement,prd
 created-at: "2026-08-10"
 created-by: Claude

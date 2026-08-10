@@ -1,9 +1,9 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte'
-  import { getBoards, listTasks, patchTask, visibleLanesForBoard, hiddenLanesForBoard } from '../lib/api'
-  import type { Task, TaskListFilters } from '../lib/api'
+  import { getBoards, listTasks, listUsers, patchTask, visibleLanesForBoard, hiddenLanesForBoard } from '../lib/api'
+  import type { Task, TaskListFilters, User } from '../lib/api'
   import { distinctTags } from '../lib/task-fields'
-  import { BoardColumn, Spinner, TagInput } from '../lib/components'
+  import { BoardColumn, Spinner, TagInput, UserPicker } from '../lib/components'
   import { startPolling } from '../lib/poll'
 
   let { board = '', onselect, onhiddenlaneclick }: {
@@ -38,6 +38,12 @@
 
   onMount(() => {
     listTasks().then(ts => { allTasksForTags = ts }).catch(() => {})
+  })
+
+  // Candidates for the "Assigned" filter's picker, fetched once the same way.
+  let allUsers = $state<User[]>([])
+  onMount(() => {
+    listUsers().then(us => { allUsers = us }).catch(() => {})
   })
 
   // Hidden lanes with at least one task, in board-configured order — derived
@@ -180,11 +186,13 @@
       oninput={onFilterChange}
     />
 
-    <input
-      type="text"
-      placeholder="Assigned…"
+    <UserPicker
+      compact
       bind:value={assignedFilter}
-      oninput={onFilterChange}
+      users={allUsers}
+      placeholder="Assigned…"
+      clearLabel="All assigned"
+      onchange={() => fetchAll()}
     />
 
     <TagInput bind:value={tagsFilter} candidates={tagCandidates} placeholder="Filter by tag…" onchange={() => fetchAll()} />

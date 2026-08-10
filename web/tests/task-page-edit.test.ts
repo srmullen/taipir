@@ -62,15 +62,15 @@ test.describe('TaskPage — edit mode', () => {
 
   test('Cmd/Ctrl+Enter saves from a metadata field regardless of focus', async ({ page }) => {
     await page.locator('.task-page').getByRole('button', { name: 'Edit' }).click()
-    const assignedRow = page.locator('.task-page .meta-table tr', { has: page.locator('th', { hasText: 'Assigned To' }) })
-    await assignedRow.locator('input').fill('carol')
+    const statusRow = page.locator('.task-page .meta-table tr', { has: page.locator('th', { hasText: 'Status' }) })
+    await statusRow.locator('input').fill('blocked')
 
     const patchReq = page.waitForRequest(
       req => req.url().includes('/api/tasks/task-beta') && req.method() === 'PATCH',
     )
-    await assignedRow.locator('input').press('ControlOrMeta+Enter')
+    await statusRow.locator('input').press('ControlOrMeta+Enter')
     const req = await patchReq
-    expect(JSON.parse(req.postData() ?? '{}').assigned_to).toBe('carol')
+    expect(JSON.parse(req.postData() ?? '{}').status).toBe('blocked')
   })
 
   test('a failed save shows an inline error and preserves in-progress edits', async ({ page }) => {

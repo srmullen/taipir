@@ -1,4 +1,4 @@
-import type { Board, Lane, Task } from '../../src/lib/api/types'
+import type { Board, Lane, Task, User } from '../../src/lib/api/types'
 
 export const mockTasks: Task[] = [
   {
@@ -66,6 +66,15 @@ export const mockTasksWithLinks: Task[] = [
     related: 'task-gamma',
     body: '# Task Delta',
   },
+]
+
+// Names deliberately overlap mockTasks' pre-existing assigned_to values
+// (alice/bob) so picker-selection tests and pre-populated-value tests share
+// the same fixture data.
+export const mockUsers: User[] = [
+  { name: 'alice', kind: 'human', description: 'Backend engineer' },
+  { name: 'bob', kind: 'human', description: 'Frontend engineer' },
+  { name: 'agent-1', kind: 'agent', description: 'Triage agent' },
 ]
 
 export const mockLanes: Lane[] = ['backlog', 'todo', 'in-progress', 'review', 'done', 'cancelled'].map(

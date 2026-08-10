@@ -1,4 +1,4 @@
-import type { Board, Task, CreateTaskRequest, UpdateTaskRequest, PatchTaskRequest, TaskListFilters } from './types'
+import type { Board, Task, CreateTaskRequest, UpdateTaskRequest, PatchTaskRequest, TaskListFilters, User } from './types'
 
 async function checkResponse(res: Response): Promise<Response> {
   if (!res.ok) {
@@ -65,4 +65,10 @@ export async function deleteTask(name: string): Promise<void> {
   await checkResponse(await fetch(`/api/tasks/${encodeURIComponent(name)}`, {
     method: 'DELETE',
   }))
+}
+
+export async function listUsers(): Promise<User[]> {
+  const res = await checkResponse(await fetch('/api/users'))
+  const data = await res.json()
+  return data.users as User[]
 }

@@ -16,7 +16,7 @@ test('board view has a filter bar with priority, status, assigned, and tags cont
   const bar = page.locator('.board-view .filter-bar')
   await expect(bar.locator('select[aria-label="Filter by priority"]')).toBeVisible()
   await expect(bar.locator('input[placeholder="Status…"]')).toBeVisible()
-  await expect(bar.locator('input[placeholder="Assigned…"]')).toBeVisible()
+  await expect(bar.locator('.user-picker .picker-trigger', { hasText: 'Assigned…' })).toBeVisible()
   await expect(bar.locator('.tag-input')).toBeVisible()
 })
 
@@ -40,8 +40,9 @@ test('status filter narrows board cards', async ({ page }) => {
 })
 
 test('assigned filter narrows board cards', async ({ page }) => {
-  const assignedInput = page.locator('.board-view .filter-bar input[placeholder="Assigned…"]')
-  await assignedInput.fill('bob')
+  const assignedFilter = page.locator('.board-view .filter-bar .user-picker')
+  await assignedFilter.locator('.picker-trigger').click()
+  await assignedFilter.locator('.user-option', { hasText: 'bob' }).click()
   await page.waitForResponse(res => res.url().includes('/api/tasks?') && res.request().method() === 'GET')
   await expect(page.locator('[data-lane="in-progress"] .card-title', { hasText: 'task-beta' })).toBeVisible()
   await expect(page.locator('[data-lane="backlog"] .card-title', { hasText: 'task-alpha' })).not.toBeVisible()

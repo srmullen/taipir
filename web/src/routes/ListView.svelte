@@ -1,9 +1,9 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte'
-  import { getBoards, listTasks, lanesForBoard, boardLabel } from '../lib/api'
-  import type { Board, Task, TaskListFilters } from '../lib/api'
+  import { getBoards, listTasks, listUsers, lanesForBoard, boardLabel } from '../lib/api'
+  import type { Board, Task, TaskListFilters, User } from '../lib/api'
   import { splitCSV, distinctTags } from '../lib/task-fields'
-  import { Badge, Spinner, TagInput } from '../lib/components'
+  import { Badge, Spinner, TagInput, UserPicker } from '../lib/components'
   import { startPolling } from '../lib/poll'
 
   const ALL_BOARDS = '__all__'
@@ -69,6 +69,12 @@
 
   onMount(() => {
     listTasks().then(ts => { allTasksForTags = ts }).catch(() => {})
+  })
+
+  // Candidates for the "Assigned" filter's picker, fetched once the same way.
+  let allUsers = $state<User[]>([])
+  onMount(() => {
+    listUsers().then(us => { allUsers = us }).catch(() => {})
   })
 
   // Silent background polling: set up once on mount, independent of onMount
@@ -182,11 +188,13 @@
       oninput={onFilterChange}
     />
 
-    <input
-      type="text"
-      placeholder="Assigned…"
+    <UserPicker
+      compact
       bind:value={assignedFilter}
-      oninput={onFilterChange}
+      users={allUsers}
+      placeholder="Assigned…"
+      clearLabel="All assigned"
+      onchange={() => fetchTasks()}
     />
 
     <TagInput bind:value={tagsFilter} candidates={tagCandidates} placeholder="Filter by tag…" onchange={() => fetchTasks()} />

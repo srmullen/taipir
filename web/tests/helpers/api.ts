@@ -1,11 +1,12 @@
 import type { Page } from '@playwright/test'
-import type { Board, Task } from '../../src/lib/api/types'
+import type { Board, Task, User } from '../../src/lib/api/types'
 import { splitCSV } from '../../src/lib/task-fields'
-import { mockTasks, mockBoards } from '../fixtures/tasks'
+import { mockTasks, mockBoards, mockUsers } from '../fixtures/tasks'
 
 interface MockOptions {
   tasks?: Task[]
   boards?: Board[]
+  users?: User[]
 }
 
 export async function setupApiMocks(page: Page, opts: MockOptions = {}) {
@@ -13,6 +14,7 @@ export async function setupApiMocks(page: Page, opts: MockOptions = {}) {
   // (e.g. a board refetch after editing a task's lane) reflects the change.
   const tasks = [...(opts.tasks ?? mockTasks)]
   const boards = opts.boards ?? mockBoards
+  const users = opts.users ?? mockUsers
 
   await page.route(/\/api\//, async route => {
     const url = new URL(route.request().url())
@@ -24,6 +26,14 @@ export async function setupApiMocks(page: Page, opts: MockOptions = {}) {
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify(boards),
+      })
+    }
+
+    if (pathname === '/api/users' && method === 'GET') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ users }),
       })
     }
 

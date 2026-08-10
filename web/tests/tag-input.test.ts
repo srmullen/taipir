@@ -101,7 +101,7 @@ test.describe('TaskPage — Tags chip input', () => {
     await expect(tagsRow.locator('.suggestion')).toBeVisible()
 
     await tagsRow.locator('.picker-input').press('Tab')
-    await expect(assignedRow.locator('input')).toBeFocused()
+    await expect(assignedRow.locator('.picker-trigger')).toBeFocused()
   })
 
   test('focusing the field alone (no typing) does not open the suggestion dropdown', async ({ page }) => {

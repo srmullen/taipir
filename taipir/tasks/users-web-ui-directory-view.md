@@ -1,7 +1,7 @@
 ---
 name: users-web-ui-directory-view
 description: New Users page in the web UI (directory sidebar + detail pane)
-lane: backlog
+lane: todo
 tags: ready-for-agent,enhancement
 created-at: "2026-08-10"
 created-by: Claude

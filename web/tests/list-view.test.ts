@@ -28,14 +28,16 @@ test('lane filter shows only matching tasks', async ({ page }) => {
 })
 
 test('assigned-to filter narrows results', async ({ page }) => {
-  const assignedInput = page.locator('input[placeholder="Assigned…"]')
-  await assignedInput.fill('bob')
-  // Wait for debounced re-fetch to complete
+  const assignedFilter = page.locator('.filter-bar .user-picker')
+  await assignedFilter.locator('.picker-trigger').click()
+  await assignedFilter.locator('.user-option', { hasText: 'bob' }).click()
+  // Wait for the re-fetch to complete
   await page.waitForResponse(res => res.url().includes('/api/tasks') && res.request().method() === 'GET')
   await expect(page.locator('tbody').getByText('task-beta')).toBeVisible()
   await expect(page.locator('tbody').getByText('task-alpha')).not.toBeVisible()
 
-  await assignedInput.clear()
+  await assignedFilter.locator('.picker-trigger').click()
+  await assignedFilter.locator('.clear-option').click()
   await page.waitForResponse(res => res.url().includes('/api/tasks') && res.request().method() === 'GET')
   await expect(page.locator('tbody').getByText('task-alpha')).toBeVisible()
 })

@@ -92,3 +92,13 @@ export interface TaskListFilters {
   priority?: string
   parent?: string
 }
+
+export interface User {
+  name: string
+  kind: string
+  description?: string
+  created_at?: string
+  created_by?: string
+  dir?: string
+  body?: string
+}
