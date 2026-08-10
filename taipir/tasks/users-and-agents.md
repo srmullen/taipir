@@ -31,8 +31,7 @@ The destination is the **spec**, not the implementation — this map stops once 
 
 ## Not yet specified
 
-- Whether any access-control/permissions model is needed around who can create or edit User records — taipir currently has no auth anywhere, so this may stay out of scope entirely, but it's not yet ruled on.
-- Whether agent definitions (system prompt + skills) should be shareable/importable across separate taipir projects, or are always local to one project's user store.
+(empty — both remaining fog items graduated into tickets: `users-access-control`, `users-cross-project-sharing`)
 
 ## Out of scope
 
