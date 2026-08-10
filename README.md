@@ -60,11 +60,11 @@ on why the web UI must be built before the Go binary.
 - How to group stories on a board? Sprints? What is the folder structure? Can a user define their own folder structure (in the config)? Organize command? At what point am I just making an inefficient DB?
 - Taipir should have skills. Could have a taipir slash command to interact with the skills in taipir. Or do taipir skill get copied/symlinked to the relevant location?
 - Should have a command that instructs agents how to use it.
-- Need to be able to filter by tags on the board and list pages
 - Changes to taipir config should reflect without needing to restart the server
 - Every story should get an id. Should be same as the default name of a task if not name is provided. Tasks can be referenced by their id, which will be more wieldy the the title.
 - Improve task cards. (Don't need to display column in the card. add other tags. add assigned to.)
 - There should be a way to see tickets that don't have a lane, or have a lane that isn't on a board (ex. misspelled lane).
+- Filter by parent tasks
 
 ## Usage
 

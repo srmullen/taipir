@@ -37,3 +37,19 @@ The implicit, unnamed board defined by the top-level `tasks_dir`/`lanes` fields 
 
 **Prefix**:
 The short string a board suggests as the first part of a generated task name (`<prefix>-<n>`). Defaults to the board's directory name; overridable per board. A suggestion only — task names are never validated against it.
+
+**User**:
+An entity a task can be assigned to — a human or an AI agent, distinguished by its `kind` field (`human` | `agent`). Stored the same way as **Task**: a Markdown file (fixed name `user.md`) with YAML frontmatter as source of truth, one per `<users_dir>/<name>/` directory. `users_dir` is a top-level `taipir.toml` field (default `users`), sibling to `tasks_dir` rather than nested inside it, since users are global to the project — not scoped to a board the way tasks are. Frontmatter is deliberately minimal: `name`, `kind`, `description`, `created-at`, `created-by`. See docs/adr/0018-user-schema-and-layout.md.
+_Avoid_: Assignee — a User is the entity; "assignee" describes its relationship to a Task, not the entity itself.
+
+**Agent** (a kind of User):
+A User whose `kind` is `agent`. Its system prompt is its `user.md` body — the same body/frontmatter split **Task** already uses — not a separate field or file. Its skills live in a `skills/` subdirectory of its user directory, one subdirectory per skill mirroring `.claude/skills/`'s shape (each containing at least a `SKILL.md`). Taipir stores an agent's identity and config; it does not invoke, dispatch, or orchestrate agents — see docs/adr/0018-user-schema-and-layout.md.
+_Avoid_: Implying taipir runs agents — it is a passive store only. That boundary is deliberate; see the "Users and Agents" wayfinder map for what's out of scope.
+
+**Assignment**:
+The relationship expressed by a Task's `assigned-to` field holding a **User**'s `name`. Representation is unchanged from today — still a bare string — but it's now a soft reference to a User, validated the same way `parent`/`depends-on`/`related` already are (`pkg/validate/links.go`): a name that doesn't match any User produces a `taipir build`-time warning, never a hard error, and nothing blocks writing or syncing a task whose `assigned-to` doesn't (yet, or ever) match a User record. No migration exists or is needed for pre-existing free-text `assigned-to` values — they keep working unchanged. See docs/adr/0019-assigned-to-references-user.md.
+_Avoid_: Treating a missing match as invalid — an unmatched `assigned-to` is a warning, not an error, exactly like an unmatched `parent`/`depends-on`/`related` today.
+
+**Agent bundle**:
+The inlined, self-contained content of an **Agent** — its `body` (free text, conventionally its system prompt) and every file of every skill in its `skills/` directory, embedded directly in an API response (`GET /api/users/{name}/bundle`) rather than referenced by path. Exists specifically to serve callers without filesystem access to the taipir project directory; a caller that already has such access has no need for it, since reading `<users_dir>/<name>/` directly is simpler. See docs/adr/0022-user-http-api-surface.md.
+_Avoid_: Assuming taipir does anything with a bundle beyond returning it — fetching one is the caller's move, not taipir's; producing it is where taipir's passive-store responsibility ends.
