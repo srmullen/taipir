@@ -104,7 +104,7 @@ test.describe('task detail page and list view lane selectors', () => {
   })
 
   test('the task detail lane selector lists hidden lanes as options', async ({ page }) => {
-    await page.goto('/?task=task-beta')
+    await page.goto('/tasks/task-beta')
     await expect(page.locator('.task-page .task-name')).toHaveText('task-beta')
     await page.locator('.task-page').getByRole('button', { name: 'Edit' }).click()
 
@@ -152,7 +152,7 @@ test.describe('moving tasks into and out of hidden lanes via the task detail pag
     await expect(page.locator('.task-page').getByRole('button', { name: 'Edit' })).toBeVisible()
 
     await page.keyboard.press('Escape')
-    await expect(page.locator('.task-page-overlay')).not.toBeVisible()
+    await expect(page.locator('.task-page')).not.toBeVisible()
     await page.getByRole('button', { name: 'Board' }).click()
 
     await expect(page.locator('[data-lane="in-progress"] .card-title', { hasText: 'task-beta' })).not.toBeVisible()
@@ -161,7 +161,7 @@ test.describe('moving tasks into and out of hidden lanes via the task detail pag
   })
 
   test('moving a task out of a hidden lane back to a visible lane returns it to the board', async ({ page }) => {
-    await page.goto('/?task=task-alpha')
+    await page.goto('/tasks/task-alpha')
     await expect(page.locator('.task-page .task-name')).toHaveText('task-alpha')
     await page.locator('.task-page').getByRole('button', { name: 'Edit' }).click()
 
@@ -176,7 +176,7 @@ test.describe('moving tasks into and out of hidden lanes via the task detail pag
     await expect(page.locator('.task-page').getByRole('button', { name: 'Edit' })).toBeVisible()
 
     await page.keyboard.press('Escape')
-    await expect(page.locator('.task-page-overlay')).not.toBeVisible()
+    await expect(page.locator('.task-page')).not.toBeVisible()
     await page.getByRole('button', { name: 'Board' }).click()
 
     await expect(page.locator('[data-lane="todo"] .card-title', { hasText: 'task-alpha' })).toBeVisible()

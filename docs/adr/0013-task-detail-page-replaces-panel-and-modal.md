@@ -47,4 +47,7 @@ an open vocabulary and not references to other tasks.
 
 ## Status
 
-accepted
+accepted — the overlay-vs-path-routing rationale (including the "Full page
+navigation" rejected option above) is superseded by ADR-0024, which moves
+the task detail page to a full-page route. The view/edit-mode split,
+CodeMirror editor, and link/tag pickers described here are unaffected.

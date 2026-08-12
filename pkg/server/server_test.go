@@ -1350,14 +1350,50 @@ func TestHandleStatic_indexHTML(t *testing.T) {
 	}
 }
 
-func TestHandleStatic_notFound(t *testing.T) {
+func TestHandleStatic_extensionlessUnmatchedPathFallsBackToIndexHTML(t *testing.T) {
 	srv, _ := newTestServer(t)
-	w := do(t, srv, http.MethodGet, "/does-not-exist", "")
+	w := do(t, srv, http.MethodGet, "/tasks/does-not-exist", "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200 (SPA fallback)", w.Code)
+	}
+	if ct := w.Header().Get("Content-Type"); !strings.HasPrefix(ct, "text/html") {
+		t.Errorf("Content-Type = %q, want text/html prefix", ct)
+	}
+	if !strings.Contains(w.Body.String(), "<div id=\"app\">") {
+		t.Error("expected index.html fallback body, got something else")
+	}
+}
+
+func TestHandleStatic_missingAssetWithExtensionStill404s(t *testing.T) {
+	srv, _ := newTestServer(t)
+	w := do(t, srv, http.MethodGet, "/assets/does-not-exist.js", "")
 	if w.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, want 404", w.Code)
 	}
 	if strings.Contains(w.Body.String(), "<div id=\"app\">") {
-		t.Error("expected plain 404, not index.html fallback")
+		t.Error("expected plain 404, not index.html fallback, for a missing asset with an extension")
+	}
+}
+
+func TestHandleStatic_unmatchedAPIPathStays404NotFallback(t *testing.T) {
+	srv, _ := newTestServer(t)
+	w := do(t, srv, http.MethodGet, "/api/nonexistent-endpoint", "")
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, want 404", w.Code)
+	}
+	if strings.Contains(w.Body.String(), "<div id=\"app\">") {
+		t.Error("an unmatched /api/* path must never fall back to index.html, extensionless or not")
+	}
+}
+
+func TestHandleStatic_unmatchedHealthSubpathStays404NotFallback(t *testing.T) {
+	srv, _ := newTestServer(t)
+	w := do(t, srv, http.MethodGet, "/health/nonexistent", "")
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, want 404", w.Code)
+	}
+	if strings.Contains(w.Body.String(), "<div id=\"app\">") {
+		t.Error("an unmatched /health/* path must never fall back to index.html, extensionless or not")
 	}
 }
 

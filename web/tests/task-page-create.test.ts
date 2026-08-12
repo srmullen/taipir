@@ -11,7 +11,7 @@ test.describe('TaskPage — create mode', () => {
   })
 
   test('"+ New Task" opens TaskPage directly in edit mode with blank fields, no modal', async ({ page }) => {
-    await expect(page.locator('.task-page-overlay')).toBeVisible()
+    await expect(page.locator('.task-page')).toBeVisible()
     await expect(page.locator('.modal-overlay')).not.toBeVisible()
     await expect(page.locator('form.task-form')).not.toBeVisible()
 
@@ -42,25 +42,25 @@ test.describe('TaskPage — create mode', () => {
 
     await expect(page.locator('.task-page .task-name')).toHaveText('new-test-task')
     await expect(page.locator('.task-page').getByRole('button', { name: 'Edit' })).toBeVisible()
-    await expect(page).toHaveURL(/[?&]task=new-test-task/)
+    await expect(page).toHaveURL(/\/tasks\/new-test-task$/)
   })
 
-  test('Cancel button while creating (before any save) closes the overlay entirely with no ?task= param', async ({ page }) => {
+  test('Cancel button while creating (before any save) navigates back with no task created', async ({ page }) => {
     await page.locator('.task-page').getByRole('button', { name: 'Cancel' }).click()
-    await expect(page.locator('.task-page-overlay')).not.toBeVisible()
-    await expect(page).not.toHaveURL(/task=/)
+    await expect(page.locator('.task-page')).not.toBeVisible()
+    await expect(page).toHaveURL('/')
   })
 
-  test('Escape while creating (before any save) closes the overlay entirely with no ?task= param', async ({ page }) => {
+  test('Escape while creating (before any save) navigates back with no task created', async ({ page }) => {
     await page.keyboard.press('Escape')
-    await expect(page.locator('.task-page-overlay')).not.toBeVisible()
-    await expect(page).not.toHaveURL(/task=/)
+    await expect(page.locator('.task-page')).not.toBeVisible()
+    await expect(page).toHaveURL('/')
   })
 
-  test('clicking outside while creating (before any save) closes the overlay entirely with no ?task= param', async ({ page }) => {
-    await page.locator('.task-page-overlay').click({ position: { x: 5, y: 5 } })
-    await expect(page.locator('.task-page-overlay')).not.toBeVisible()
-    await expect(page).not.toHaveURL(/task=/)
+  test('the Back link while creating (before any save) navigates back with no task created', async ({ page }) => {
+    await page.getByRole('button', { name: '← Back' }).click()
+    await expect(page.locator('.task-page')).not.toBeVisible()
+    await expect(page).toHaveURL('/')
   })
 })
 

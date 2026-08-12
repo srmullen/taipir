@@ -8,7 +8,7 @@ function fieldRow(page: import('@playwright/test').Page, label: string) {
 test.describe('TaskPage — Assigned To picker', () => {
   test.beforeEach(async ({ page }) => {
     await setupApiMocks(page)
-    await page.goto('/?task=task-alpha')
+    await page.goto('/tasks/task-alpha')
     await expect(page.locator('.task-page .task-name')).toHaveText('task-alpha')
     await page.locator('.task-page').getByRole('button', { name: 'Edit' }).click()
   })
@@ -65,7 +65,7 @@ test.describe('TaskPage — Assigned To picker', () => {
 
   test('an existing assignment pre-populates the trigger label', async ({ page }) => {
     await page.locator('.task-page').getByRole('button', { name: 'Cancel' }).click()
-    await page.goto('/?task=task-beta')
+    await page.goto('/tasks/task-beta')
     await expect(page.locator('.task-page .task-name')).toHaveText('task-beta')
     await page.locator('.task-page').getByRole('button', { name: 'Edit' }).click()
 

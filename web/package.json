@@ -28,6 +28,7 @@
     "@types/dompurify": "^3.0.5",
     "codemirror": "^6.0.2",
     "dompurify": "^3.3.1",
-    "marked": "^17.0.3"
+    "marked": "^17.0.3",
+    "svelte-routing": "^2.13.0"
   }
 }

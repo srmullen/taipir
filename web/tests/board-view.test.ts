@@ -29,7 +29,7 @@ test('task-beta card is in the in-progress column', async ({ page }) => {
 
 test('clicking a task card opens the task page', async ({ page }) => {
   await page.locator('[data-lane="in-progress"] .card-title', { hasText: 'task-beta' }).click()
-  await expect(page.locator('.task-page-overlay')).toBeVisible()
+  await expect(page.locator('.task-page')).toBeVisible()
   await expect(page.locator('.task-page .task-name')).toHaveText('task-beta')
 })
 

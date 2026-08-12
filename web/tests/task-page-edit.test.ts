@@ -5,15 +5,15 @@ import { mockTasks } from './fixtures/tasks'
 test.describe('TaskPage — edit mode', () => {
   test.beforeEach(async ({ page }) => {
     await setupApiMocks(page)
-    await page.goto('/?task=task-beta')
+    await page.goto('/tasks/task-beta')
     await expect(page.locator('.task-page .task-name')).toHaveText('task-beta')
   })
 
   test('Edit button switches to edit mode in place, no navigation or modal', async ({ page }) => {
     await page.locator('.task-page').getByRole('button', { name: 'Edit' }).click()
-    await expect(page.locator('.task-page-overlay')).toBeVisible()
+    await expect(page.locator('.task-page')).toBeVisible()
     await expect(page.locator('.modal-overlay')).not.toBeVisible()
-    await expect(page).toHaveURL(/[?&]task=task-beta/)
+    await expect(page).toHaveURL(/\/tasks\/task-beta$/)
 
     // Same row-based layout: Lane row now holds a <select> instead of text.
     const laneRow = page.locator('.task-page .meta-table tr', { has: page.locator('th', { hasText: 'Lane' }) })
@@ -48,16 +48,20 @@ test.describe('TaskPage — edit mode', () => {
     await expect(page.locator('.task-page .task-desc')).toHaveText('In progress item')
   })
 
-  test('Escape while editing reverts to view mode without closing the overlay', async ({ page }) => {
+  test('Escape while editing reverts to view mode without navigating away', async ({ page }) => {
     await page.locator('.task-page').getByRole('button', { name: 'Edit' }).click()
     await page.keyboard.press('Escape')
 
-    await expect(page.locator('.task-page-overlay')).toBeVisible()
+    await expect(page.locator('.task-page')).toBeVisible()
     await expect(page.locator('.task-page').getByRole('button', { name: 'Edit' })).toBeVisible()
+    await expect(page).toHaveURL(/\/tasks\/task-beta$/)
 
-    // A second Escape (now in view mode) closes the overlay per #50.
+    // A second Escape (now in view mode) navigates away — this test's
+    // beforeEach loads /tasks/task-beta directly with no prior in-app
+    // history, so it falls back to the default board (ADR-0024).
     await page.keyboard.press('Escape')
-    await expect(page.locator('.task-page-overlay')).not.toBeVisible()
+    await expect(page.locator('.task-page')).not.toBeVisible()
+    await expect(page).toHaveURL('/')
   })
 
   test('Cmd/Ctrl+Enter saves from a metadata field regardless of focus', async ({ page }) => {
@@ -98,7 +102,7 @@ test.describe('TaskPage — edit mode, lane validation', () => {
     // data. Exercise that directly rather than via the select itself.
     const taskWithNoLane = { ...mockTasks[1], lane: '' }
     await setupApiMocks(page, { tasks: [taskWithNoLane] })
-    await page.goto(`/?task=${taskWithNoLane.name}`)
+    await page.goto(`/tasks/${taskWithNoLane.name}`)
     await expect(page.locator('.task-page .task-name')).toHaveText(taskWithNoLane.name)
 
     await page.locator('.task-page').getByRole('button', { name: 'Edit' }).click()

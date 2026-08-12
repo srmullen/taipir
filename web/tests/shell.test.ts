@@ -28,16 +28,16 @@ test('toggles to list view and back to board view', async ({ page }) => {
 
 test('new task button opens TaskPage directly in create mode, no modal', async ({ page }) => {
   await page.getByRole('button', { name: '+ New Task' }).click()
-  await expect(page.locator('.task-page-overlay')).toBeVisible()
+  await expect(page.locator('.task-page')).toBeVisible()
   await expect(page.locator('.task-page .task-name-input')).toBeVisible()
   await expect(page.locator('.modal-overlay')).not.toBeVisible()
 })
 
 test('Escape closes the create-mode task page', async ({ page }) => {
   await page.getByRole('button', { name: '+ New Task' }).click()
-  await expect(page.locator('.task-page-overlay')).toBeVisible()
+  await expect(page.locator('.task-page')).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(page.locator('.task-page-overlay')).not.toBeVisible()
+  await expect(page.locator('.task-page')).not.toBeVisible()
 })
 
 test('Escape closes the task page', async ({ page }) => {
@@ -45,7 +45,7 @@ test('Escape closes the task page', async ({ page }) => {
   await expect(page.locator('.board-view')).toBeVisible()
   // task-alpha is in the backlog column
   await page.locator('[data-lane="backlog"] .card-title').first().click()
-  await expect(page.locator('.task-page-overlay')).toBeVisible()
+  await expect(page.locator('.task-page')).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(page.locator('.task-page-overlay')).not.toBeVisible()
+  await expect(page.locator('.task-page')).not.toBeVisible()
 })

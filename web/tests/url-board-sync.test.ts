@@ -7,53 +7,116 @@ test.describe('with multiple boards', () => {
     await setupApiMocks(page, { boards: mockBoardsMulti, tasks: mockTasksMulti })
   })
 
-  test('loading with a valid ?board= param lands on that board', async ({ page }) => {
-    await page.goto('/?board=proja')
+  test('loading /b/:board lands on that board', async ({ page }) => {
+    await page.goto('/b/proja')
     await expect(page.locator('.board-view')).toBeVisible()
     await expect(page.locator('.board-switcher')).toHaveValue('proja')
     await expect(page.locator('[data-lane="triage"]')).toBeVisible()
     await expect(page.locator('[data-lane="backlog"]')).not.toBeVisible()
   })
 
-  test('loading with an unrecognized ?board= value falls back to default with no error banner', async ({ page }) => {
-    await page.goto('/?board=nonexistent')
-    await expect(page.locator('.board-view')).toBeVisible()
-    await expect(page.locator('.board-switcher')).toHaveValue('')
-    await expect(page.locator('[data-lane="backlog"]')).toBeVisible()
-    await expect(page.locator('.error-banner')).not.toBeVisible()
-    // The stale param is scrubbed so the URL matches what's on screen.
-    await expect(page).not.toHaveURL(/board=/)
+  test('loading an unrecognized board path shows a not-found message, not a silent fallback', async ({ page }) => {
+    await page.goto('/b/nonexistent')
+    await expect(page.getByTestId('not-found')).toContainText('Board "nonexistent" not found')
+    await expect(page.locator('.board-view')).not.toBeVisible()
   })
 
-  test('switching boards via the switcher updates the URL without a page reload', async ({ page }) => {
+  test('switching boards via the switcher navigates to /b/:board', async ({ page }) => {
     await page.goto('/')
     await expect(page.locator('[data-lane="backlog"]')).toBeVisible()
 
     await page.locator('.board-switcher').selectOption('proja')
     await expect(page.locator('[data-lane="triage"]')).toBeVisible()
-    await expect(page).toHaveURL(/[?&]board=proja/)
+    await expect(page).toHaveURL(/\/b\/proja$/)
 
     await page.locator('.board-switcher').selectOption('')
     await expect(page.locator('[data-lane="backlog"]')).toBeVisible()
-    await expect(page).not.toHaveURL(/board=/)
+    await expect(page).toHaveURL(/\/$/)
   })
 
-  test('the view toggle is not reflected in the URL', async ({ page }) => {
-    await page.goto('/?board=proja')
+  test('the view toggle is reflected in the URL', async ({ page }) => {
+    await page.goto('/b/proja')
     await expect(page.locator('[data-lane="triage"]')).toBeVisible()
 
     await page.getByRole('button', { name: 'List' }).click()
     await expect(page.locator('.list-view')).toBeVisible()
-    await expect(page).not.toHaveURL(/view=/)
-    await expect(page).toHaveURL(/[?&]board=proja/)
+    await expect(page).toHaveURL(/\/b\/proja\/list$/)
+
+    await page.getByRole('button', { name: 'Board' }).click()
+    await expect(page).toHaveURL(/\/b\/proja$/)
   })
 
-  test('changing the board via List view\'s filter updates the URL', async ({ page }) => {
-    await page.goto('/')
+  test('refreshing on /list stays on List view instead of bouncing to Board', async ({ page }) => {
+    await page.goto('/list')
+    await expect(page.locator('.list-view')).toBeVisible()
+    await page.reload()
+    await expect(page.locator('.list-view')).toBeVisible()
+  })
+
+  test('refreshing on /b/:board/list stays on that board\'s List view', async ({ page }) => {
+    await page.goto('/b/proja/list')
+    await expect(page.locator('.list-view')).toBeVisible()
+    await expect(page.locator('.board-filter')).toHaveValue('proja')
+    await page.reload()
+    await expect(page.locator('.list-view')).toBeVisible()
+    await expect(page.locator('.board-filter')).toHaveValue('proja')
+  })
+
+  test('refreshing on /all/list stays on the All boards list', async ({ page }) => {
+    await page.goto('/all/list')
+    await expect(page.locator('.board-filter')).toHaveValue('__all__')
+    await page.reload()
+    await expect(page.locator('.board-filter')).toHaveValue('__all__')
+  })
+
+  test('changing the board via List view\'s filter navigates to that board\'s list route', async ({ page }) => {
+    await page.goto('/list')
     await page.getByRole('button', { name: 'List' }).click()
     await expect(page.locator('.list-view')).toBeVisible()
 
     await page.locator('.board-filter').selectOption('proja')
-    await expect(page).toHaveURL(/[?&]board=proja/)
+    await expect(page).toHaveURL(/\/b\/proja\/list$/)
+  })
+
+  test('selecting "All boards" in List view\'s filter navigates to /all/list', async ({ page }) => {
+    await page.goto('/list')
+    await page.locator('.board-filter').selectOption('__all__')
+    await expect(page).toHaveURL(/\/all\/list$/)
+  })
+
+  test('the board switcher stays visible and usable on a task detail page', async ({ page }) => {
+    await page.goto('/b/proja')
+    await page.locator('[data-lane="triage"] .card-title', { hasText: 'proja-task' }).click()
+    await expect(page.locator('.task-page .task-name')).toHaveText('proja-task')
+
+    await expect(page.locator('.board-switcher')).toBeVisible()
+    await page.locator('.board-switcher').selectOption('')
+    await expect(page).toHaveURL(/\/$/)
+    await expect(page.locator('.board-view')).toBeVisible()
+  })
+})
+
+test.describe('with a single (default) board', () => {
+  test.beforeEach(async ({ page }) => {
+    await setupApiMocks(page)
+  })
+
+  test('refreshing on the default Board view stays there', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.locator('.board-view')).toBeVisible()
+    await page.reload()
+    await expect(page.locator('.board-view')).toBeVisible()
+  })
+
+  test('refreshing on Users view stays on Users instead of bouncing to Board', async ({ page }) => {
+    await page.goto('/users')
+    await expect(page.locator('.users-view')).toBeVisible()
+    await page.reload()
+    await expect(page.locator('.users-view')).toBeVisible()
+  })
+
+  test('the board switcher and +New Task are hidden on Users view', async ({ page }) => {
+    await page.goto('/users')
+    await expect(page.getByRole('button', { name: '+ New Task' })).not.toBeVisible()
   })
 })

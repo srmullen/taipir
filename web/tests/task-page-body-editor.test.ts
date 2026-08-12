@@ -4,7 +4,7 @@ import { setupApiMocks } from './helpers'
 test.describe('TaskPage — edit mode, CodeMirror body editor', () => {
   test.beforeEach(async ({ page }) => {
     await setupApiMocks(page)
-    await page.goto('/?task=task-beta')
+    await page.goto('/tasks/task-beta')
     await expect(page.locator('.task-page .task-name')).toHaveText('task-beta')
     await page.locator('.task-page').getByRole('button', { name: 'Edit' }).click()
   })
@@ -63,7 +63,7 @@ test.describe('TaskPage — edit mode, CodeMirror body editor', () => {
 test.describe('TaskPage — view mode, unaffected by the CodeMirror editor', () => {
   test('body still renders via marked/DOMPurify, not CodeMirror', async ({ page }) => {
     await setupApiMocks(page)
-    await page.goto('/?task=task-alpha')
+    await page.goto('/tasks/task-alpha')
     await expect(page.locator('.task-page .markdown-body')).toBeVisible()
     await expect(page.locator('.task-page .cm-editor')).toHaveCount(0)
   })

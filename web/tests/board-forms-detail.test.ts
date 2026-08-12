@@ -16,14 +16,14 @@ test.describe('with multiple boards', () => {
     await page.locator('.board-switcher').selectOption('proja')
     await expect(page.locator('[data-lane="triage"]')).toBeVisible()
     await page.locator('.card-title', { hasText: 'proja-task' }).click()
-    await expect(page.locator('.task-page-overlay')).toBeVisible()
+    await expect(page.locator('.task-page')).toBeVisible()
     const row = page.locator('.task-page .meta-table tr', { has: page.locator('th', { hasText: 'Board' }) })
     await expect(row.locator('td')).toHaveText('proja')
   })
 
   test('task page shows "Default" for a task on the default board', async ({ page }) => {
     await page.locator('.card-title', { hasText: 'task-alpha' }).click()
-    await expect(page.locator('.task-page-overlay')).toBeVisible()
+    await expect(page.locator('.task-page')).toBeVisible()
     const row = page.locator('.task-page .meta-table tr', { has: page.locator('th', { hasText: 'Board' }) })
     await expect(row.locator('td')).toHaveText('Default')
   })

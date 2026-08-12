@@ -223,22 +223,20 @@
     return task ? saveEdit() : saveCreate()
   }
 
-  // Escape/Cmd-Ctrl-Enter are handled here (rather than lifting `pageMode`
-  // up to App, which was tried and reverted — reassigning App's state on
-  // every mode change caused Svelte to re-run this component's `name`
-  // effect and silently revert pageMode back to 'view') via a capture-phase
-  // window listener: it runs before App's own bubble-phase window listener
-  // (see App.svelte's onKeydown), so a first Escape reverts edit -> view
-  // here and stops there; a second Escape, now in view mode with no
-  // listener here to intercept it, reaches App and closes the overlay.
+  // A first Escape in edit mode reverts to view mode (or closes the page
+  // entirely, for a fresh create with nothing to revert to — cancelEdit's
+  // own branch); a second Escape, now in view mode, closes the page. Both
+  // are one listener rather than two nested ones (tried lifting `pageMode`
+  // up to a parent instead, but reassigning it from outside caused Svelte
+  // to re-run this component's `name` effect and silently revert pageMode
+  // back to 'view').
   $effect(() => {
-    if (pageMode !== 'edit') return
-
     function onKeydown(e: KeyboardEvent) {
       if (e.key === 'Escape') {
         e.stopPropagation()
-        cancelEdit()
-      } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+        if (pageMode === 'edit') cancelEdit()
+        else onclose?.()
+      } else if (pageMode === 'edit' && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
         // Must work regardless of which field has focus, hence window
         // rather than relying on bubbling from one element. Capturing here
         // (before the event reaches the CodeMirror body editor) and
@@ -258,6 +256,9 @@
 </script>
 
 <div class="task-page">
+  <div class="task-page-topbar">
+    <button type="button" class="back-link" onclick={() => onclose?.()}>← Back</button>
+  </div>
   {#if loading}
     <div class="task-page-status"><Spinner /></div>
   {:else if error}
@@ -492,7 +493,24 @@
     flex-direction: column;
     gap: 20px;
     padding: 28px;
+    max-width: 900px;
+    width: 100%;
+    margin: 0 auto;
   }
+
+  .task-page-topbar {
+    display: flex;
+  }
+
+  .back-link {
+    background: none;
+    border: none;
+    padding: 0;
+    color: #2563eb;
+    font-size: 0.875rem;
+    cursor: pointer;
+  }
+  .back-link:hover { color: #1d4ed8; }
 
   .task-page-status {
     display: flex;

@@ -9,7 +9,7 @@ function fieldRow(page: import('@playwright/test').Page, label: string) {
 test.describe('TaskPage — Tags chip input', () => {
   test.beforeEach(async ({ page }) => {
     await setupApiMocks(page)
-    await page.goto('/?task=task-alpha')
+    await page.goto('/tasks/task-alpha')
     await expect(page.locator('.task-page .task-name')).toHaveText('task-alpha')
     await page.locator('.task-page').getByRole('button', { name: 'Edit' }).click()
   })
@@ -32,7 +32,7 @@ test.describe('TaskPage — Tags chip input', () => {
       { ...mockTasks[2], tags: 'ops' },
     ]
     await setupApiMocks(page, { tasks: tasksWithDistinctTags })
-    await page.goto('/?task=task-alpha')
+    await page.goto('/tasks/task-alpha')
     await expect(page.locator('.task-page .task-name')).toHaveText('task-alpha')
     await page.locator('.task-page').getByRole('button', { name: 'Edit' }).click()
 
@@ -72,7 +72,7 @@ test.describe('TaskPage — Tags chip input', () => {
       { ...mockTasks[2], tags: 'ops' },
     ]
     await setupApiMocks(page, { tasks: tasksWithDistinctTags })
-    await page.goto('/?task=task-alpha')
+    await page.goto('/tasks/task-alpha')
     await expect(page.locator('.task-page .task-name')).toHaveText('task-alpha')
     await page.locator('.task-page').getByRole('button', { name: 'Edit' }).click()
 
@@ -166,7 +166,7 @@ test.describe('TaskPage — Tags chip input', () => {
     await page.locator('.task-page').getByRole('button', { name: 'Cancel' }).click()
     const taskWithMultipleTags = { ...mockTasks[0], tags: 'infra, ops, urgent' }
     await setupApiMocks(page, { tasks: [taskWithMultipleTags, ...mockTasks.slice(1)] })
-    await page.goto(`/?task=${taskWithMultipleTags.name}`)
+    await page.goto(`/tasks/${taskWithMultipleTags.name}`)
     await expect(page.locator('.task-page .task-name')).toHaveText(taskWithMultipleTags.name)
     await page.locator('.task-page').getByRole('button', { name: 'Edit' }).click()
 

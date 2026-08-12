@@ -161,17 +161,17 @@ test.describe('ListView auto-refresh', () => {
 })
 
 test.describe('TaskPage does not participate in polling', () => {
-  test('an open task detail overlay is unaffected by a board poll tick', async ({ page }) => {
+  test('an open task detail page is unaffected by a board poll tick', async ({ page }) => {
     await page.clock.install()
     await setupApiMocks(page)
     await page.goto('/')
     await expect(page.locator('[data-lane="backlog"]')).toBeVisible()
 
     await page.locator('[data-lane="backlog"] .card-title', { hasText: 'task-alpha' }).click()
-    await expect(page.locator('.task-page-overlay')).toBeVisible()
+    await expect(page.locator('.task-page')).toBeVisible()
 
-    // A background task change happens while the overlay is open; the poll
-    // should update the board behind it without touching the open overlay.
+    // A background task change happens while the task page is open; the
+    // poll should update the board behind it without touching this page.
     await serveUpdatedTasksOnNextPoll(page)
     await page.clock.runFor(5000)
 

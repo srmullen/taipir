@@ -44,13 +44,13 @@ test('assigned-to filter narrows results', async ({ page }) => {
 
 test('clicking a task row opens the task page', async ({ page }) => {
   await page.locator('tbody').getByText('task-alpha').click()
-  await expect(page.locator('.task-page-overlay')).toBeVisible()
+  await expect(page.locator('.task-page')).toBeVisible()
   await expect(page.locator('.task-page .task-name')).toHaveText('task-alpha')
 })
 
 test('task page closes on Escape', async ({ page }) => {
   await page.locator('tbody').getByText('task-alpha').click()
-  await expect(page.locator('.task-page-overlay')).toBeVisible()
+  await expect(page.locator('.task-page')).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(page.locator('.task-page-overlay')).not.toBeVisible()
+  await expect(page.locator('.task-page')).not.toBeVisible()
 })

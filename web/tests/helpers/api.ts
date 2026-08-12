@@ -131,6 +131,7 @@ export async function setupApiMocks(page: Page, opts: MockOptions = {}) {
       if (method === 'POST') {
         const body = JSON.parse(route.request().postData() ?? '{}')
         const newTask: Task = { ...tasks[0], ...body }
+        tasks.push(newTask)
         return route.fulfill({
           status: 201,
           contentType: 'application/json',

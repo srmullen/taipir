@@ -5,19 +5,20 @@
   import { splitCSV, distinctTags } from '../lib/task-fields'
   import { Badge, Spinner, TagInput, UserPicker } from '../lib/components'
   import { startPolling } from '../lib/poll'
-
-  const ALL_BOARDS = '__all__'
+  import { ALL_BOARDS, type ListQuery, type SortState } from '../lib/routes'
 
   let {
     board = '',
-    lane = '',
+    initial = {},
     onselect,
     onboardchange,
+    onstatechange,
   }: {
     board?: string
-    lane?: string
+    initial?: ListQuery
     onselect?: (task: Task) => void
     onboardchange?: (board: string) => void
+    onstatechange?: (filters: TaskListFilters, sort: SortState) => void
   } = $props()
 
   let tasks = $state<Task[]>([])
@@ -30,15 +31,16 @@
   // filter thereafter, independent of the app-level board switcher.
   let boardFilter = $state(untrack(() => board))
 
-  // Seeded once the same way, e.g. from a board-view hidden-lane count link.
-  let laneFilter     = $state(untrack(() => lane))
-  let statusFilter   = $state('')
-  let assignedFilter = $state('')
-  let priorityFilter = $state('')
-  let tagsFilter     = $state('')
+  // Seeded once the same way, from the route (a board-view hidden-lane count
+  // link, or the URL's own query params on a direct load/refresh — ADR-0024).
+  let laneFilter     = $state(untrack(() => initial.lane ?? ''))
+  let statusFilter   = $state(untrack(() => initial.status ?? ''))
+  let assignedFilter = $state(untrack(() => initial.assigned ?? ''))
+  let priorityFilter = $state(untrack(() => initial.priority ?? ''))
+  let tagsFilter     = $state(untrack(() => initial.tags ?? ''))
 
-  let sortCol = $state<keyof Task>('created_at')
-  let sortAsc = $state(false)
+  let sortCol = $state<keyof Task>(untrack(() => (initial.sort as keyof Task) ?? 'created_at'))
+  let sortAsc = $state(untrack(() => initial.dir === 'asc'))
 
   let debounceTimer = $state<ReturnType<typeof setTimeout> | undefined>(undefined)
 
@@ -118,15 +120,23 @@
     }
   }
 
+  // Notifies the route of a filter/sort change so it can reflect it in the
+  // URL (as a history-replacing navigation — ADR-0024). Board is excluded:
+  // it's handled separately via onboardchange, which is a full navigation.
+  function notifyState() {
+    onstatechange?.(currentFilters(), { col: sortCol, asc: sortAsc })
+  }
+
   function onFilterChange() {
     clearTimeout(debounceTimer)
-    debounceTimer = setTimeout(fetchTasks, 300)
+    debounceTimer = setTimeout(() => { fetchTasks(); notifyState() }, 300)
   }
 
   function onBoardFilterChange() {
-    // "All boards" has no URL representation — only a specific board
-    // selection updates the app-level current board (and its query param).
-    if (boardFilter !== ALL_BOARDS) onboardchange?.(boardFilter)
+    // Unlike the other filters, a board change is a full navigation (to
+    // that board's list route) rather than a query-param replace — "All
+    // boards" now has its own route too (/all/list), so this always fires.
+    onboardchange?.(boardFilter)
     fetchTasks()
   }
 
@@ -137,6 +147,7 @@
       sortCol = col
       sortAsc = true
     }
+    notifyState()
   }
 
   const BASE_COLS: { key: keyof Task; label: string }[] = [
@@ -167,14 +178,14 @@
       </select>
     {/if}
 
-    <select class="lane-filter" aria-label="Filter by lane" bind:value={laneFilter} onchange={() => fetchTasks()}>
+    <select class="lane-filter" aria-label="Filter by lane" bind:value={laneFilter} onchange={() => { fetchTasks(); notifyState() }}>
       <option value="">All lanes</option>
       {#each lanes as lane}
         <option value={lane}>{lane}</option>
       {/each}
     </select>
 
-    <select bind:value={priorityFilter} onchange={() => fetchTasks()}>
+    <select bind:value={priorityFilter} onchange={() => { fetchTasks(); notifyState() }}>
       <option value="">All priorities</option>
       <option value="high">high</option>
       <option value="medium">medium</option>
@@ -194,10 +205,10 @@
       users={allUsers}
       placeholder="Assigned…"
       clearLabel="All assigned"
-      onchange={() => fetchTasks()}
+      onchange={() => { fetchTasks(); notifyState() }}
     />
 
-    <TagInput bind:value={tagsFilter} candidates={tagCandidates} placeholder="Filter by tag…" onchange={() => fetchTasks()} />
+    <TagInput bind:value={tagsFilter} candidates={tagCandidates} placeholder="Filter by tag…" onchange={() => { fetchTasks(); notifyState() }} />
   </div>
 
   {#if error}

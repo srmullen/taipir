@@ -1,8 +1,10 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
+  import { onMount, untrack } from 'svelte'
+  import { navigate } from 'svelte-routing'
   import { listUsers, getUser, createUser, patchUser, getUserBundle } from '../lib/api'
   import type { User, CreateUserRequest, PatchUserRequest, Skill } from '../lib/api/types'
   import { Button, Spinner } from '../lib/components'
+  import { USERS_PATH, USER_CREATE_PATH, userViewPath, userEditPath } from '../lib/routes'
 
   // Per docs/adr/0023-user-web-ui.md's Variant A: a persistent sidebar
   // grouped by kind, with a detail pane that toggles its own fields inline
@@ -11,11 +13,22 @@
   // the `pageMode` + optional `task` pair TaskPage uses, since there's no
   // props-driven create/view split here — everything happens within one
   // mounted view.
+  //
+  // Since ADR-0024, `detail` is route-driven: `routeName`/`routeMode` come
+  // from the matched /users/... route, and every user-facing action (a
+  // sidebar click, Edit, Cancel) navigates rather than assigning `detail`
+  // directly — the effect below reacts to the resulting route change the
+  // same way TaskPage reacts to its `name` prop.
   type DetailState =
     | { kind: 'empty' }
     | { kind: 'create' }
     | { kind: 'view'; name: string }
     | { kind: 'edit'; name: string }
+
+  let { routeName, routeMode = 'view' }: {
+    routeName?: string
+    routeMode?: 'view' | 'edit' | 'create'
+  } = $props()
 
   let users = $state<User[]>([])
   let loading = $state(true)
@@ -69,8 +82,20 @@
     selectedSkills = u.kind === 'agent' ? (await getUserBundle(u.name)).skills : []
   }
 
-  async function select(name: string) {
-    detail = { kind: 'view', name }
+  // Loads and selects `name`, landing in `mode`. If it's already the loaded
+  // user (e.g. we just created or edited it ourselves), skips the redundant
+  // re-fetch and just switches mode — mirrors TaskPage's own `name` effect.
+  async function loadUser(name: string, mode: 'view' | 'edit') {
+    if (selectedUser?.name === name) {
+      if (mode === 'edit') {
+        editDescription = selectedUser.description ?? ''
+        editKind = selectedUser.kind
+      }
+      detail = { kind: mode, name }
+      detailError = ''
+      return
+    }
+    detail = { kind: mode, name }
     detailError = ''
     detailLoading = true
     selectedUser = null
@@ -79,6 +104,10 @@
       const u = await getUser(name)
       selectedUser = u
       await loadSkillsFor(u)
+      if (mode === 'edit') {
+        editDescription = u.description ?? ''
+        editKind = u.kind
+      }
     } catch {
       detailError = `User "${name}" could not be loaded.`
     } finally {
@@ -86,26 +115,52 @@
     }
   }
 
+  // Drives `detail` from the route (routeName/routeMode), the same way
+  // TaskPage's `name` prop drives its fetch. Every user-facing action below
+  // navigates instead of assigning `detail` directly, so the URL and the
+  // rendered state can never drift apart (ADR-0024).
+  $effect(() => {
+    const targetName = routeName
+    const targetMode = routeMode
+    untrack(() => {
+      if (targetMode === 'create') {
+        if (detail.kind !== 'create') {
+          detail = { kind: 'create' }
+          createName = ''
+          createKind = 'human'
+          createDescription = ''
+          createNameError = ''
+          detailError = ''
+        }
+        return
+      }
+      if (!targetName) {
+        if (detail.kind !== 'empty') {
+          detail = { kind: 'empty' }
+          selectedUser = null
+          selectedSkills = []
+          detailError = ''
+        }
+        return
+      }
+      if (detail.kind === targetMode && detail.name === targetName) return
+      loadUser(targetName, targetMode as 'view' | 'edit')
+    })
+  })
+
   function startCreate() {
-    detail = { kind: 'create' }
-    createName = ''
-    createKind = 'human'
-    createDescription = ''
-    createNameError = ''
-    detailError = ''
+    navigate(USER_CREATE_PATH)
   }
 
   function startEdit() {
     if (!selectedUser) return
-    editDescription = selectedUser.description ?? ''
-    editKind = selectedUser.kind
-    detail = { kind: 'edit', name: selectedUser.name }
-    detailError = ''
+    navigate(userEditPath(selectedUser.name))
   }
 
-  function backToView() {
-    detail = selectedUser ? { kind: 'view', name: selectedUser.name } : { kind: 'empty' }
-    detailError = ''
+  // Cancels create/edit back to the prior view state — or, canceling a
+  // fresh create with nothing selected yet, back to the empty state.
+  function cancelDetail() {
+    navigate(selectedUser ? userViewPath(selectedUser.name) : USERS_PATH)
   }
 
   async function submitCreate() {
@@ -124,7 +179,7 @@
       }
       const created = await createUser(req)
       await refresh()
-      await select(created.name)
+      navigate(userViewPath(created.name))
     } catch (e: any) {
       detailError = e?.message ?? 'An error occurred'
     } finally {
@@ -148,7 +203,7 @@
       selectedUser = updated
       await loadSkillsFor(updated)
       await refresh()
-      detail = { kind: 'view', name: updated.name }
+      navigate(userViewPath(updated.name))
     } catch (e: any) {
       detailError = e?.message ?? 'An error occurred'
     } finally {
@@ -165,7 +220,7 @@
     function onKeydown(e: KeyboardEvent) {
       if (e.key === 'Escape') {
         e.stopPropagation()
-        backToView()
+        cancelDetail()
       }
     }
 
@@ -194,7 +249,7 @@
           <ul>
             {#each humans as u (u.name)}
               <li>
-                <button type="button" class="user-row" class:active={isSelected(u.name)} onclick={() => select(u.name)}>
+                <button type="button" class="user-row" class:active={isSelected(u.name)} onclick={() => navigate(userViewPath(u.name))}>
                   <span class="avatar avatar-human">{initials(u.name)}</span>
                   {u.name}
                 </button>
@@ -208,7 +263,7 @@
           <ul>
             {#each agents as u (u.name)}
               <li>
-                <button type="button" class="user-row" class:active={isSelected(u.name)} onclick={() => select(u.name)}>
+                <button type="button" class="user-row" class:active={isSelected(u.name)} onclick={() => navigate(userViewPath(u.name))}>
                   <span class="avatar avatar-agent">{initials(u.name)}</span>
                   {u.name}
                 </button>
@@ -251,7 +306,7 @@
       </label>
       <div class="detail-actions">
         <Button variant="primary" onclick={submitCreate} disabled={submitting}>Create</Button>
-        <Button variant="secondary" onclick={backToView} disabled={submitting}>Cancel</Button>
+        <Button variant="secondary" onclick={cancelDetail} disabled={submitting}>Cancel</Button>
       </div>
     {:else if detailLoading}
       <div class="center"><Spinner /></div>
@@ -278,7 +333,7 @@
         </label>
         <div class="detail-actions">
           <Button variant="primary" onclick={submitEdit} disabled={submitting}>Save</Button>
-          <Button variant="secondary" onclick={backToView} disabled={submitting}>Cancel</Button>
+          <Button variant="secondary" onclick={cancelDetail} disabled={submitting}>Cancel</Button>
         </div>
       {:else}
         <p class="user-desc">{selectedUser.description || '—'}</p>

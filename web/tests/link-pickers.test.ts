@@ -11,7 +11,7 @@ const LINK_FIELD_LABELS = ['Parent', 'Depends On', 'Related'] as const
 test.describe('TaskPage — link pickers (parent/depends-on/related)', () => {
   test.beforeEach(async ({ page }) => {
     await setupApiMocks(page, { tasks: mockTasksWithLinks })
-    await page.goto('/?task=task-alpha')
+    await page.goto('/tasks/task-alpha')
     await expect(page.locator('.task-page .task-name')).toHaveText('task-alpha')
     await page.locator('.task-page').getByRole('button', { name: 'Edit' }).click()
   })
@@ -154,7 +154,7 @@ test.describe('TaskPage — link pickers (parent/depends-on/related)', () => {
       related: 'task-alpha, task-gamma',
     }
     await setupApiMocks(page, { tasks: [...mockTasksWithLinks.slice(0, 3), taskWithMultiLinks] })
-    await page.goto(`/?task=${taskWithMultiLinks.name}`)
+    await page.goto(`/tasks/${taskWithMultiLinks.name}`)
     await expect(page.locator('.task-page .task-name')).toHaveText(taskWithMultiLinks.name)
     await page.locator('.task-page').getByRole('button', { name: 'Edit' }).click()
 
@@ -171,7 +171,7 @@ test.describe('TaskPage — link pickers (parent/depends-on/related)', () => {
 
   test('existing comma-separated values load correctly as pre-selected chips', async ({ page }) => {
     await page.locator('.task-page').getByRole('button', { name: 'Cancel' }).click()
-    await page.goto('/?task=task-delta')
+    await page.goto('/tasks/task-delta')
     await expect(page.locator('.task-page .task-name')).toHaveText('task-delta')
     await page.locator('.task-page').getByRole('button', { name: 'Edit' }).click()
 
@@ -199,7 +199,7 @@ test.describe('TaskPage — link pickers (parent/depends-on/related)', () => {
 test.describe('TaskPage — link pickers, multiple boards', () => {
   test('suggestions for all three fields include candidates from every board, not just the current one', async ({ page }) => {
     await setupApiMocks(page, { boards: mockBoardsMulti, tasks: mockTasksMulti })
-    await page.goto(`/?task=${mockTasks[0].name}`)
+    await page.goto(`/tasks/${mockTasks[0].name}`)
     await expect(page.locator('.task-page .task-name')).toHaveText(mockTasks[0].name)
     await page.locator('.task-page').getByRole('button', { name: 'Edit' }).click()
 
