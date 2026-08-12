@@ -65,6 +65,7 @@ on why the web UI must be built before the Go binary.
 - Improve task cards. (Don't need to display column in the card. add other tags. add assigned to.)
 - There should be a way to see tickets that don't have a lane, or have a lane that isn't on a board (ex. misspelled lane).
 - Filter by parent tasks
+- button to copy task title
 
 ## Usage
 

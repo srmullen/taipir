@@ -20,6 +20,12 @@ type boardResponse struct {
 	Prefix string         `json:"prefix"`
 }
 
+// projectResponse is the JSON representation of project-wide metadata for
+// GET /api/project.
+type projectResponse struct {
+	Title string `json:"title"`
+}
+
 // lanesToResponse converts a config.Lanes into its JSON representation.
 func lanesToResponse(lanes config.Lanes) []laneResponse {
 	out := make([]laneResponse, len(lanes))

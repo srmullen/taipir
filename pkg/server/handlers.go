@@ -21,6 +21,10 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
+func (s *Server) handleGetProject(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, projectResponse{Title: s.cfg.Title})
+}
+
 func (s *Server) handleGetBoards(w http.ResponseWriter, r *http.Request) {
 	boards := []boardResponse{
 		{Name: "", Lanes: lanesToResponse(s.cfg.Lanes), Prefix: filepath.Base(s.cfg.TasksDir)},

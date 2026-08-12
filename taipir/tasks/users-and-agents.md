@@ -1,7 +1,7 @@
 ---
 name: users-and-agents
 description: Design spec for a first-class User entity (human|agent) in taipir, assignable to tasks, with agent system prompt/skills owned in the taipir directory
-lane: in-progress
+lane: done
 tags: wayfinder:map
 created-at: "2026-08-06"
 created-by: seanmullen

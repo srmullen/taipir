@@ -125,6 +125,52 @@ func TestHandleHealth(t *testing.T) {
 	}
 }
 
+// --- GET /api/project ---
+
+func TestHandleGetProject_unset(t *testing.T) {
+	srv, _ := newTestServer(t)
+	w := do(t, srv, http.MethodGet, "/api/project", "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", w.Code)
+	}
+	var body projectResponse
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if body.Title != "" {
+		t.Errorf("Title = %q, want empty when taipir.toml has no title", body.Title)
+	}
+}
+
+func TestHandleGetProject_set(t *testing.T) {
+	dir := t.TempDir()
+	s, err := sqlite.Open(":memory:")
+	if err != nil {
+		t.Fatalf("sqlite.Open: %v", err)
+	}
+	t.Cleanup(func() { s.Close() })
+	cfg := &config.Config{
+		Title:    "Acme",
+		TasksDir: dir,
+		UsersDir: filepath.Join(dir, "users"),
+		DBPath:   ":memory:",
+		Lanes:    config.DefaultLanes,
+	}
+	srv := New(cfg, s, s.UserStore())
+
+	w := do(t, srv, http.MethodGet, "/api/project", "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", w.Code)
+	}
+	var body projectResponse
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if body.Title != "Acme" {
+		t.Errorf("Title = %q, want %q", body.Title, "Acme")
+	}
+}
+
 // --- GET /api/boards ---
 
 func TestHandleGetBoards_defaultOnly(t *testing.T) {

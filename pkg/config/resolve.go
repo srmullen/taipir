@@ -38,7 +38,7 @@ func (r rawConfig) isPointer() bool {
 }
 
 func (r rawConfig) hasOtherFields() bool {
-	return r.TasksDir != "" || r.DBPath != "" || len(r.Lanes) > 0 || len(r.Boards) > 0 || len(r.Executors) > 0
+	return r.Title != "" || r.TasksDir != "" || r.DBPath != "" || len(r.Lanes) > 0 || len(r.Boards) > 0 || len(r.Executors) > 0
 }
 
 // FindProjectRoot walks up the directory tree from startDir (inclusive),

@@ -13,6 +13,9 @@ import (
 
 const initConfigTemplate = `# Taipir configuration
 
+# Project title, shown in the web UI's browser tab (optional)
+# title = "My Project"
+
 # Directory containing task markdown files (relative to project root)
 tasks_dir = %q
 

@@ -11,7 +11,11 @@ A unit of work, stored as a single Markdown file with YAML frontmatter. The file
 The required sequence for any mutating operation on a task: write the `.md` file first, then sync it to the SQLite index (`store.Upsert()`/`store.Delete()`). Centralized in `pkg/writepath` (`Create`, `Update`) so the invariant isn't duplicated per call site. If the sync half fails, the file is still the source of truth — see docs/adr/0007-write-path-rollback-asymmetry.md for why `Create` rolls the file back on a failed sync and `Update` deliberately does not.
 
 **Project**:
-The taipir workspace — config, `tasks_dir`, `db_path`, and boards — rooted at the directory containing a real (non-pointer) `taipir.toml`. Resolved by walking up from the current directory (or `--root`) until a `taipir.toml` is found, following one **pointer** if the file found is one.
+The taipir workspace — config, `tasks_dir`, `db_path`, `title`, and boards — rooted at the directory containing a real (non-pointer) `taipir.toml`. Resolved by walking up from the current directory (or `--root`) until a `taipir.toml` is found, following one **pointer** if the file found is one.
+
+**Project title**:
+The optional `title` field in `taipir.toml`, naming the project for display in the web UI's browser tab (as the leading segment, e.g. `Acme – Board`). Defaults to empty, in which case the web UI falls back to its unbranded "Taipir" tab title unchanged. Loaded once at server startup like the rest of `taipir.toml`, not re-read live — same as **Board**/**Lane** config today.
+_Avoid_: Assuming it affects the in-app header ("taipir" label) or anything besides the browser tab — it does not.
 
 **Pointer**:
 A `taipir.toml` containing only `project_dir`, redirecting resolution to another directory's `taipir.toml` instead of defining a project itself. Lets a project's config and tasks live in a separate repo from the code it tracks. Resolves to exactly one hop — a pointer to another pointer is an error — and `project_dir` is relative to the pointer file's own directory.

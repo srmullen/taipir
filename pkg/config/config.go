@@ -102,6 +102,7 @@ type BoardConfig struct {
 
 // Config holds the project configuration.
 type Config struct {
+	Title     string                    `toml:"title"`
 	TasksDir  string                    `toml:"tasks_dir"`
 	UsersDir  string                    `toml:"users_dir"`
 	DBPath    string                    `toml:"db_path"`

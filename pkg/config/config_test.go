@@ -15,6 +15,9 @@ func TestLoad_Defaults(t *testing.T) {
 		t.Fatalf("Load: %v", err)
 	}
 
+	if cfg.Title != "" {
+		t.Errorf("Title = %q, want empty for a configless project", cfg.Title)
+	}
 	if cfg.TasksDir != "tasks" {
 		t.Errorf("TasksDir = %q, want %q", cfg.TasksDir, "tasks")
 	}
@@ -31,6 +34,20 @@ func TestLoad_Defaults(t *testing.T) {
 		if l.Hidden {
 			t.Errorf("Lanes = %v, want every default lane visible for a configless project", cfg.Lanes)
 		}
+	}
+}
+
+func TestLoad_Title(t *testing.T) {
+	dir := t.TempDir()
+
+	os.WriteFile(filepath.Join(dir, "taipir.toml"), []byte(`title = "Acme"`+"\n"), 0644)
+
+	cfg, err := Load(dir)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if cfg.Title != "Acme" {
+		t.Errorf("Title = %q, want %q", cfg.Title, "Acme")
 	}
 }
 

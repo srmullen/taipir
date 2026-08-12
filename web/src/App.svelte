@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { getBoards, deleteTask, boardLabel } from './lib/api'
+  import { getProject, getBoards, deleteTask, boardLabel } from './lib/api'
   import type { Board, Task } from './lib/api'
   import BoardView from './routes/BoardView.svelte'
   import ListView from './routes/ListView.svelte'
@@ -12,6 +12,7 @@
   let view = $state<'board' | 'list' | 'users'>('board')
   let taskPageState = $state<TaskPageState | null>(null)
   let boards = $state<Board[]>([])
+  let projectTitle = $state('')
   let currentBoard = $state('')
   let listLaneFilter = $state('')
 
@@ -19,6 +20,10 @@
   let listRef = $state<ListView>(null!)
 
   onMount(async () => {
+    try {
+      projectTitle = (await getProject()).title
+    } catch {}
+
     try {
       boards = await getBoards()
       const boardParam = getUrlParam('board')
@@ -79,17 +84,19 @@
   })
 
   $effect(() => {
+    let page: string
     if (taskPageState?.kind === 'create') {
-      document.title = 'New Task – Taipir'
+      page = 'New Task'
     } else if (taskPageState?.kind === 'view') {
-      document.title = `${taskPageState.name} – Taipir`
+      page = taskPageState.name
     } else if (view === 'users') {
-      document.title = 'Users – Taipir'
+      page = 'Users'
     } else if (view === 'list') {
-      document.title = `${boardLabel(currentBoard)} List – Taipir`
+      page = `${boardLabel(currentBoard)} List`
     } else {
-      document.title = `${boardLabel(currentBoard)} – Taipir`
+      page = boardLabel(currentBoard)
     }
+    document.title = projectTitle ? `${projectTitle} – ${page}` : `${page} – Taipir`
   })
 
   $effect(() => {

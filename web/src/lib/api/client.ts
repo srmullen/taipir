@@ -1,4 +1,4 @@
-import type { Board, Task, CreateTaskRequest, UpdateTaskRequest, PatchTaskRequest, TaskListFilters, User, CreateUserRequest, PatchUserRequest, UserBundle } from './types'
+import type { Board, Project, Task, CreateTaskRequest, UpdateTaskRequest, PatchTaskRequest, TaskListFilters, User, CreateUserRequest, PatchUserRequest, UserBundle } from './types'
 
 async function checkResponse(res: Response): Promise<Response> {
   if (!res.ok) {
@@ -6,6 +6,11 @@ async function checkResponse(res: Response): Promise<Response> {
     throw new Error(body.error ?? `HTTP ${res.status}`)
   }
   return res
+}
+
+export async function getProject(): Promise<Project> {
+  const res = await checkResponse(await fetch('/api/project'))
+  return res.json()
 }
 
 export async function getBoards(): Promise<Board[]> {

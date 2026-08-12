@@ -1,4 +1,5 @@
 # Taipir configuration
+title = "Taipir"
 
 # Directory containing task markdown files (relative to project root)
 tasks_dir = "taipir/tasks"

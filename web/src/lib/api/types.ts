@@ -1,3 +1,7 @@
+export interface Project {
+  title: string
+}
+
 export interface Lane {
   name: string
   hidden: boolean
