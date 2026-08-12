@@ -4,6 +4,8 @@ title = "Taipir"
 # Directory containing task markdown files (relative to project root)
 tasks_dir = "taipir/tasks"
 
+users_dir = "taipir/users"
+
 # Path to the SQLite index database (relative to project root)
 db_path = ".taipir/index.db"
 
