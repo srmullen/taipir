@@ -44,6 +44,9 @@ func TestInitCmd_Default(t *testing.T) {
 	if !strings.Contains(content, `tasks_dir = "tasks"`) {
 		t.Errorf("expected default tasks_dir in config:\n%s", content)
 	}
+	if !strings.Contains(content, `users_dir = "users"`) {
+		t.Errorf("expected default users_dir in config:\n%s", content)
+	}
 	if !strings.Contains(content, `db_path = ".taipir/index.db"`) {
 		t.Errorf("expected default db_path in config:\n%s", content)
 	}
@@ -51,6 +54,11 @@ func TestInitCmd_Default(t *testing.T) {
 	info, err := os.Stat(filepath.Join(dir, "tasks"))
 	if err != nil || !info.IsDir() {
 		t.Errorf("expected tasks directory to be created: %v", err)
+	}
+
+	info, err = os.Stat(filepath.Join(dir, "users"))
+	if err != nil || !info.IsDir() {
+		t.Errorf("expected users directory to be created: %v", err)
 	}
 
 	if _, err := os.Stat(filepath.Join(dir, ".taipir", "index.db")); err != nil {
@@ -69,7 +77,7 @@ func TestInitCmd_Default(t *testing.T) {
 func TestInitCmd_FlagOverrides(t *testing.T) {
 	dir := chdirTemp(t)
 
-	_, stderr, err := executeCommand([]string{"init", "--tasks-dir", "my-tasks", "--db-path", "data/tasks.db"})
+	_, stderr, err := executeCommand([]string{"init", "--tasks-dir", "my-tasks", "--users-dir", "my-users", "--db-path", "data/tasks.db"})
 	if err != nil {
 		t.Fatalf("unexpected error: %v\nstderr: %s", err, stderr)
 	}
@@ -81,12 +89,18 @@ func TestInitCmd_FlagOverrides(t *testing.T) {
 	if !strings.Contains(string(content), `tasks_dir = "my-tasks"`) {
 		t.Errorf("expected overridden tasks_dir in config:\n%s", content)
 	}
+	if !strings.Contains(string(content), `users_dir = "my-users"`) {
+		t.Errorf("expected overridden users_dir in config:\n%s", content)
+	}
 	if !strings.Contains(string(content), `db_path = "data/tasks.db"`) {
 		t.Errorf("expected overridden db_path in config:\n%s", content)
 	}
 
 	if _, err := os.Stat(filepath.Join(dir, "my-tasks")); err != nil {
 		t.Errorf("expected my-tasks directory to be created: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "my-users")); err != nil {
+		t.Errorf("expected my-users directory to be created: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "data", "tasks.db")); err != nil {
 		t.Errorf("expected db to be created at overridden path: %v", err)
@@ -144,7 +158,7 @@ func TestInitCmd_Force_Overwrites(t *testing.T) {
 		t.Fatalf("writing custom config: %v", err)
 	}
 
-	_, stderr, err := executeCommand([]string{"init", "--force", "--tasks-dir", "reset-tasks"})
+	_, stderr, err := executeCommand([]string{"init", "--force", "--tasks-dir", "reset-tasks", "--users-dir", "reset-users"})
 	if err != nil {
 		t.Fatalf("unexpected error: %v\nstderr: %s", err, stderr)
 	}
@@ -155,6 +169,9 @@ func TestInitCmd_Force_Overwrites(t *testing.T) {
 	}
 	if !strings.Contains(string(after), `tasks_dir = "reset-tasks"`) {
 		t.Errorf("expected forced config to reflect new tasks_dir:\n%s", after)
+	}
+	if !strings.Contains(string(after), `users_dir = "reset-users"`) {
+		t.Errorf("expected forced config to reflect new users_dir:\n%s", after)
 	}
 }
 

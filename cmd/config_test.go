@@ -27,7 +27,7 @@ func TestConfigCmd_Text(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	for _, key := range []string{"root", "tasks_dir", "db_path", "lanes"} {
+	for _, key := range []string{"root", "tasks_dir", "users_dir", "db_path", "lanes"} {
 		if !strings.Contains(stdout, key) {
 			t.Errorf("expected %q in output:\n%s", key, stdout)
 		}
@@ -51,6 +51,7 @@ func TestConfigCmd_JSON(t *testing.T) {
 		Root     string   `json:"root"`
 		Pointer  string   `json:"pointer"`
 		TasksDir string   `json:"tasks_dir"`
+		UsersDir string   `json:"users_dir"`
 		DBPath   string   `json:"db_path"`
 		Lanes    []string `json:"lanes"`
 	}
@@ -65,6 +66,9 @@ func TestConfigCmd_JSON(t *testing.T) {
 	}
 	if out.TasksDir == "" {
 		t.Error("tasks_dir should not be empty")
+	}
+	if out.UsersDir == "" {
+		t.Error("users_dir should not be empty")
 	}
 	if out.DBPath == "" {
 		t.Error("db_path should not be empty")
@@ -83,6 +87,18 @@ func TestConfigCmd_FlagOverride(t *testing.T) {
 	}
 	if !strings.Contains(stdout, "custom_tasks") {
 		t.Errorf("expected custom_tasks in output:\n%s", stdout)
+	}
+}
+
+func TestConfigCmd_UsersDirFlagOverride(t *testing.T) {
+	dir := setupProject(t, "tasks_dir = \"tasks\"\n")
+
+	stdout, _, err := executeCommand([]string{"config", "--root", dir, "--users-dir", "custom_users"})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !strings.Contains(stdout, "custom_users") {
+		t.Errorf("expected custom_users in output:\n%s", stdout)
 	}
 }
 

@@ -44,7 +44,7 @@ taipir create         # Interactively create a new task
 taipir server         # Start the HTTP API server (default port 8080, --port to override)
 ```
 
-Global flags: `--tasks-dir`, `--db-path`
+Global flags: `--tasks-dir`, `--users-dir`, `--db-path`
 
 ## Architecture
 
@@ -109,6 +109,7 @@ unmatched paths 404 rather than redirecting to `index.html`.
 
 ```toml
 tasks_dir = "tasks"
+users_dir = "users"
 db_path   = ".taipir/index.db"
 lanes     = ["backlog", "todo", "in-progress", "review", "done", "cancelled"]
 ```

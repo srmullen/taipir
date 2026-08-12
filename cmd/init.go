@@ -19,6 +19,9 @@ const initConfigTemplate = `# Taipir configuration
 # Directory containing task markdown files (relative to project root)
 tasks_dir = %q
 
+# Directory containing user markdown files (relative to project root)
+users_dir = %q
+
 # Path to the SQLite index database (relative to project root)
 db_path = %q
 
@@ -48,6 +51,10 @@ func newInitCmd() *cobra.Command {
 			if tasksDir == "" {
 				tasksDir = config.DefaultTasksDir
 			}
+			usersDir, _ := cmd.Flags().GetString("users-dir")
+			if usersDir == "" {
+				usersDir = config.DefaultUsersDir
+			}
 			dbPath, _ := cmd.Flags().GetString("db-path")
 			if dbPath == "" {
 				dbPath = config.DefaultDBPath
@@ -60,13 +67,14 @@ func newInitCmd() *cobra.Command {
 				return nil
 			}
 
-			content := fmt.Sprintf(initConfigTemplate, filepath.ToSlash(tasksDir), filepath.ToSlash(dbPath))
+			content := fmt.Sprintf(initConfigTemplate, filepath.ToSlash(tasksDir), filepath.ToSlash(usersDir), filepath.ToSlash(dbPath))
 			if err := os.WriteFile(configPath, []byte(content), 0644); err != nil {
 				return fmt.Errorf("writing %s: %w", configPath, err)
 			}
 
 			cfg := &config.Config{
 				TasksDir: tasksDir,
+				UsersDir: usersDir,
 				DBPath:   dbPath,
 				Lanes:    config.DefaultLanes,
 			}
@@ -74,6 +82,9 @@ func newInitCmd() *cobra.Command {
 
 			if err := os.MkdirAll(cfg.TasksDir, 0755); err != nil {
 				return fmt.Errorf("creating tasks directory: %w", err)
+			}
+			if err := os.MkdirAll(cfg.UsersDir, 0755); err != nil {
+				return fmt.Errorf("creating users directory: %w", err)
 			}
 
 			tasks, err := parseAndValidateTasks(cmd, cfg, nil)

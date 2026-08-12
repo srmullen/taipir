@@ -21,6 +21,7 @@ func NewRootCommand() *cobra.Command {
 	}
 
 	rootCmd.PersistentFlags().String("tasks-dir", "", "override tasks directory")
+	rootCmd.PersistentFlags().String("users-dir", "", "override users directory")
 	rootCmd.PersistentFlags().String("db-path", "", "override database path")
 	rootCmd.PersistentFlags().String("root", "", "start directory for locating taipir.toml (like git -C)")
 
@@ -49,8 +50,8 @@ func Execute() {
 // loadConfig resolves the project (walking up from cwd or --root to find
 // taipir.toml, following one pointer hop if the file found is one), loads
 // its config, and resolves paths relative to the resolved project root. If
-// --tasks-dir/--db-path are set, they override the config value, resolved
-// relative to cwd like any other path-accepting flag.
+// --tasks-dir/--users-dir/--db-path are set, they override the config value,
+// resolved relative to cwd like any other path-accepting flag.
 func loadConfig(cmd *cobra.Command) (*config.Config, error) {
 	cfg, _, err := loadConfigResolved(cmd)
 	return cfg, err
@@ -88,6 +89,12 @@ func loadConfigResolved(cmd *cobra.Command) (*config.Config, config.ResolvedRoot
 			dir = filepath.Join(cwd, dir)
 		}
 		cfg.TasksDir = dir
+	}
+	if dir, _ := cmd.Flags().GetString("users-dir"); dir != "" {
+		if !filepath.IsAbs(dir) {
+			dir = filepath.Join(cwd, dir)
+		}
+		cfg.UsersDir = dir
 	}
 	if dbPath, _ := cmd.Flags().GetString("db-path"); dbPath != "" {
 		if !filepath.IsAbs(dbPath) {

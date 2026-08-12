@@ -50,6 +50,29 @@ func TestUserCreateCmd_WithFlags(t *testing.T) {
 	}
 }
 
+func TestUserCreateCmd_UsersDirFlagOverride(t *testing.T) {
+	dir, _, dbPath := userIsolatedDir(t)
+	overrideDir := filepath.Join(dir, "other-users")
+
+	stdout, stderr, err := executeCommand([]string{
+		"user", "create",
+		"--db-path", dbPath,
+		"--users-dir", overrideDir,
+		"--name", "sean",
+		"--kind", "human",
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v\nstderr: %s", err, stderr)
+	}
+	if !strings.Contains(stdout, `Created user "sean"`) {
+		t.Errorf("expected success message in stdout:\n%s", stdout)
+	}
+
+	if _, err := os.Stat(filepath.Join(overrideDir, "sean", "user.md")); err != nil {
+		t.Errorf("expected user file under the --users-dir override, not the configured default: %v", err)
+	}
+}
+
 func TestUserCreateCmd_AgentKind(t *testing.T) {
 	_, usersDir, dbPath := userIsolatedDir(t)
 
