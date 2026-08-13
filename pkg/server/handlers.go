@@ -22,14 +22,15 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleGetProject(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, projectResponse{Title: s.cfg.Title})
+	writeJSON(w, http.StatusOK, projectResponse{Title: s.config().Title})
 }
 
 func (s *Server) handleGetBoards(w http.ResponseWriter, r *http.Request) {
+	cfg := s.config()
 	boards := []boardResponse{
-		{Name: "", Lanes: lanesToResponse(s.cfg.Lanes), Prefix: filepath.Base(s.cfg.TasksDir)},
+		{Name: "", Lanes: lanesToResponse(cfg.Lanes), Prefix: filepath.Base(cfg.TasksDir)},
 	}
-	for name, b := range s.cfg.Boards {
+	for name, b := range cfg.Boards {
 		boards = append(boards, boardResponse{Name: name, Lanes: lanesToResponse(b.Lanes), Prefix: b.Prefix})
 	}
 	sort.Slice(boards, func(i, j int) bool { return boards[i].Name < boards[j].Name })
@@ -125,7 +126,7 @@ func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	bc, ok := s.cfg.ResolveBoard(req.Board)
+	bc, ok := s.config().ResolveBoard(req.Board)
 	if !ok {
 		writeError(w, http.StatusBadRequest, fmt.Sprintf("board %q is not configured", req.Board))
 		return
@@ -207,7 +208,7 @@ func (s *Server) handleUpdateTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if !laneValid(req.Lane, s.cfg.LanesForBoard(existing.Board)) {
+	if !laneValid(req.Lane, s.config().LanesForBoard(existing.Board)) {
 		writeError(w, http.StatusBadRequest, fmt.Sprintf("lane %q is not configured", req.Lane))
 		return
 	}
@@ -271,7 +272,7 @@ func (s *Server) handlePatchTask(w http.ResponseWriter, r *http.Request) {
 
 	applyPatch(full, patch)
 
-	if patch.Lane != nil && !laneValid(full.Lane, s.cfg.LanesForBoard(full.Board)) {
+	if patch.Lane != nil && !laneValid(full.Lane, s.config().LanesForBoard(full.Board)) {
 		writeError(w, http.StatusBadRequest, fmt.Sprintf("lane %q is not configured", full.Lane))
 		return
 	}
@@ -390,7 +391,7 @@ func (s *Server) handleCreateUser(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	dir := filepath.Join(s.cfg.UsersDir, req.Name)
+	dir := filepath.Join(s.config().UsersDir, req.Name)
 	u := &user.User{
 		Name:        req.Name,
 		Kind:        req.Kind,

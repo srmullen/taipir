@@ -57,13 +57,17 @@ func loadConfig(cmd *cobra.Command) (*config.Config, error) {
 	return cfg, err
 }
 
-// loadConfigResolved is loadConfig plus the ResolvedRoot describing where
-// the project was found — used by 'taipir config' to show the user which
-// project is in effect and whether a pointer was followed.
-func loadConfigResolved(cmd *cobra.Command) (*config.Config, config.ResolvedRoot, error) {
+// loadConfigResolved is loadConfig plus a configReloader describing where
+// the project was found (its Resolved field is used by 'taipir config' to
+// show the user which project is in effect and whether a pointer was
+// followed) and capturing the same root and flag overrides, so a caller
+// that needs to re-read config later (currently only 'taipir server', for
+// hot reload) can call reloader.Load again with identical precedence
+// without re-parsing flags or revisiting cwd.
+func loadConfigResolved(cmd *cobra.Command) (*config.Config, configReloader, error) {
 	cwd, err := os.Getwd()
 	if err != nil {
-		return nil, config.ResolvedRoot{}, fmt.Errorf("getting cwd: %w", err)
+		return nil, configReloader{}, fmt.Errorf("getting cwd: %w", err)
 	}
 
 	startDir := cwd
@@ -76,35 +80,70 @@ func loadConfigResolved(cmd *cobra.Command) (*config.Config, config.ResolvedRoot
 
 	resolved, err := config.FindProjectRoot(startDir)
 	if err != nil {
-		return nil, config.ResolvedRoot{}, err
+		return nil, configReloader{}, err
 	}
 
-	cfg, err := config.Load(resolved.Dir)
-	if err != nil {
-		return nil, config.ResolvedRoot{}, err
-	}
-
+	reloader := configReloader{resolved: resolved}
 	if dir, _ := cmd.Flags().GetString("tasks-dir"); dir != "" {
 		if !filepath.IsAbs(dir) {
 			dir = filepath.Join(cwd, dir)
 		}
-		cfg.TasksDir = dir
+		reloader.tasksDirOverride = dir
 	}
 	if dir, _ := cmd.Flags().GetString("users-dir"); dir != "" {
 		if !filepath.IsAbs(dir) {
 			dir = filepath.Join(cwd, dir)
 		}
-		cfg.UsersDir = dir
+		reloader.usersDirOverride = dir
 	}
 	if dbPath, _ := cmd.Flags().GetString("db-path"); dbPath != "" {
 		if !filepath.IsAbs(dbPath) {
 			dbPath = filepath.Join(cwd, dbPath)
 		}
-		cfg.DBPath = dbPath
+		reloader.dbPathOverride = dbPath
 	}
 
-	cfg.Resolve(resolved.Dir)
-	return cfg, resolved, nil
+	cfg, err := reloader.Load()
+	if err != nil {
+		return nil, configReloader{}, err
+	}
+
+	return cfg, reloader, nil
+}
+
+// configReloader captures how a project's config was resolved — its
+// ResolvedRoot plus any --tasks-dir/--users-dir/--db-path overrides,
+// already made absolute — so Load can be called again later and reproduce
+// the exact same precedence (flags always win over the file) without
+// re-reading flags or cwd, which may no longer match what was in effect at
+// the original call. Because resolved.Dir is captured once here, a pointer
+// file's target directory stays fixed for the reloader's lifetime even if
+// the pointer itself is later edited to point elsewhere (see ADR-0025).
+type configReloader struct {
+	resolved         config.ResolvedRoot
+	tasksDirOverride string
+	usersDirOverride string
+	dbPathOverride   string
+}
+
+// Load re-reads config from the resolved root and re-applies the captured
+// overrides.
+func (r configReloader) Load() (*config.Config, error) {
+	cfg, err := config.Load(r.resolved.Dir)
+	if err != nil {
+		return nil, err
+	}
+	if r.tasksDirOverride != "" {
+		cfg.TasksDir = r.tasksDirOverride
+	}
+	if r.usersDirOverride != "" {
+		cfg.UsersDir = r.usersDirOverride
+	}
+	if r.dbPathOverride != "" {
+		cfg.DBPath = r.dbPathOverride
+	}
+	cfg.Resolve(r.resolved.Dir)
+	return cfg, nil
 }
 
 // openStore creates a store from the config for read/write commands that

@@ -32,7 +32,7 @@ func newTestServer(t *testing.T) (*Server, string) {
 		DBPath:   ":memory:",
 		Lanes:    config.DefaultLanes,
 	}
-	return New(cfg, s, s.UserStore()), dir
+	return New(cfg, s, s.UserStore(), ConfigSource{}), dir
 }
 
 // newTestServerWithBoard is like newTestServer but configures a "proja"
@@ -58,7 +58,7 @@ func newTestServerWithBoard(t *testing.T) (srv *Server, dir string, boardDir str
 			"proja": {Dir: boardDir, Lanes: config.Lanes{{Name: "triage"}, {Name: "shipped", Hidden: true}}, Prefix: "PROJA"},
 		},
 	}
-	return New(cfg, s, s.UserStore()), dir, boardDir
+	return New(cfg, s, s.UserStore(), ConfigSource{}), dir, boardDir
 }
 
 func do(t *testing.T, srv *Server, method, path, body string) *httptest.ResponseRecorder {
@@ -156,7 +156,7 @@ func TestHandleGetProject_set(t *testing.T) {
 		DBPath:   ":memory:",
 		Lanes:    config.DefaultLanes,
 	}
-	srv := New(cfg, s, s.UserStore())
+	srv := New(cfg, s, s.UserStore(), ConfigSource{})
 
 	w := do(t, srv, http.MethodGet, "/api/project", "")
 	if w.Code != http.StatusOK {

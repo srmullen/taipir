@@ -3,6 +3,7 @@ package cmd
 import (
 	"fmt"
 	"net/http"
+	"path/filepath"
 
 	"srmullen/taipir/pkg/server"
 
@@ -14,7 +15,7 @@ func newServerCmd() *cobra.Command {
 		Use:   "server",
 		Short: "Start the HTTP API server",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			cfg, err := loadConfig(cmd)
+			cfg, reloader, err := loadConfigResolved(cmd)
 			if err != nil {
 				return err
 			}
@@ -28,7 +29,11 @@ func newServerCmd() *cobra.Command {
 			port, _ := cmd.Flags().GetInt("port")
 			addr := fmt.Sprintf(":%d", port)
 
-			srv := server.New(cfg, s, s.UserStore())
+			cs := server.ConfigSource{
+				Path:   filepath.Join(reloader.resolved.Dir, "taipir.toml"),
+				Reload: reloader.Load,
+			}
+			srv := server.New(cfg, s, s.UserStore(), cs)
 
 			fmt.Fprintf(cmd.OutOrStdout(), "Listening on http://localhost%s\n", addr)
 			return http.ListenAndServe(addr, srv)

@@ -15,15 +15,15 @@ func newConfigCmd() *cobra.Command {
 		Use:   "config",
 		Short: "Print the resolved configuration",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			cfg, resolved, err := loadConfigResolved(cmd)
+			cfg, reloader, err := loadConfigResolved(cmd)
 			if err != nil {
 				return err
 			}
 			asJSON, _ := cmd.Flags().GetBool("json")
 			if asJSON {
-				return printConfigJSON(cmd, cfg, resolved)
+				return printConfigJSON(cmd, cfg, reloader.resolved)
 			}
-			return printConfigText(cmd, cfg, resolved)
+			return printConfigText(cmd, cfg, reloader.resolved)
 		},
 	}
 	cmd.Flags().Bool("json", false, "output as JSON")

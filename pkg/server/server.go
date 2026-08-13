@@ -5,27 +5,99 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"os"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"srmullen/taipir/pkg/config"
 	"srmullen/taipir/pkg/store"
 )
 
+// ConfigSource lets a Server re-read its config from disk while running.
+// Path is the resolved taipir.toml file whose modification time triggers a
+// reload; Reload rebuilds the Config the same way it was first loaded,
+// including any CLI-flag overrides — see ADR-0025 for the full design. A
+// zero-value ConfigSource (empty Path) disables hot reload entirely.
+type ConfigSource struct {
+	Path   string
+	Reload func() (*config.Config, error)
+}
+
+// configReload bundles the mutable state behind hot reload: the source
+// description plus the last known-good modtime, guarded so concurrent
+// requests that all observe the same file change reload at most once. Kept
+// as its own type (rather than three loose fields on Server) since these
+// only ever change together, inside maybeReload.
+type configReload struct {
+	source    ConfigSource
+	reloadMu  sync.Mutex
+	modTimeNS atomic.Int64
+}
+
+// maybeReload re-reads taipir.toml into cfg if it has changed on disk since
+// the last check. It is called on every request (see Server.ServeHTTP), but
+// the common case — nothing changed — costs one lock-free os.Stat and an
+// int64 comparison; reloadMu is only taken once a stat indicates the file
+// looks newer, with a second check under the lock so concurrent requests
+// racing the same change don't all re-parse the file. A reload that fails
+// to parse or fails validation is logged and discarded — modTimeNS stays at
+// the last known-good value so the broken file is retried on every
+// subsequent request until it's fixed. See ADR-0025.
+func (r *configReload) maybeReload(cfg *atomic.Pointer[config.Config]) {
+	if r.source.Path == "" {
+		return
+	}
+
+	info, err := os.Stat(r.source.Path)
+	if err != nil {
+		log.Printf("config reload: stat %s: %v", r.source.Path, err)
+		return
+	}
+	modNS := info.ModTime().UnixNano()
+	if modNS <= r.modTimeNS.Load() {
+		return
+	}
+
+	r.reloadMu.Lock()
+	defer r.reloadMu.Unlock()
+	if modNS <= r.modTimeNS.Load() {
+		return
+	}
+
+	newCfg, err := r.source.Reload()
+	if err != nil {
+		log.Printf("config reload: %s: %v (keeping last-good config)", r.source.Path, err)
+		return
+	}
+	cfg.Store(newCfg)
+	r.modTimeNS.Store(modNS)
+	log.Printf("config reloaded from %s", r.source.Path)
+}
+
 // Server is an HTTP server for the taipir task API.
 type Server struct {
-	cfg       *config.Config
+	cfg       atomic.Pointer[config.Config]
+	reload    configReload
 	store     store.Store
 	userStore store.UserStore
 	mux       *http.ServeMux
 }
 
-// New creates a Server and registers all routes.
-func New(cfg *config.Config, s store.Store, us store.UserStore) *Server {
+// New creates a Server and registers all routes. cs configures hot reload
+// (see ConfigSource); pass the zero value to disable it.
+func New(cfg *config.Config, s store.Store, us store.UserStore, cs ConfigSource) *Server {
 	srv := &Server{
-		cfg:       cfg,
 		store:     s,
 		userStore: us,
 		mux:       http.NewServeMux(),
+	}
+	srv.reload.source = cs
+	srv.cfg.Store(cfg)
+	if cs.Path != "" {
+		if info, err := os.Stat(cs.Path); err == nil {
+			srv.reload.modTimeNS.Store(info.ModTime().UnixNano())
+		}
 	}
 
 	srv.mux.HandleFunc("GET /health", srv.handleHealth)
@@ -51,8 +123,16 @@ func New(cfg *config.Config, s store.Store, us store.UserStore) *Server {
 	return srv
 }
 
+// config returns the currently active config, reflecting the most recent
+// successful reload if hot reload is enabled.
+func (s *Server) config() *config.Config {
+	return s.cfg.Load()
+}
+
 // ServeHTTP implements http.Handler. Wraps the mux with CORS and request logging.
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	s.reload.maybeReload(&s.cfg)
+
 	w.Header().Set("Access-Control-Allow-Origin", "*")
 	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
 	w.Header().Set("Access-Control-Allow-Headers", "Content-Type")

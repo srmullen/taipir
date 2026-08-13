@@ -14,8 +14,12 @@ The required sequence for any mutating operation on a task: write the `.md` file
 The taipir workspace — config, `tasks_dir`, `db_path`, `title`, and boards — rooted at the directory containing a real (non-pointer) `taipir.toml`. Resolved by walking up from the current directory (or `--root`) until a `taipir.toml` is found, following one **pointer** if the file found is one.
 
 **Project title**:
-The optional `title` field in `taipir.toml`, naming the project for display in the web UI's browser tab (as the leading segment, e.g. `Acme – Board`). Defaults to empty, in which case the web UI falls back to its unbranded "Taipir" tab title unchanged. Loaded once at server startup like the rest of `taipir.toml`, not re-read live — same as **Board**/**Lane** config today.
+The optional `title` field in `taipir.toml`, naming the project for display in the web UI's browser tab (as the leading segment, e.g. `Acme – Board`). Defaults to empty, in which case the web UI falls back to its unbranded "Taipir" tab title unchanged. Hot-reloads while the server runs, same as **Board**/**Lane** config — see **Config reload**.
 _Avoid_: Assuming it affects the in-app header ("taipir" label) or anything besides the browser tab — it does not.
+
+**Config reload**:
+`taipir server`'s live re-reading of `taipir.toml` while running, so changes to `title`, `lanes`, `boards`, `tasks_dir`, and `users_dir` take effect without a restart. Detected lazily: each incoming request stats the resolved config file's mtime and reloads only when it has changed, rather than a background poll or filesystem watcher. A reload that fails to parse or fails validation (e.g. a board missing `lanes`) is logged and discarded — the server keeps serving the last-good config rather than crashing or serving a broken one. If `taipir.toml` is a **Pointer**, only the resolved target file's mtime is watched; the pointer hop itself stays fixed for the process's lifetime. CLI overrides (`--tasks-dir`/`--users-dir`) keep winning over the file on every reload, same precedence as at startup. See docs/adr/0025-config-hot-reload.md.
+_Avoid_: Assuming reload is instant or push-based — a fully idle server (no requests at all) won't pick up a change until its next request arrives. Assuming `db_path` reloads too — it's bound to the SQLite connection opened once at startup, so changing it still requires a restart.
 
 **Pointer**:
 A `taipir.toml` containing only `project_dir`, redirecting resolution to another directory's `taipir.toml` instead of defining a project itself. Lets a project's config and tasks live in a separate repo from the code it tracks. Resolves to exactly one hop — a pointer to another pointer is an error — and `project_dir` is relative to the pointer file's own directory.
