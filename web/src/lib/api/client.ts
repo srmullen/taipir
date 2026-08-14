@@ -1,4 +1,4 @@
-import type { Board, Project, Task, CreateTaskRequest, UpdateTaskRequest, PatchTaskRequest, TaskListFilters, User, CreateUserRequest, PatchUserRequest, UserBundle } from './types'
+import type { Board, Project, Task, CreateTaskRequest, UpdateTaskRequest, PatchTaskRequest, TaskListFilters, User, CreateUserRequest, PatchUserRequest, UserBundle, LaneWorkflow } from './types'
 
 async function checkResponse(res: Response): Promise<Response> {
   if (!res.ok) {
@@ -103,5 +103,14 @@ export async function patchUser(name: string, patch: PatchUserRequest): Promise<
 
 export async function getUserBundle(name: string): Promise<UserBundle> {
   const res = await checkResponse(await fetch(`/api/users/${encodeURIComponent(name)}/bundle`))
+  return res.json()
+}
+
+export async function getLaneWorkflow(lane: string, board?: string): Promise<LaneWorkflow> {
+  const params = new URLSearchParams()
+  if (board) params.set('board', board)
+  const query = params.toString()
+  const url = `/api/lanes/${encodeURIComponent(lane)}/workflow${query ? `?${query}` : ''}`
+  const res = await checkResponse(await fetch(url))
   return res.json()
 }

@@ -1,9 +1,12 @@
 <script lang="ts">
   import type { Task } from '../api/types'
   import TaskCard from './TaskCard.svelte'
+  import LaneWorkflowModal from './LaneWorkflowModal.svelte'
 
-  let { lane, tasks, oncardclick, oncardmove, ondragstart, ondragend }: {
+  let { lane, board = '', hasWorkflow = false, tasks, oncardclick, oncardmove, ondragstart, ondragend }: {
     lane: string
+    board?: string
+    hasWorkflow?: boolean
     tasks: Task[]
     oncardclick?: (task: Task) => void
     oncardmove?: (payload: { task: Task; toLane: string }) => void
@@ -12,6 +15,7 @@
   } = $props()
 
   let dragOver = $state(false)
+  let showWorkflow = $state(false)
 
   function onDragStart(e: DragEvent, task: Task) {
     e.dataTransfer?.setData('text/plain', task.name)
@@ -49,6 +53,9 @@
 >
   <div class="column-header">
     <span class="lane-name">{lane}</span>
+    {#if hasWorkflow}
+      <button class="workflow-link" onclick={() => (showWorkflow = true)}>Workflow</button>
+    {/if}
     <span class="count">{tasks.length}</span>
   </div>
   <div class="cards">
@@ -64,6 +71,10 @@
     {/each}
   </div>
 </div>
+
+{#if showWorkflow}
+  <LaneWorkflowModal {lane} {board} onclose={() => (showWorkflow = false)} />
+{/if}
 
 <style>
   .column {
@@ -85,6 +96,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 8px;
     padding: 10px 14px;
     border-bottom: 1px solid #e5e7eb;
   }
@@ -92,7 +104,18 @@
     font-weight: 600;
     font-size: 0.875rem;
     text-transform: capitalize;
+    margin-right: auto;
   }
+  .workflow-link {
+    background: none;
+    border: none;
+    padding: 0;
+    color: #2563eb;
+    font-size: 0.75rem;
+    cursor: pointer;
+    text-decoration: underline;
+  }
+  .workflow-link:hover { color: #1d4ed8; }
   .count {
     background: #e5e7eb;
     color: #374151;

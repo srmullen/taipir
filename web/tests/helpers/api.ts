@@ -8,6 +8,9 @@ interface MockOptions {
   boards?: Board[]
   users?: User[]
   userBundles?: Record<string, { name: string }[]>
+  // Keyed by board name (default board is '') then lane name; a missing
+  // entry mocks GET /api/lanes/{name}/workflow's 404 (no workflow file).
+  laneWorkflows?: Record<string, Record<string, string>>
 }
 
 export async function setupApiMocks(page: Page, opts: MockOptions = {}) {
@@ -17,6 +20,7 @@ export async function setupApiMocks(page: Page, opts: MockOptions = {}) {
   const boards = opts.boards ?? mockBoards
   const users = [...(opts.users ?? mockUsers)]
   const userBundles = opts.userBundles ?? mockUserBundles
+  const laneWorkflows = opts.laneWorkflows ?? {}
 
   await page.route(/\/api\//, async route => {
     const url = new URL(route.request().url())
@@ -167,6 +171,20 @@ export async function setupApiMocks(page: Page, opts: MockOptions = {}) {
           body: JSON.stringify(merged),
         })
       }
+    }
+
+    if (pathname.startsWith('/api/lanes/') && pathname.endsWith('/workflow') && method === 'GET') {
+      const lane = decodeURIComponent(pathname.slice('/api/lanes/'.length, -'/workflow'.length))
+      const boardParam = url.searchParams.get('board') ?? ''
+      const content = laneWorkflows[boardParam]?.[lane]
+      if (content === undefined) {
+        return route.fulfill({ status: 404, body: JSON.stringify({ error: 'no workflow doc' }) })
+      }
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ lane, board: boardParam || undefined, content }),
+      })
     }
 
     return route.continue()

@@ -1,8 +1,7 @@
 <script lang="ts">
-  import { marked } from 'marked'
-  import DOMPurify from 'dompurify'
   import { untrack, onMount } from 'svelte'
   import { getTask, listTasks, listUsers, createTask, patchTask, lanesForBoard, boardLabel } from '../api'
+  import { renderMarkdown } from '../markdown'
   import type { Task, Board, User } from '../api/types'
   import { buildPatch, optStr, splitCSV, distinctTags, type EditableFields } from '../task-fields'
   import Button from './Button.svelte'
@@ -74,11 +73,6 @@
     { key: 'created_by',  label: 'Created By' },
     { key: 'updated_at',  label: 'Updated' },
   ]
-
-  function renderBody(body?: string): string {
-    if (!body) return ''
-    return DOMPurify.sanitize(marked.parse(body) as string)
-  }
 
   // A task's own name should never appear among its own link fields.
   function otherLinks(val: string | undefined, selfName: string | undefined): string[] {
@@ -480,7 +474,7 @@
       <div class="body-section">
         <h3>Body</h3>
         <div class="markdown-body">
-          {@html renderBody(task.body)}
+          {@html renderMarkdown(task.body)}
         </div>
       </div>
     {/if}
@@ -646,30 +640,4 @@
 
   .body-section { display: flex; flex-direction: column; gap: 8px; }
   .body-section h3 { margin: 0; font-size: 1rem; color: #374151; }
-
-  .markdown-body {
-    font-size: 0.9rem;
-    line-height: 1.6;
-    color: #374151;
-  }
-
-  :global(.markdown-body h1) { font-size: 1.3rem; margin: 12px 0 6px; }
-  :global(.markdown-body h2) { font-size: 1.1rem; margin: 10px 0 5px; }
-  :global(.markdown-body h3) { font-size: 1rem; margin: 8px 0 4px; }
-  :global(.markdown-body p)  { margin: 6px 0; }
-  :global(.markdown-body ul, .markdown-body ol) { padding-left: 20px; margin: 6px 0; }
-  :global(.markdown-body code) {
-    background: #f3f4f6;
-    padding: 1px 5px;
-    border-radius: 4px;
-    font-family: monospace;
-    font-size: 0.85em;
-  }
-  :global(.markdown-body pre) {
-    background: #f3f4f6;
-    padding: 12px;
-    border-radius: 6px;
-    overflow-x: auto;
-  }
-  :global(.markdown-body pre code) { background: none; padding: 0; }
 </style>

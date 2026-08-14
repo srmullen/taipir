@@ -5,6 +5,10 @@ export interface Project {
 export interface Lane {
   name: string
   hidden: boolean
+  // Optional, not omitted from the real GET /api/boards response — kept
+  // optional here only so fixtures/tests written before this field existed
+  // don't all need updating; a missing value should be treated as false.
+  has_workflow?: boolean
 }
 
 export interface Board {
@@ -17,12 +21,16 @@ export function lanesForBoard(boards: Board[], board: string): string[] {
   return boards.find(b => b.name === board)?.lanes.map(l => l.name) ?? []
 }
 
+export function laneObjectsForBoard(boards: Board[], board: string): Lane[] {
+  return boards.find(b => b.name === board)?.lanes ?? []
+}
+
 export function visibleLanesForBoard(boards: Board[], board: string): string[] {
-  return boards.find(b => b.name === board)?.lanes.filter(l => !l.hidden).map(l => l.name) ?? []
+  return laneObjectsForBoard(boards, board).filter(l => !l.hidden).map(l => l.name)
 }
 
 export function hiddenLanesForBoard(boards: Board[], board: string): string[] {
-  return boards.find(b => b.name === board)?.lanes.filter(l => l.hidden).map(l => l.name) ?? []
+  return laneObjectsForBoard(boards, board).filter(l => l.hidden).map(l => l.name)
 }
 
 export function boardLabel(name: string): string {
@@ -123,6 +131,13 @@ export interface PatchUserRequest {
   description?: string | null
   kind?: string | null
   body?: string | null
+}
+
+// LaneWorkflow is the shape of GET /api/lanes/{name}/workflow.
+export interface LaneWorkflow {
+  lane: string
+  board?: string
+  content: string
 }
 
 export interface Skill {

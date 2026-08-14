@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte'
-  import { getBoards, listTasks, listUsers, patchTask, visibleLanesForBoard, hiddenLanesForBoard } from '../lib/api'
-  import type { Task, TaskListFilters, User } from '../lib/api'
+  import { getBoards, listTasks, listUsers, patchTask, laneObjectsForBoard, hiddenLanesForBoard } from '../lib/api'
+  import type { Task, TaskListFilters, User, Lane } from '../lib/api'
   import { distinctTags } from '../lib/task-fields'
   import { BoardColumn, Spinner, TagInput, UserPicker } from '../lib/components'
   import { startPolling } from '../lib/poll'
@@ -12,7 +12,7 @@
     onhiddenlaneclick?: (lane: string) => void
   } = $props()
 
-  let lanes = $state<string[]>([])
+  let lanes = $state<Lane[]>([])
   let hiddenLanes = $state<string[]>([])
   let taskMap = $state(new Map<string, Task[]>())
   let loading = $state(true)
@@ -93,7 +93,7 @@
     }
     try {
       const boards = await getBoards()
-      const newLanes = visibleLanesForBoard(boards, forBoard)
+      const newLanes = laneObjectsForBoard(boards, forBoard).filter(l => !l.hidden)
       const newHidden = hiddenLanesForBoard(boards, forBoard)
       const tasks = await listTasks(filters)
       // The board or filters may have moved on while this was in flight (a
@@ -116,9 +116,9 @@
     debounceTimer = setTimeout(() => fetchAll(), 300)
   }
 
-  function groupByLane(lanes: string[], tasks: Task[]): Map<string, Task[]> {
+  function groupByLane(lanes: Lane[], tasks: Task[]): Map<string, Task[]> {
     const map = new Map<string, Task[]>()
-    for (const lane of lanes) map.set(lane, [])
+    for (const lane of lanes) map.set(lane.name, [])
     for (const task of tasks) {
       if (!map.has(task.lane)) map.set(task.lane, [])
       map.get(task.lane)!.push(task)
@@ -206,10 +206,12 @@
     <div class="center"><Spinner /></div>
   {:else}
     <div class="board">
-      {#each lanes as lane (lane)}
+      {#each lanes as l (l.name)}
         <BoardColumn
-          {lane}
-          tasks={taskMap.get(lane) ?? []}
+          lane={l.name}
+          {board}
+          hasWorkflow={l.has_workflow ?? false}
+          tasks={taskMap.get(l.name) ?? []}
           oncardclick={task => onselect?.(task)}
           oncardmove={e => handleCardMove(e.task, e.toLane)}
           ondragstart={() => (isDragging = true)}
