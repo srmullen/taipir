@@ -1,7 +1,8 @@
 ---
 name: lane-workflow-execution-skill
 description: taipir init scaffolds the canonical Execution skill; taipir skill install projects it into an agent runtime
-lane: todo
+lane: done
+status: complete
 tags: ready-for-agent
 created-at: "2026-08-14"
 created-by: Claude (grilling session)
@@ -21,13 +22,13 @@ A new `taipir skill install --target <dir>` command copies (not symlinks, for fi
 
 ## Acceptance criteria
 
-- [ ] `taipir init` on a fresh project creates `.taipir/skill/SKILL.md` with non-empty, project-agnostic content
-- [ ] The skill's content instructs fetching the current task's lane workflow before acting, and explicitly covers the "no workflow exists" case
-- [ ] `taipir skill install --target <dir>` creates `<dir>/<skill-name>/SKILL.md` with content matching the canonical file
-- [ ] Omitting `--target` produces a clear usage error rather than a silent default
-- [ ] Running `taipir skill install` twice with two different `--target` values leaves both targets populated correctly, independent of each other
-- [ ] `cmd/init_test.go` gains a case asserting the scaffolded skill file, following the existing pattern there (e.g. `TestInitCmd_Default`)
-- [ ] New `cmd/skill_test.go` covers install success, content-matches-canonical, and the missing-`--target` error case
+- [x] `taipir init` on a fresh project creates `.taipir/skill/SKILL.md` with non-empty, project-agnostic content
+- [x] The skill's content instructs fetching the current task's lane workflow before acting, and explicitly covers the "no workflow exists" case
+- [x] `taipir skill install --target <dir>` creates `<dir>/<skill-name>/SKILL.md` with content matching the canonical file
+- [x] Omitting `--target` produces a clear usage error rather than a silent default
+- [x] Running `taipir skill install` twice with two different `--target` values leaves both targets populated correctly, independent of each other
+- [x] `cmd/init_test.go` gains a case asserting the scaffolded skill file, following the existing pattern there (e.g. `TestInitCmd_Default`)
+- [x] New `cmd/skill_test.go` covers install success, content-matches-canonical, and the missing-`--target` error case
 
 ## Blocked by
 

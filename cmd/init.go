@@ -87,6 +87,14 @@ func newInitCmd() *cobra.Command {
 				return fmt.Errorf("creating users directory: %w", err)
 			}
 
+			skillPath := canonicalSkillPath(root)
+			if err := os.MkdirAll(filepath.Dir(skillPath), 0755); err != nil {
+				return fmt.Errorf("creating skill directory: %w", err)
+			}
+			if err := os.WriteFile(skillPath, []byte(executionSkillContent), 0644); err != nil {
+				return fmt.Errorf("writing %s: %w", skillPath, err)
+			}
+
 			tasks, err := parseAndValidateTasks(cmd, cfg, nil)
 			if err != nil {
 				return err
@@ -117,16 +125,22 @@ func newInitCmd() *cobra.Command {
 	return cmd
 }
 
-// ensureGitignoreEntry makes sure the .gitignore file in root ignores the
-// parent directory of dbPath, appending to an existing .gitignore or
-// creating one if it doesn't exist. It's a no-op if an equivalent entry is
-// already present.
+// ensureGitignoreEntry makes sure the .gitignore file in root ignores
+// dbPath and its SQLite sidecar files (e.g. a rollback journal), appending
+// to an existing .gitignore or creating one if it doesn't exist. It's a
+// no-op if an equivalent entry, or a broader existing entry that already
+// covers it, is present.
+//
+// This ignores dbPath's own glob rather than its whole parent directory:
+// the default db_path's directory (.taipir/) is also where the Execution
+// skill's canonical, committed SKILL.md is scaffolded (cmd/skill.go), and
+// a directory-wide ignore would silently exclude that file too.
 func ensureGitignoreEntry(root, dbPath string) error {
-	rel, err := filepath.Rel(root, filepath.Dir(dbPath))
+	rel, err := filepath.Rel(root, dbPath)
 	if err != nil {
 		return err
 	}
-	entry := filepath.ToSlash(rel) + "/"
+	entry := filepath.ToSlash(rel) + "*"
 
 	gitignorePath := filepath.Join(root, ".gitignore")
 	data, err := os.ReadFile(gitignorePath)
@@ -139,7 +153,7 @@ func ensureGitignoreEntry(root, dbPath string) error {
 
 	for _, line := range strings.Split(string(data), "\n") {
 		trimmed := strings.TrimSpace(line)
-		if trimmed == entry || trimmed == strings.TrimSuffix(entry, "/") {
+		if trimmed == entry || gitignoreLineCovers(trimmed, entry) {
 			return nil
 		}
 	}
@@ -150,4 +164,17 @@ func ensureGitignoreEntry(root, dbPath string) error {
 	}
 	content += entry + "\n"
 	return os.WriteFile(gitignorePath, []byte(content), 0644)
+}
+
+// gitignoreLineCovers reports whether an existing gitignore line is a
+// directory-form pattern (trailing slash) that already blanket-ignores
+// entry, e.g. an existing ".taipir/" line covers a new
+// ".taipir/index.db*" entry — so ensureGitignoreEntry doesn't add a
+// redundant entry on top of a broader rule already in place.
+func gitignoreLineCovers(line, entry string) bool {
+	dir := strings.TrimSuffix(line, "/")
+	if dir == "" || dir == line {
+		return false
+	}
+	return strings.HasPrefix(entry, dir+"/")
 }
