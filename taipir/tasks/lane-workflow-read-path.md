@@ -1,7 +1,8 @@
 ---
 name: lane-workflow-read-path
 description: Core pkg/laneworkflow package, GET /api/lanes/{name}/workflow endpoint, and has_workflow flag on GET /api/boards
-lane: todo
+lane: done
+status: complete
 tags: ready-for-agent
 created-at: "2026-08-14"
 created-by: Claude (grilling session)
@@ -23,13 +24,13 @@ For the default (unnamed) board, the board directory is `tasks_dir`, so its lane
 
 ## Acceptance criteria
 
-- [ ] `pkg/laneworkflow.Read` returns file content and `ok=true` when `<boardDir>/workflows/<lane>.md` exists, and `ok=false, err=nil` when it doesn't
-- [ ] `pkg/laneworkflow.Exists` returns a correct true/false without reading file content
-- [ ] `GET /api/lanes/{name}/workflow?board=<board>` returns 200 with content when the file exists, 404 when the board+lane are valid but no file exists, and 400 when the board or lane isn't configured
-- [ ] The endpoint works correctly for the default board (no `?board=` query param) as well as a named board
-- [ ] `GET /api/boards` includes `has_workflow` per lane, correctly reflecting current filesystem state
-- [ ] Unit tests for `pkg/laneworkflow` cover file-present, file-absent, and default-vs-named-board directory layouts, independent of any HTTP/CLI test, following `pkg/server/bundle_test.go`'s pattern of testing `loadSkills` in isolation
-- [ ] Handler-level tests cover the 200/404/400 cases and the `has_workflow` field, following the pattern of `TestHandleGetUserBundle_*` in `pkg/server/server_test.go`
+- [x] `pkg/laneworkflow.Read` returns file content and `ok=true` when `<boardDir>/workflows/<lane>.md` exists, and `ok=false, err=nil` when it doesn't
+- [x] `pkg/laneworkflow.Exists` returns a correct true/false without reading file content
+- [x] `GET /api/lanes/{name}/workflow?board=<board>` returns 200 with content when the file exists, 404 when the board+lane are valid but no file exists, and 400 when the board or lane isn't configured
+- [x] The endpoint works correctly for the default board (no `?board=` query param) as well as a named board
+- [x] `GET /api/boards` includes `has_workflow` per lane, correctly reflecting current filesystem state
+- [x] Unit tests for `pkg/laneworkflow` cover file-present, file-absent, and default-vs-named-board directory layouts, independent of any HTTP/CLI test, following `pkg/server/bundle_test.go`'s pattern of testing `loadSkills` in isolation
+- [x] Handler-level tests cover the 200/404/400 cases and the `has_workflow` field, following the pattern of `TestHandleGetUserBundle_*` in `pkg/server/server_test.go`
 
 ## Blocked by
 
