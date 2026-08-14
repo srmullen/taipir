@@ -36,6 +36,7 @@ func NewRootCommand() *cobra.Command {
 	rootCmd.AddCommand(newVersionCmd())
 	rootCmd.AddCommand(newExecuteCmd())
 	rootCmd.AddCommand(newUserCmd())
+	rootCmd.AddCommand(newLaneCmd())
 
 	return rootCmd
 }
