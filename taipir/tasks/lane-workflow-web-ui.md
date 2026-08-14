@@ -1,7 +1,8 @@
 ---
 name: lane-workflow-web-ui
 description: Board view affordance to view a lane's workflow, rendered read-only
-lane: todo
+lane: done
+status: complete
 tags: ready-for-agent
 created-at: "2026-08-14"
 created-by: Claude (grilling session)
@@ -19,10 +20,10 @@ Board view gains a per-lane/column affordance (e.g. a small icon or "View workfl
 
 ## Acceptance criteria
 
-- [ ] A lane/column with `has_workflow: true` shows a visible affordance to view its workflow; a lane with `has_workflow: false` shows nothing
-- [ ] Selecting the affordance fetches and renders the workflow content as formatted markdown, matching how task bodies are already rendered
-- [ ] No editing UI is present — the surface is read-only
-- [ ] Verified live against a running `taipir server` in a browser (per this repo's guidance to test UI changes live before calling them done), since no new automated UI test harness is being introduced for this slice
+- [x] A lane/column with `has_workflow: true` shows a visible affordance to view its workflow; a lane with `has_workflow: false` shows nothing
+- [x] Selecting the affordance fetches and renders the workflow content as formatted markdown, matching how task bodies are already rendered
+- [x] No editing UI is present — the surface is read-only
+- [x] Verified live against a running `taipir server` in a browser (per this repo's guidance to test UI changes live before calling them done), since no new automated UI test harness is being introduced for this slice
 
 ## Blocked by
 
