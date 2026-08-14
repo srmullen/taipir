@@ -54,8 +54,6 @@ on why the web UI must be built before the Go binary.
 - Taipir should be able to move tasks between columns with a command. When the task is moved it should be able to kick off a relevant process to execute the task.
    - That should mean turning execute-task into a script/command rather than a skill.
 
-- Status field should have options (maybe other statuses that have already been used)
-- Users / Agents that can be assigned to.
 - Would a vector database be useful for holding info about the files?
 - How to group stories on a board? Sprints? What is the folder structure? Can a user define their own folder structure (in the config)? Organize command? At what point am I just making an inefficient DB?
 - Taipir should have skills. Could have a taipir slash command to interact with the skills in taipir. Or do taipir skill get copied/symlinked to the relevant location?
@@ -66,6 +64,7 @@ on why the web UI must be built before the Go binary.
 - There should be a way to see tickets that don't have a lane, or have a lane that isn't on a board (ex. misspelled lane).
 - Filter by parent tasks
 - button to copy task title
+- `taipir create` doesn't give errors until all questions have been asked. (ex. don't enter a name and hit enter. it keeps asking questions and then only fails after they have all been answered)
 
 ## Usage
 

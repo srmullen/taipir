@@ -20,14 +20,14 @@ lanes = [
     "cancelled",
 ]
 
-[boards.github-issues]
-dir = "github-issues"
-prefix = "gh"
-lanes = [
-    "backlog",
-    "todo",
-    "in-progress",
-    "review",
-    "done",
-    "cancelled",
-]
+# [boards.github-issues]
+# dir = "github-issues"
+# prefix = "gh"
+# lanes = [
+#     "backlog",
+#     "todo",
+#     "in-progress",
+#     "review",
+#     "done",
+#     "cancelled",
+# ]
