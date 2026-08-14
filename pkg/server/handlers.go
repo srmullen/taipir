@@ -28,10 +28,10 @@ func (s *Server) handleGetProject(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleGetBoards(w http.ResponseWriter, r *http.Request) {
 	cfg := s.config()
 	boards := []boardResponse{
-		{Name: "", Lanes: lanesToResponse(cfg.Lanes), Prefix: filepath.Base(cfg.TasksDir)},
+		{Name: "", Lanes: lanesToResponse(cfg.Lanes, cfg.TasksDir), Prefix: filepath.Base(cfg.TasksDir)},
 	}
 	for name, b := range cfg.Boards {
-		boards = append(boards, boardResponse{Name: name, Lanes: lanesToResponse(b.Lanes), Prefix: b.Prefix})
+		boards = append(boards, boardResponse{Name: name, Lanes: lanesToResponse(b.Lanes, b.Dir), Prefix: b.Prefix})
 	}
 	sort.Slice(boards, func(i, j int) bool { return boards[i].Name < boards[j].Name })
 	writeJSON(w, http.StatusOK, boards)

@@ -233,6 +233,48 @@ func TestHandleGetBoards_includesNamedBoard(t *testing.T) {
 	}
 }
 
+func TestHandleGetBoards_hasWorkflow(t *testing.T) {
+	srv, dir, boardDir := newTestServerWithBoard(t)
+	// Default board: "todo" has a workflow doc, "backlog" and "done" don't.
+	writeLaneWorkflow(t, dir, "todo", "# Todo")
+	// Named board: "triage" has a workflow doc, matching the default board's
+	// lane name "todo" is absent here — has_workflow is per (board, lane).
+	writeLaneWorkflow(t, boardDir, "triage", "# Triage")
+
+	w := do(t, srv, http.MethodGet, "/api/boards", "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", w.Code)
+	}
+	var boards []boardResponse
+	if err := json.Unmarshal(w.Body.Bytes(), &boards); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+
+	byName := make(map[string]boardResponse, len(boards))
+	for _, b := range boards {
+		byName[b.Name] = b
+	}
+
+	def := byName[""]
+	wantDef := []laneResponse{
+		{Name: "backlog", Hidden: true, HasWorkflow: false},
+		{Name: "todo", HasWorkflow: true},
+		{Name: "done", HasWorkflow: false},
+	}
+	if !reflect.DeepEqual(def.Lanes, wantDef) {
+		t.Errorf("default board Lanes = %+v, want %+v", def.Lanes, wantDef)
+	}
+
+	proja := byName["proja"]
+	wantProja := []laneResponse{
+		{Name: "triage", HasWorkflow: true},
+		{Name: "shipped", Hidden: true, HasWorkflow: false},
+	}
+	if !reflect.DeepEqual(proja.Lanes, wantProja) {
+		t.Errorf("proja.Lanes = %+v, want %+v", proja.Lanes, wantProja)
+	}
+}
+
 // --- GET /api/tasks ---
 
 func TestHandleListTasks_empty(t *testing.T) {
