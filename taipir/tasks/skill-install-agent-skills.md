@@ -1,7 +1,7 @@
 ---
 name: skill-install-agent-skills
 description: taipir skill install gains --user <name> to additionally project a named Agent's own skills into a runtime, alongside the Execution skill
-lane: todo
+lane: review
 tags: ready-for-agent
 created-at: "2026-08-19"
 created-by: Claude (grilling session)
@@ -22,16 +22,25 @@ Generalize `taipir skill install --target <dir>` (`cmd/skill.go`) with a new opt
 
 ## Acceptance criteria
 
-- [ ] `taipir skill install --target <dir>` (no `--user`) behaves exactly as before — only `<dir>/taipir-execution/SKILL.md` is created/updated
-- [ ] `taipir skill install --target <dir> --user <name>` (an existing agent-kind user with one or more skills) creates `<dir>/taipir-execution/SKILL.md` *and* `<dir>/<skill-name>/**` for every skill under that user's `skills/` directory, including any non-`SKILL.md` files within a skill's own subdirectory tree
-- [ ] Content copied for each user skill file matches the source file's bytes exactly
-- [ ] `--user <name>` for a nonexistent user exits non-zero with a clear error, and does not partially install anything
-- [ ] `--user <name>` for a `kind: human` user exits non-zero with a clear error
-- [ ] `--user <name>` for a `kind: agent` user with no `skills/` directory (or an empty one) exits zero, installs the Execution skill, and copies no skill directories — not an error
-- [ ] Running the command twice with the same `--target`/`--user` (e.g. after editing a skill file) overwrites the previously copied content — still copy semantics, not symlink
-- [ ] Tests in `cmd/skill_test.go` cover: `--user` combined with `--target` (multi-file skill copied correctly), `--user` omitted (unchanged existing behavior still passes), nonexistent user error, human-kind user error, agent-kind user with empty/missing `skills/` dir (no error, zero skills copied)
-- [ ] CONTEXT.md's **Skill install**/**Execution skill**/**Agent runtime** entries (already added) stay accurate — no further edits expected unless implementation reveals a discrepancy
+- [x] `taipir skill install --target <dir>` (no `--user`) behaves exactly as before — only `<dir>/taipir-execution/SKILL.md` is created/updated
+- [x] `taipir skill install --target <dir> --user <name>` (an existing agent-kind user with one or more skills) creates `<dir>/taipir-execution/SKILL.md` *and* `<dir>/<skill-name>/**` for every skill under that user's `skills/` directory, including any non-`SKILL.md` files within a skill's own subdirectory tree
+- [x] Content copied for each user skill file matches the source file's bytes exactly
+- [x] `--user <name>` for a nonexistent user exits non-zero with a clear error, and does not partially install anything
+- [x] `--user <name>` for a `kind: human` user exits non-zero with a clear error
+- [x] `--user <name>` for a `kind: agent` user with no `skills/` directory (or an empty one) exits zero, installs the Execution skill, and copies no skill directories — not an error
+- [x] Running the command twice with the same `--target`/`--user` (e.g. after editing a skill file) overwrites the previously copied content — still copy semantics, not symlink
+- [x] Tests in `cmd/skill_test.go` cover: `--user` combined with `--target` (multi-file skill copied correctly), `--user` omitted (unchanged existing behavior still passes), nonexistent user error, human-kind user error, agent-kind user with empty/missing `skills/` dir (no error, zero skills copied)
+- [x] CONTEXT.md's **Skill install**/**Execution skill**/**Agent runtime** entries (already added) stay accurate — no further edits expected unless implementation reveals a discrepancy
 
 ## Blocked by
 
 None — `cmd/skill.go` (Execution-skill-only install) and the User/UserStore plumbing this depends on both already exist and are done (`lane-workflow-execution-skill`, the `users-and-agents` work). Can start immediately.
+
+## Comments
+
+Previously blocked on the belief that the `implement` skill had
+`disable-model-invocation` set. Re-checked at execution time: that flag is
+not present anywhere in `.claude/skills/implement/SKILL.md`, in project or
+local `settings.json`, or in this session's available-skills listing —
+the skill is invocable via the Skill tool. Unblocked, implemented via
+`/implement`, and moved to `review`.

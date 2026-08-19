@@ -4,11 +4,8 @@ import (
 	"bytes"
 	"encoding/base64"
 	"fmt"
-	"io/fs"
 	"net/http"
-	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 	"unicode/utf8"
 
@@ -85,70 +82,26 @@ func (s *Server) handleGetUserBundle(w http.ResponseWriter, r *http.Request) {
 // sorted by name for deterministic output. A missing skillsDir (an agent
 // with no skills yet) returns an empty slice, not an error.
 func loadSkills(skillsDir string) ([]SkillResponse, error) {
-	entries, err := os.ReadDir(skillsDir)
+	names, err := user.ListSkillDirs(skillsDir)
 	if err != nil {
-		if os.IsNotExist(err) {
-			return []SkillResponse{}, nil
-		}
-		return nil, fmt.Errorf("reading skills directory: %w", err)
+		return nil, err
 	}
 
-	skills := make([]SkillResponse, 0, len(entries))
-	for _, entry := range entries {
-		if !entry.IsDir() {
-			continue
-		}
-		files, err := loadSkillFiles(filepath.Join(skillsDir, entry.Name()))
+	skills := make([]SkillResponse, 0, len(names))
+	for _, name := range names {
+		files, err := user.WalkSkillFiles(filepath.Join(skillsDir, name))
 		if err != nil {
 			return nil, err
 		}
-		skills = append(skills, SkillResponse{Name: entry.Name(), Files: files})
+		skillFiles := make([]SkillFileResponse, len(files))
+		for i, f := range files {
+			content, encoding := encodeSkillFile(f.Data)
+			skillFiles[i] = SkillFileResponse{Path: f.Path, Content: content, Encoding: encoding}
+		}
+		skills = append(skills, SkillResponse{Name: name, Files: skillFiles})
 	}
 
-	sort.Slice(skills, func(i, j int) bool { return skills[i].Name < skills[j].Name })
 	return skills, nil
-}
-
-// loadSkillFiles walks skillDir recursively, returning one
-// SkillFileResponse per file with its path relative to skillDir (slash-
-// separated) and its content inlined, sorted by path. Symlinks are skipped
-// rather than followed — this endpoint's whole purpose is inlining file
-// bytes into an HTTP response, so silently following a symlink out of
-// skillDir would exfiltrate whatever it points at.
-func loadSkillFiles(skillDir string) ([]SkillFileResponse, error) {
-	var files []SkillFileResponse
-	err := filepath.WalkDir(skillDir, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.IsDir() {
-			return nil
-		}
-		if d.Type()&fs.ModeSymlink != 0 {
-			return nil
-		}
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		rel, err := filepath.Rel(skillDir, path)
-		if err != nil {
-			return err
-		}
-		content, encoding := encodeSkillFile(data)
-		files = append(files, SkillFileResponse{
-			Path:     filepath.ToSlash(rel),
-			Content:  content,
-			Encoding: encoding,
-		})
-		return nil
-	})
-	if err != nil {
-		return nil, fmt.Errorf("reading skill files: %w", err)
-	}
-
-	sort.Slice(files, func(i, j int) bool { return files[i].Path < files[j].Path })
-	return files, nil
 }
 
 // encodeSkillFile returns data as "text" if it's valid, NUL-free UTF-8, or
