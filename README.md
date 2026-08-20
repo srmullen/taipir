@@ -65,6 +65,7 @@ on why the web UI must be built before the Go binary.
 - Filter by parent tasks
 - button to copy task title
 - `taipir create` doesn't give errors until all questions have been asked. (ex. don't enter a name and hit enter. it keeps asking questions and then only fails after they have all been answered)
+- `taipir scaffold` command - build out project directories/files (if they dont exist) based on taipir.toml config.
 
 ## Usage
 

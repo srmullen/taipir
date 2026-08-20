@@ -1,7 +1,7 @@
 ---
 name: skill-install-agent-skills
 description: taipir skill install gains --user <name> to additionally project a named Agent's own skills into a runtime, alongside the Execution skill
-lane: review
+lane: done
 tags: ready-for-agent
 created-at: "2026-08-19"
 created-by: Claude (grilling session)
