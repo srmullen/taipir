@@ -64,8 +64,9 @@ on why the web UI must be built before the Go binary.
 - There should be a way to see tickets that don't have a lane, or have a lane that isn't on a board (ex. misspelled lane).
 - Filter by parent tasks
 - button to copy task title
-- `taipir create` doesn't give errors until all questions have been asked. (ex. don't enter a name and hit enter. it keeps asking questions and then only fails after they have all been answered)
 - `taipir scaffold` command - build out project directories/files (if they dont exist) based on taipir.toml config.
+
+- Should boards be configured via the taipir.toml file? Or should it be entirely directory driven? Add a board/lane means adding board directory and lane files.
 
 ## Usage
 
@@ -80,14 +81,6 @@ go run ./main.go
 ```bash
 go test ./...
 ```
-
-## Tech
-
-- sqlc
-- htmx frontend
-- openapi
-- diataxis for documentation
-
 ## Feature ideas
 
 - MCP proxy: give agents consistent access to tools with a central place to manage auth tokens.
