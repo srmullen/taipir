@@ -47,10 +47,11 @@ func newCreateCmd() *cobra.Command {
 			estimate, _ := flags.GetString("estimate")
 			dueDate, _ := flags.GetString("due-date")
 			board, _ := flags.GetString("board")
+			interactive, _ := flags.GetBool("interactive")
 
 			reader := bufio.NewReader(cmd.InOrStdin())
 
-			if board == "" && len(cfg.Boards) > 0 {
+			if interactive && board == "" && len(cfg.Boards) > 0 {
 				board, err = promptBoard(cmd, reader, cfg.Boards)
 				if err != nil {
 					return err
@@ -63,23 +64,28 @@ func newCreateCmd() *cobra.Command {
 			}
 			targetDir, lanes := bc.Dir, bc.Lanes.Names()
 
-			if board != "" && name == "" {
-				name, err = task.SuggestName(targetDir, bc.Prefix)
+			if name == "" {
+				suggested, err := task.SuggestName(targetDir, bc.Prefix)
 				if err != nil {
 					return fmt.Errorf("suggesting name: %w", err)
 				}
-			}
-
-			if name == "" {
-				fmt.Fprint(cmd.OutOrStdout(), "Name: ")
-				name, err = reader.ReadString('\n')
-				if err != nil {
-					return fmt.Errorf("reading name: %w", err)
+				if interactive {
+					fmt.Fprintf(cmd.OutOrStdout(), "Name [%s]: ", suggested)
+					line, err := reader.ReadString('\n')
+					if err != nil {
+						return fmt.Errorf("reading name: %w", err)
+					}
+					if trimmed := strings.TrimSpace(line); trimmed != "" {
+						name = trimmed
+					} else {
+						name = suggested
+					}
+				} else {
+					name = suggested
 				}
-				name = strings.TrimSpace(name)
 			}
 
-			if description == "" {
+			if interactive && description == "" {
 				fmt.Fprint(cmd.OutOrStdout(), "Description (optional): ")
 				line, err := reader.ReadString('\n')
 				if err != nil && err != io.EOF {
@@ -89,9 +95,13 @@ func newCreateCmd() *cobra.Command {
 			}
 
 			if lane == "" {
-				lane, err = promptLane(cmd, reader, lanes)
-				if err != nil {
-					return err
+				if interactive {
+					lane, err = promptLane(cmd, reader, lanes)
+					if err != nil {
+						return err
+					}
+				} else {
+					lane = lanes[0]
 				}
 			}
 
@@ -133,13 +143,6 @@ func newCreateCmd() *cobra.Command {
 				CreatedAt:   time.Now().Format("2006-01-02"),
 			}
 
-			if errs := t.Validate(); len(errs) > 0 {
-				for _, e := range errs {
-					fmt.Fprintf(cmd.ErrOrStderr(), "error: %s\n", e)
-				}
-				return fmt.Errorf("validation failed")
-			}
-
 			s, err := openStore(cfg)
 			if err != nil {
 				return err
@@ -171,6 +174,7 @@ func newCreateCmd() *cobra.Command {
 	cmd.Flags().String("estimate", "", "time estimate (e.g. 3h)")
 	cmd.Flags().String("due-date", "", "due date in ISO format")
 	cmd.Flags().String("board", "", "board to create the task in (suggests a name and uses the board's lanes)")
+	cmd.Flags().BoolP("interactive", "i", false, "prompt for any fields not given as flags, instead of using defaults")
 
 	return cmd
 }

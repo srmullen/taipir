@@ -93,6 +93,7 @@ func TestCreateCmd_LaneSelection(t *testing.T) {
 		"--tasks-dir", dir,
 		"--db-path", dbPath,
 		"--name", "prompted-task",
+		"--interactive",
 		// no --lane or --description; will prompt for both
 	})
 	if err != nil {
@@ -153,18 +154,73 @@ func TestCreateCmd_InvalidLane(t *testing.T) {
 	}
 }
 
-func TestCreateCmd_MissingName(t *testing.T) {
+func TestCreateCmd_NonInteractiveDefaults(t *testing.T) {
 	dir, dbPath := createIsolatedTasksDir(t)
 
-	// no --name; stdin will be EOF which causes an error on the name prompt
-	_, _, err := executeCommand([]string{
+	// No --name, --lane, --board, or --interactive: everything should be
+	// defaulted (suggested name, first configured lane, default board)
+	// without touching stdin at all.
+	stdout, stderr, err := executeCommand([]string{
 		"create",
 		"--tasks-dir", dir,
 		"--db-path", dbPath,
-		"--lane", "backlog",
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v\nstderr: %s", err, stderr)
+	}
+
+	wantName := filepath.Base(dir) + "-1"
+	if !strings.Contains(stdout, `Created task "`+wantName+`"`) {
+		t.Errorf("expected defaulted name %q in output:\n%s", wantName, stdout)
+	}
+
+	data, err := os.ReadFile(filepath.Join(dir, wantName+".md"))
+	if err != nil {
+		t.Fatalf("task file not created: %v", err)
+	}
+	if !strings.Contains(string(data), "lane: backlog") {
+		t.Errorf("expected defaulted lane: backlog in file:\n%s", string(data))
+	}
+}
+
+func TestCreateCmd_InteractiveBlankNameUsesSuggestion(t *testing.T) {
+	dir, dbPath := createIsolatedTasksDir(t)
+
+	// stdin: blank name (accept suggestion), blank description, select lane 1.
+	stdin := strings.NewReader("\n\n1\n")
+
+	stdout, stderr, err := executeCommandWithStdin(stdin, []string{
+		"create",
+		"--tasks-dir", dir,
+		"--db-path", dbPath,
+		"--interactive",
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v\nstderr: %s", err, stderr)
+	}
+
+	wantName := filepath.Base(dir) + "-1"
+	if !strings.Contains(stdout, `Name [`+wantName+`]:`) {
+		t.Errorf("expected suggested name shown in prompt:\n%s", stdout)
+	}
+	if !strings.Contains(stdout, `Created task "`+wantName+`"`) {
+		t.Errorf("expected suggested name %q to be used in output:\n%s", wantName, stdout)
+	}
+}
+
+func TestCreateCmd_InteractiveNameEOFErrors(t *testing.T) {
+	dir, dbPath := createIsolatedTasksDir(t)
+
+	// Empty stdin: EOF at the name prompt should be a hard error, not
+	// silently fall back to the suggested name.
+	_, _, err := executeCommandWithStdin(strings.NewReader(""), []string{
+		"create",
+		"--tasks-dir", dir,
+		"--db-path", dbPath,
+		"--interactive",
 	})
 	if err == nil {
-		t.Fatal("expected error when name is not provided and stdin is empty, got nil")
+		t.Fatal("expected error when stdin is EOF at the name prompt, got nil")
 	}
 }
 
@@ -284,12 +340,14 @@ lanes = ["triage", "done"]
 `)
 
 	// stdin: select board 2 (proja, alphabetically first named board after Default),
-	// then empty description (Enter), then select lane 1 (triage).
-	stdin := strings.NewReader("2\n\n1\n")
+	// then accept the suggested name (Enter), then empty description (Enter),
+	// then select lane 1 (triage).
+	stdin := strings.NewReader("2\n\n\n1\n")
 
 	stdout, stderr, err := executeCommandWithStdin(stdin, []string{
 		"create",
 		"--db-path", dbPath,
+		"--interactive",
 		// no --board, --lane, or --description; will prompt for all
 	})
 	if err != nil {
@@ -323,6 +381,7 @@ func TestCreateCmd_BoardPromptSkippedWhenSingleBoard(t *testing.T) {
 		"--tasks-dir", dir,
 		"--db-path", dbPath,
 		"--name", "no-board-project-task",
+		"--interactive",
 	})
 	if err != nil {
 		t.Fatalf("unexpected error: %v\nstderr: %s", err, stderr)

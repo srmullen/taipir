@@ -207,11 +207,13 @@ func (c *Config) LaneDetails(board string) Lanes {
 
 // ResolveBoard returns the effective BoardConfig for board: TasksDir/Lanes
 // wrapped as a BoardConfig for the default board (an empty board name), or
-// the named board's own config. Returns ok=false if board is non-empty but
+// the named board's own config. The default board's Prefix defaults to
+// filepath.Base(TasksDir), mirroring how Load defaults a named board's
+// Prefix to filepath.Base(Dir). Returns ok=false if board is non-empty but
 // not configured.
 func (c *Config) ResolveBoard(board string) (BoardConfig, bool) {
 	if board == "" {
-		return BoardConfig{Dir: c.TasksDir, Lanes: c.Lanes}, true
+		return BoardConfig{Dir: c.TasksDir, Lanes: c.Lanes, Prefix: filepath.Base(c.TasksDir)}, true
 	}
 	b, ok := c.Boards[board]
 	return b, ok
