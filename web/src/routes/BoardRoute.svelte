@@ -12,7 +12,7 @@
   } = $props()
 
   // Only a *named* board can be "not found" — the default board (board ===
-  // '', per CONTEXT.md's Default board entry) always exists implicitly.
+  // '', per GLOSSARY.md's Default board entry) always exists implicitly.
   let notFound = $derived(boardsLoaded && board !== '' && !boards.some(b => b.name === board))
 </script>
 

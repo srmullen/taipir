@@ -1,12 +1,12 @@
 # Issue tracker: Taipir (this repo)
 
-Issues, PRDs, and work items for this repo live as taipir tasks — this repo
+Issues, specs, and work items for this repo live as taipir tasks — this repo
 is its own task manager, self-hosted. Tasks are markdown files with YAML
-frontmatter under `tasks/`, indexed into SQLite by the `taipir` CLI.
+frontmatter under `taipir/tasks/` (`tasks_dir` in `taipir.toml`), indexed into SQLite by the `taipir` CLI.
 
 ## Conventions
 
-- **Create a task**: `taipir create --name <slug> --lane backlog --description "..." [--tags ... --priority ... --assigned-to ...]`, or run `taipir create` with no flags for the interactive prompts.
+- **Create a task**: `taipir create --name <slug> --lane backlog --description "..." [--tags ... --priority ... --assigned-to ...]`. Fields not given as flags fall back to defaults (the name is auto-suggested); pass `--interactive` / `-i` to be prompted for them instead.
 - **Read a task**: `taipir show <name>`.
 - **List / query tasks**: `taipir list --lane <lane> --status <status> --assigned <person> --tags <tag> --priority <p> --parent <name>`.
 - **Update a task**: edit the task's frontmatter directly, then `taipir sync <file>` to reindex — or use `PATCH /api/tasks/{name}` against a running `taipir server`, which writes and syncs atomically. Prefer the API for programmatic updates.

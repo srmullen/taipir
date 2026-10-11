@@ -68,6 +68,8 @@ on why the web UI must be built before the Go binary.
 
 - Should boards be configured via the taipir.toml file? Or should it be entirely directory driven? Add a board/lane means adding board directory and lane files.
 
+I'm starting to like the idea of as much configuration by directory as possible. Adding a board means adding a directory. Adding a Lane means adding a workflow file for the lane. It enforces that a lane must have some type of workflow. That way how a lane is used is always described.
+
 ## Usage
 
 ### Run the program

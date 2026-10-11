@@ -1,5 +1,5 @@
 // Package writepath owns the "write the task file, then sync to the DB"
-// invariant (see the "Write path" glossary entry in CONTEXT.md): the
+// invariant (see the "Write path" glossary entry in GLOSSARY.md): the
 // markdown file is the source of truth, and the SQLite index is a derived
 // projection that must never get further ahead of the file than a failed
 // sync leaves it.
