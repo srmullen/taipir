@@ -2,12 +2,10 @@ package task
 
 import (
 	"bufio"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
-	"sort"
 	"strconv"
 	"strings"
 
@@ -18,7 +16,13 @@ import (
 type Task struct {
 	// Required
 	Name string `yaml:"name"`
-	Lane string `yaml:"lane"`
+
+	// Board and Lane are optional references to a board and one of its
+	// lanes. Every set/unset combination is valid and neither value is ever
+	// validated: they may name a board or lane that does not exist (see
+	// ADR-0028).
+	Board string `yaml:"board"`
+	Lane  string `yaml:"lane"`
 
 	// Recommended
 	Description string `yaml:"description"`
@@ -43,11 +47,6 @@ type Task struct {
 	// Not from frontmatter
 	FilePath string `yaml:"-"`
 	BodyMD   string `yaml:"-"`
-
-	// Board is derived from which configured board directory (if any) the
-	// task file lives in. Empty string means the default board. It is never
-	// read from or written to frontmatter (see ADR-0001).
-	Board string `yaml:"-"`
 }
 
 // TagList returns the tags as a slice, splitting on commas and trimming whitespace.
@@ -103,30 +102,14 @@ func (t *Task) Validate() []error {
 	if strings.TrimSpace(t.Name) == "" {
 		errs = append(errs, fmt.Errorf(`"name" is required`))
 	}
-	if strings.TrimSpace(t.Lane) == "" {
-		errs = append(errs, fmt.Errorf(`"lane" is required`))
-	}
 	return errs
 }
 
-// ValidateWithLanes checks required fields and warns if the lane is not in the allowed set.
-// Returns errors (hard failures) and warnings separately.
-func (t *Task) ValidateWithLanes(lanes []string) (errs []error, warnings []string) {
+// ValidateWithWarnings checks required fields and reports style warnings.
+// Returns errors (hard failures) and warnings separately. Board and lane are
+// never checked (see ADR-0028).
+func (t *Task) ValidateWithWarnings() (errs []error, warnings []string) {
 	errs = t.Validate()
-
-	if len(lanes) > 0 && strings.TrimSpace(t.Lane) != "" {
-		found := false
-		for _, l := range lanes {
-			if l == t.Lane {
-				found = true
-				break
-			}
-		}
-		if !found {
-			warnings = append(warnings, fmt.Sprintf(
-				"%s: lane %q is not in configured lanes %v", t.Name, t.Lane, lanes))
-		}
-	}
 
 	if strings.TrimSpace(t.Name) != "" {
 		if t.Name != strings.ToLower(t.Name) || strings.Contains(t.Name, " ") {
@@ -165,42 +148,10 @@ func Parse(content string, filePath string) (*Task, error) {
 	return &t, nil
 }
 
-// ParseDir reads all .md files in dir (non-recursive, the default board),
-// plus all .md files (non-recursive) in each configured board directory in
-// boards (board name -> resolved directory), tagging every returned Task
-// with its Board. Pass nil for boards when no named boards are configured.
-func ParseDir(dir string, boards map[string]string) ([]*Task, error) {
-	tasks, err := parseFlatDir(dir, "")
-	if err != nil {
-		return nil, err
-	}
-
-	names := make([]string, 0, len(boards))
-	for name := range boards {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-
-	for _, name := range names {
-		boardTasks, err := parseFlatDir(boards[name], name)
-		if err != nil {
-			// A configured board's directory may not exist yet (e.g. before
-			// its first task is created); treat that as zero tasks rather
-			// than a hard error, unlike the default board's dir.
-			if errors.Is(err, os.ErrNotExist) {
-				continue
-			}
-			return nil, err
-		}
-		tasks = append(tasks, boardTasks...)
-	}
-
-	return tasks, nil
-}
-
-// parseFlatDir reads all .md files directly inside dir (non-recursive) and
-// tags each resulting Task with board.
-func parseFlatDir(dir string, board string) ([]*Task, error) {
+// ParseDir reads all .md files directly inside dir. The scan is flat:
+// subdirectories are not searched for tasks, since a task names its board
+// in frontmatter rather than by where it sits (see ADR-0028).
+func ParseDir(dir string) ([]*Task, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, fmt.Errorf("reading directory %s: %w", dir, err)
@@ -216,7 +167,6 @@ func parseFlatDir(dir string, board string) ([]*Task, error) {
 		if err != nil {
 			return nil, err
 		}
-		t.Board = board
 		tasks = append(tasks, t)
 	}
 
@@ -266,6 +216,7 @@ func Format(t Task) string {
 	sb.WriteString("---\n")
 	writeFMField(&sb, "name", t.Name)
 	writeFMField(&sb, "description", t.Description)
+	writeFMField(&sb, "board", t.Board)
 	writeFMField(&sb, "lane", t.Lane)
 	writeFMField(&sb, "status", t.Status)
 	writeFMField(&sb, "tags", t.Tags)

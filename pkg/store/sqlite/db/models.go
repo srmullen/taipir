@@ -10,8 +10,8 @@ import (
 
 type Task struct {
 	Name        string
-	Lane        string
-	Board       string
+	Lane        sql.NullString
+	Board       sql.NullString
 	Description sql.NullString
 	Status      sql.NullString
 	Tags        sql.NullString

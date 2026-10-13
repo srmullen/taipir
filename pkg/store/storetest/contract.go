@@ -306,4 +306,104 @@ func ContractTests(t *testing.T, newStore func(t *testing.T) store.Store) {
 			t.Errorf("proja-1 Board = %q, want %q", boardByName["proja-1"], "proja")
 		}
 	})
+
+	// Board and lane are optional, unvalidated references: every set/unset
+	// combination is stored and read back exactly as given (ADR-0028).
+	t.Run("Board and lane are optional", func(t *testing.T) {
+		combos := []*task.Task{
+			{Name: "neither", FilePath: "n.md"},
+			{Name: "lane-only", Lane: "nowhere", FilePath: "l.md"},
+			{Name: "board-only", Board: "ghost", FilePath: "b.md"},
+			{Name: "both", Board: "ghost", Lane: "nowhere", FilePath: "bl.md"},
+		}
+
+		check := func(t *testing.T, s store.Store) {
+			t.Helper()
+			for _, want := range combos {
+				got, err := s.QueryByName(want.Name)
+				if err != nil {
+					t.Fatalf("QueryByName(%s): %v", want.Name, err)
+				}
+				if got.Board != want.Board || got.Lane != want.Lane {
+					t.Errorf("%s: board=%q lane=%q, want board=%q lane=%q",
+						want.Name, got.Board, got.Lane, want.Board, want.Lane)
+				}
+			}
+
+			onGhost, err := s.QueryByBoard("ghost")
+			if err != nil {
+				t.Fatalf("QueryByBoard: %v", err)
+			}
+			if len(onGhost) != 2 {
+				t.Errorf("QueryByBoard(ghost) returned %d, want 2", len(onGhost))
+			}
+			inNowhere, err := s.QueryByLane("nowhere")
+			if err != nil {
+				t.Fatalf("QueryByLane: %v", err)
+			}
+			if len(inNowhere) != 2 {
+				t.Errorf("QueryByLane(nowhere) returned %d, want 2", len(inNowhere))
+			}
+		}
+
+		t.Run("Build", func(t *testing.T) {
+			s := newStore(t)
+			defer s.Close()
+			if err := s.Build(combos); err != nil {
+				t.Fatalf("Build: %v", err)
+			}
+			check(t, s)
+		})
+
+		t.Run("Upsert", func(t *testing.T) {
+			s := newStore(t)
+			defer s.Close()
+			for _, tk := range combos {
+				if err := s.Upsert(tk); err != nil {
+					t.Fatalf("Upsert(%s): %v", tk.Name, err)
+				}
+			}
+			check(t, s)
+		})
+	})
+
+	t.Run("Upsert can clear board and lane", func(t *testing.T) {
+		s := newStore(t)
+		defer s.Close()
+
+		if err := s.Upsert(&task.Task{Name: "task-a", Board: "proja", Lane: "triage", FilePath: "a.md"}); err != nil {
+			t.Fatalf("Upsert: %v", err)
+		}
+		if err := s.Upsert(&task.Task{Name: "task-a", FilePath: "a.md"}); err != nil {
+			t.Fatalf("Upsert: %v", err)
+		}
+
+		got, err := s.QueryByName("task-a")
+		if err != nil {
+			t.Fatalf("QueryByName: %v", err)
+		}
+		if got.Board != "" || got.Lane != "" {
+			t.Errorf("board=%q lane=%q, want both empty", got.Board, got.Lane)
+		}
+	})
+
+	t.Run("Changing board leaves lane untouched", func(t *testing.T) {
+		s := newStore(t)
+		defer s.Close()
+
+		if err := s.Upsert(&task.Task{Name: "task-a", Board: "proja", Lane: "triage", FilePath: "a.md"}); err != nil {
+			t.Fatalf("Upsert: %v", err)
+		}
+		if err := s.Upsert(&task.Task{Name: "task-a", Board: "projb", Lane: "triage", FilePath: "a.md"}); err != nil {
+			t.Fatalf("Upsert: %v", err)
+		}
+
+		got, err := s.QueryByName("task-a")
+		if err != nil {
+			t.Fatalf("QueryByName: %v", err)
+		}
+		if got.Board != "projb" || got.Lane != "triage" {
+			t.Errorf("board=%q lane=%q, want board=projb lane=triage", got.Board, got.Lane)
+		}
+	})
 }

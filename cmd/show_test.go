@@ -153,10 +153,10 @@ lanes = ["triage"]
 	}
 }
 
-func TestShowCmd_BoardShownWhenNonDefault(t *testing.T) {
+func TestShowCmd_BoardShownWhenSet(t *testing.T) {
 	dir := chdirTemp(t)
 	tasksDir := filepath.Join(dir, "tasks")
-	if err := os.MkdirAll(filepath.Join(tasksDir, "proja"), 0755); err != nil {
+	if err := os.MkdirAll(tasksDir, 0755); err != nil {
 		t.Fatalf("MkdirAll: %v", err)
 	}
 	os.WriteFile(filepath.Join(dir, "taipir.toml"), []byte(`
@@ -165,7 +165,7 @@ tasks_dir = "tasks"
 [boards.proja]
 lanes = ["triage"]
 `), 0644)
-	os.WriteFile(filepath.Join(tasksDir, "proja", "proja-1.md"), []byte("---\nname: proja-1\nlane: triage\n---\n"), 0644)
+	os.WriteFile(filepath.Join(tasksDir, "proja-1.md"), []byte("---\nname: proja-1\nboard: proja\nlane: triage\n---\n"), 0644)
 
 	dbPath := filepath.Join(dir, "test.db")
 	if _, stderr, err := executeCommand([]string{"build", "--db-path", dbPath}); err != nil {

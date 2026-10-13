@@ -86,10 +86,12 @@ type CreateRequest struct {
 type UpdateRequest = CreateRequest
 
 // PatchRequest is the body for PATCH /api/tasks/{name}.
-// All fields are pointers so absent fields are distinguishable from empty strings.
+// All fields are pointers so absent fields are distinguishable from empty
+// strings; an explicit "" for board or lane clears it.
 type PatchRequest struct {
 	Description *string `json:"description"`
 	Lane        *string `json:"lane"`
+	Board       *string `json:"board"`
 	Status      *string `json:"status"`
 	Tags        *string `json:"tags"`
 	AssignedTo  *string `json:"assigned_to"`
@@ -134,6 +136,9 @@ func applyPatch(t *task.Task, p PatchRequest) {
 	}
 	if p.Lane != nil {
 		t.Lane = *p.Lane
+	}
+	if p.Board != nil {
+		t.Board = *p.Board
 	}
 	if p.Status != nil {
 		t.Status = *p.Status
