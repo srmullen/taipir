@@ -2,41 +2,32 @@ export interface Project {
   title: string
 }
 
+// Lane and Board mirror GET /api/boards (pkg/server/types.go). Boards and
+// lanes are defined by the filesystem (ADR-0028): there is no unnamed
+// default board, and every lane is a column.
 export interface Lane {
   name: string
-  hidden: boolean
-  // Optional, not omitted from the real GET /api/boards response — kept
-  // optional here only so fixtures/tests written before this field existed
-  // don't all need updating; a missing value should be treated as false.
-  has_workflow?: boolean
+  // Display position from the Lane file; null when it sets none. Lanes
+  // already arrive in display order, so the UI never sorts by this.
+  order: number | null
+  completed: boolean
 }
 
 export interface Board {
   name: string
-  lanes: Lane[]
   prefix: string
+  description: string
+  lanes: Lane[]
 }
 
+// The lane names of `board`, in display order — empty for no board ('') or
+// a board name that matches no real board.
 export function lanesForBoard(boards: Board[], board: string): string[] {
   return boards.find(b => b.name === board)?.lanes.map(l => l.name) ?? []
 }
 
-export function laneObjectsForBoard(boards: Board[], board: string): Lane[] {
-  return boards.find(b => b.name === board)?.lanes ?? []
-}
-
-export function visibleLanesForBoard(boards: Board[], board: string): string[] {
-  return laneObjectsForBoard(boards, board).filter(l => !l.hidden).map(l => l.name)
-}
-
-export function hiddenLanesForBoard(boards: Board[], board: string): string[] {
-  return laneObjectsForBoard(boards, board).filter(l => l.hidden).map(l => l.name)
-}
-
-export function boardLabel(name: string): string {
-  return name === '' ? 'Default' : name
-}
-
+// `board` and `lane` are optional, unvalidated references: either may be
+// empty, or name a board/lane that doesn't exist (ADR-0028).
 export interface Task {
   name: string
   description?: string
@@ -60,7 +51,7 @@ export interface Task {
 
 export interface CreateTaskRequest {
   name: string
-  lane: string
+  lane?: string
   board?: string
   description?: string
   status?: string
@@ -79,9 +70,11 @@ export interface CreateTaskRequest {
 
 export type UpdateTaskRequest = CreateTaskRequest
 
+// An explicit '' for `board` or `lane` clears it.
 export interface PatchTaskRequest {
   description?: string | null
   lane?: string | null
+  board?: string | null
   status?: string | null
   tags?: string | null
   assigned_to?: string | null
@@ -133,10 +126,11 @@ export interface PatchUserRequest {
   body?: string | null
 }
 
-// LaneWorkflow is the shape of GET /api/lanes/{name}/workflow.
+// LaneWorkflow is the shape of GET /api/lanes/{name}/workflow?board=<board>.
+// `content` is the Lane file's body, and is empty for an empty Lane file.
 export interface LaneWorkflow {
   lane: string
-  board?: string
+  board: string
   content: string
 }
 

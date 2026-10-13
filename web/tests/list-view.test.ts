@@ -20,7 +20,7 @@ test('renders all mock tasks in the table', async ({ page }) => {
 
 test('lane filter shows only matching tasks', async ({ page }) => {
   // Select 'in-progress' from the lane dropdown
-  await page.locator('.filter-bar select').first().selectOption('in-progress')
+  await page.locator('.filter-bar .lane-filter').selectOption('in-progress')
   // task-beta is in-progress; wait for updated results
   await expect(page.locator('tbody').getByText('task-beta')).toBeVisible()
   await expect(page.locator('tbody').getByText('task-alpha')).not.toBeVisible()

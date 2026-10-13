@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack, onMount } from 'svelte'
-  import { getTask, listTasks, listUsers, createTask, patchTask, lanesForBoard, boardLabel } from '../api'
+  import { getTask, listTasks, listUsers, createTask, patchTask, lanesForBoard } from '../api'
   import { renderMarkdown } from '../markdown'
   import type { Task, Board, User } from '../api/types'
   import { buildPatch, optStr, splitCSV, distinctTags, type EditableFields } from '../task-fields'
@@ -24,6 +24,7 @@
 
   function blankEditFields(board: string): EditableFields {
     return {
+      board,
       lane: lanesForBoard(boards, board)[0] ?? '',
       description: '', status: '', priority: '', tags: '',
       assigned_to: '', estimate: '', due_date: '',
@@ -41,10 +42,8 @@
   let pageMode = $state<'view' | 'edit'>(untrack(() => create ? 'edit' : 'view'))
   let editFields = $state<EditableFields | null>(untrack(() => create ? blankEditFields(currentBoard) : null))
   let createName = $state('')
-  let createBoard = $state(untrack(() => currentBoard))
   let submitting = $state(false)
   let apiError = $state('')
-  let laneError = $state('')
   let nameError = $state('')
 
   $effect(() => {
@@ -60,7 +59,6 @@
     pageMode = 'view'
     editFields = null
     apiError = ''
-    laneError = ''
     task = null
     getTask(target)
       .then(t => { if (target === name) task = t })
@@ -82,7 +80,24 @@
   let parentLink = $derived(task && task.parent && task.parent !== task.name ? task.parent : '')
   let dependsOnLinks = $derived(otherLinks(task?.depends_on, task?.name))
   let relatedLinks = $derived(otherLinks(task?.related, task?.name))
-  let laneBoard = $derived(task ? (task.board ?? '') : createBoard)
+
+  // `board` and `lane` are optional, unvalidated references (ADR-0028), so
+  // each selector offers "None" plus the real choices — and, when the value
+  // being edited (or the task's saved one) matches none of them, that value
+  // too, shown as-is. A dangling value is thereby visible, never silently
+  // replaced by the first real option, and stays re-selectable.
+  function withValues(options: string[], ...values: string[]): string[] {
+    const out = [...options]
+    for (const v of values) if (v && !out.includes(v)) out.push(v)
+    return out
+  }
+
+  let boardOptions = $derived(
+    editFields ? withValues(boards.map(b => b.name), task?.board ?? '', editFields.board) : [],
+  )
+  let laneOptions = $derived(
+    editFields ? withValues(lanesForBoard(boards, editFields.board), task?.lane ?? '', editFields.lane) : [],
+  )
 
   // Full task list for the link pickers, fetched once when TaskPage opens
   // (no filters — cross-board candidates are valid per ADR-0002). The task
@@ -111,6 +126,7 @@
   function startEdit() {
     if (!task) return
     editFields = {
+      board: task.board ?? '',
       lane: task.lane ?? '',
       description: task.description ?? '',
       status: task.status ?? '',
@@ -125,7 +141,6 @@
       body: task.body ?? '',
     }
     apiError = ''
-    laneError = ''
     pageMode = 'edit'
   }
 
@@ -140,22 +155,19 @@
     pageMode = 'view'
     editFields = null
     apiError = ''
-    laneError = ''
   }
 
-  function onCreateBoardChange(e: Event) {
-    createBoard = (e.target as HTMLSelectElement).value
-    if (editFields) editFields.lane = lanesForBoard(boards, createBoard)[0] ?? ''
+  // A new task picking a board starts in that board's first lane (or none,
+  // for no board). An existing task's lane is left untouched by a board
+  // change — taipir changes only what was asked for (ADR-0028) — so it may
+  // show as a value the new board doesn't have until the user picks one.
+  function onBoardChange() {
+    if (!task && editFields) editFields.lane = lanesForBoard(boards, editFields.board)[0] ?? ''
   }
 
   async function saveEdit() {
     if (!task || !editFields) return
-    laneError = ''
     apiError = ''
-    if (!editFields.lane) {
-      laneError = 'Lane is required.'
-      return
-    }
 
     submitting = true
     try {
@@ -173,23 +185,17 @@
   async function saveCreate() {
     if (!editFields) return
     nameError = ''
-    laneError = ''
     apiError = ''
     if (!createName.trim()) {
       nameError = 'Name is required.'
       return
     }
-    if (!editFields.lane) {
-      laneError = 'Lane is required.'
-      return
-    }
-
     submitting = true
     try {
       const created = await createTask({
         name: createName.trim(),
         lane: editFields.lane,
-        board: createBoard,
+        board: editFields.board,
         description: optStr(editFields.description),
         status: optStr(editFields.status),
         priority: optStr(editFields.priority),
@@ -300,14 +306,15 @@
         <tr>
           <th>Board</th>
           <td>
-            {#if !task}
-              <select value={createBoard} onchange={onCreateBoardChange}>
-                {#each boards as b (b.name)}
-                  <option value={b.name}>{boardLabel(b.name)}</option>
+            {#if pageMode === 'edit'}
+              <select aria-label="Board" bind:value={editFields!.board} onchange={onBoardChange}>
+                <option value="">None</option>
+                {#each boardOptions as b (b)}
+                  <option value={b}>{b}</option>
                 {/each}
               </select>
             {:else}
-              {boardLabel(task.board ?? '')}
+              {task?.board || '—'}
             {/if}
           </td>
         </tr>
@@ -316,14 +323,14 @@
           <th>Lane</th>
           <td>
             {#if pageMode === 'edit'}
-              <select bind:value={editFields!.lane}>
-                {#each lanesForBoard(boards, laneBoard) as l}
+              <select aria-label="Lane" bind:value={editFields!.lane}>
+                <option value="">None</option>
+                {#each laneOptions as l (l)}
                   <option value={l}>{l}</option>
                 {/each}
               </select>
-              {#if laneError}<span class="field-error">{laneError}</span>{/if}
             {:else}
-              {task?.lane}
+              {task?.lane || '—'}
             {/if}
           </td>
         </tr>

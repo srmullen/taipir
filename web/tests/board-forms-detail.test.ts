@@ -21,10 +21,16 @@ test.describe('with multiple boards', () => {
     await expect(row.locator('td')).toHaveText('proja')
   })
 
-  test('task page shows "Default" for a task on the default board', async ({ page }) => {
-    await page.locator('.card-title', { hasText: 'task-alpha' }).click()
-    await expect(page.locator('.task-page')).toBeVisible()
-    const row = page.locator('.task-page .meta-table tr', { has: page.locator('th', { hasText: 'Board' }) })
-    await expect(row.locator('td')).toHaveText('Default')
+  test('task page shows a dash, not a default board name, for a task with no board', async ({ page }) => {
+    await setupApiMocks(page, {
+      boards: mockBoardsMulti,
+      tasks: [...mockTasksMulti, { name: 'boardless-task', lane: '' }],
+    })
+    await page.goto('/tasks/boardless-task')
+    await expect(page.locator('.task-page .task-name')).toHaveText('boardless-task')
+    const boardRow = page.locator('.task-page .meta-table tr', { has: page.locator('th', { hasText: 'Board' }) })
+    const laneRow = page.locator('.task-page .meta-table tr', { has: page.locator('th', { hasText: 'Lane' }) })
+    await expect(boardRow.locator('td')).toHaveText('—')
+    await expect(laneRow.locator('td')).toHaveText('—')
   })
 })

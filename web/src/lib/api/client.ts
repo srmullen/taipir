@@ -106,11 +106,10 @@ export async function getUserBundle(name: string): Promise<UserBundle> {
   return res.json()
 }
 
-export async function getLaneWorkflow(lane: string, board?: string): Promise<LaneWorkflow> {
-  const params = new URLSearchParams()
-  if (board) params.set('board', board)
-  const query = params.toString()
-  const url = `/api/lanes/${encodeURIComponent(lane)}/workflow${query ? `?${query}` : ''}`
+// `board` is required by the endpoint: a lane only exists on a board.
+export async function getLaneWorkflow(lane: string, board: string): Promise<LaneWorkflow> {
+  const params = new URLSearchParams({ board })
+  const url = `/api/lanes/${encodeURIComponent(lane)}/workflow?${params}`
   const res = await checkResponse(await fetch(url))
   return res.json()
 }

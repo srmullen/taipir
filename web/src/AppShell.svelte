@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { Route, navigate, useLocation } from 'svelte-routing'
-  import { getProject, getBoards, boardLabel } from './lib/api'
+  import { getProject, getBoards } from './lib/api'
   import type { Board, Task } from './lib/api'
   import BoardRoute from './routes/BoardRoute.svelte'
   import ListRoute from './routes/ListRoute.svelte'
@@ -15,7 +15,6 @@
     taskPath,
     TASK_CREATE_PATH,
     USERS_PATH,
-    buildListQuery,
     noteLocationForHistoryTracking,
   } from './lib/routes'
 
@@ -65,10 +64,6 @@
     navigate(taskPath(task.name))
   }
 
-  function onHiddenLaneClick(board: string, lane: string) {
-    navigate(`${listViewPath(board)}${buildListQuery({ lane })}`)
-  }
-
   function goBoard() {
     navigate(boardViewPath(isBoardScoped && currentBoardOrAll !== ALL_BOARDS ? currentBoard : ''))
   }
@@ -94,9 +89,9 @@
     if (pathname === '/tasks/new') return 'New Task'
     if (pathname.startsWith('/tasks/')) return decodeURIComponent(pathname.slice('/tasks/'.length))
     if (pathname.startsWith('/users')) return 'Users'
-    if (pathname === '/all/list') return 'All Boards List'
-    if (pathname.endsWith('/list')) return `${boardLabel(boardFromPath(pathname))} List`
-    return boardLabel(boardFromPath(pathname))
+    const board = boardFromPath(pathname)
+    if (pathname.endsWith('/list')) return board ? `${board} List` : 'All Boards List'
+    return board || 'Board'
   }
 
   $effect(() => {
@@ -107,6 +102,8 @@
 
   <header class="app-header">
     <span class="app-title">taipir</span>
+    <!-- Lists only real boards (ADR-0028: there is no default board). On a
+         route with no board of its own the select shows no selection. -->
     {#if boards.length > 1 && !isUsersPath}
       <select
         class="board-switcher"
@@ -115,7 +112,7 @@
         onchange={e => onBoardSwitcherChange((e.target as HTMLSelectElement).value)}
       >
         {#each boards as b (b.name)}
-          <option value={b.name}>{boardLabel(b.name)}</option>
+          <option value={b.name}>{b.name}</option>
         {/each}
       </select>
     {/if}
@@ -132,10 +129,10 @@
   <div class="app-body">
     <div class="main-content">
       <Route path="/">
-        <BoardRoute board="" {boards} {boardsLoaded} onselect={onSelect} onhiddenlaneclick={lane => onHiddenLaneClick('', lane)} />
+        <BoardRoute board="" {boards} {boardsLoaded} onselect={onSelect} />
       </Route>
       <Route path="/b/:board" let:params>
-        <BoardRoute board={params.board} {boards} {boardsLoaded} onselect={onSelect} onhiddenlaneclick={lane => onHiddenLaneClick(params.board, lane)} />
+        <BoardRoute board={params.board} {boards} {boardsLoaded} onselect={onSelect} />
       </Route>
       <Route path="/list">
         <ListRoute board="" {boards} {boardsLoaded} onselect={onSelect} />

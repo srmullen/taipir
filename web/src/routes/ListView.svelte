@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte'
-  import { getBoards, listTasks, listUsers, lanesForBoard, boardLabel } from '../lib/api'
+  import { getBoards, listTasks, listUsers, lanesForBoard } from '../lib/api'
   import type { Board, Task, TaskListFilters, User } from '../lib/api'
   import { splitCSV, distinctTags } from '../lib/task-fields'
   import { Badge, Spinner, TagInput, UserPicker } from '../lib/components'
@@ -8,7 +8,7 @@
   import { ALL_BOARDS, type ListQuery, type SortState } from '../lib/routes'
 
   let {
-    board = '',
+    board = ALL_BOARDS,
     initial = {},
     onselect,
     onboardchange,
@@ -31,8 +31,8 @@
   // filter thereafter, independent of the app-level board switcher.
   let boardFilter = $state(untrack(() => board))
 
-  // Seeded once the same way, from the route (a board-view hidden-lane count
-  // link, or the URL's own query params on a direct load/refresh — ADR-0024).
+  // Seeded once the same way, from the route (the URL's own query params on
+  // a direct load/refresh — ADR-0024).
   let laneFilter     = $state(untrack(() => initial.lane ?? ''))
   let statusFilter   = $state(untrack(() => initial.status ?? ''))
   let assignedFilter = $state(untrack(() => initial.assigned ?? ''))
@@ -50,9 +50,13 @@
   let allTasksForTags = $state<Task[]>([])
   let tagCandidates = $derived(distinctTags(allTasksForTags))
 
-  // "All boards" has no single lane set of its own — falls back to the
-  // default board's lanes, matching the dropdown's pre-existing behavior.
-  let lanes = $derived(lanesForBoard(boards, boardFilter === ALL_BOARDS ? '' : boardFilter))
+  // "All boards" has no single lane set of its own, so it offers every
+  // board's lane names (each once, in first-seen order).
+  let lanes = $derived(
+    boardFilter === ALL_BOARDS
+      ? Array.from(new Set(boards.flatMap(b => b.lanes.map(l => l.name))))
+      : lanesForBoard(boards, boardFilter),
+  )
 
   let sorted = $derived([...tasks].sort((a, b) => {
     const av = a[sortCol] ?? ''
@@ -169,10 +173,10 @@
 
 <div class="list-view">
   <div class="filter-bar">
-    {#if boards.length > 1}
+    {#if boards.length > 0}
       <select class="board-filter" aria-label="Filter by board" bind:value={boardFilter} onchange={onBoardFilterChange}>
         {#each boards as b (b.name)}
-          <option value={b.name}>{boardLabel(b.name)}</option>
+          <option value={b.name}>{b.name}</option>
         {/each}
         <option value={ALL_BOARDS}>All boards</option>
       </select>
@@ -242,7 +246,7 @@
             <tr onclick={() => onselect?.(task)}>
               <td class="name-cell">{task.name}</td>
               {#if boardFilter === ALL_BOARDS}
-                <td>{boardLabel(task.board ?? '')}</td>
+                <td>{task.board ?? ''}</td>
               {/if}
               <td>{task.lane}</td>
               <td>{task.status ?? ''}</td>

@@ -29,9 +29,9 @@ test.describe('with multiple boards', () => {
     await expect(page.locator('[data-lane="triage"]')).toBeVisible()
     await expect(page).toHaveURL(/\/b\/proja$/)
 
-    await page.locator('.board-switcher').selectOption('')
+    await page.locator('.board-switcher').selectOption('main')
     await expect(page.locator('[data-lane="backlog"]')).toBeVisible()
-    await expect(page).toHaveURL(/\/$/)
+    await expect(page).toHaveURL(/\/b\/main$/)
   })
 
   test('the view toggle is reflected in the URL', async ({ page }) => {
@@ -90,22 +90,31 @@ test.describe('with multiple boards', () => {
     await expect(page.locator('.task-page .task-name')).toHaveText('proja-task')
 
     await expect(page.locator('.board-switcher')).toBeVisible()
-    await page.locator('.board-switcher').selectOption('')
-    await expect(page).toHaveURL(/\/$/)
+    await page.locator('.board-switcher').selectOption('main')
+    await expect(page).toHaveURL(/\/b\/main$/)
     await expect(page.locator('.board-view')).toBeVisible()
   })
 })
 
-test.describe('with a single (default) board', () => {
+test.describe('with a single board', () => {
   test.beforeEach(async ({ page }) => {
     await setupApiMocks(page)
   })
 
-  test('refreshing on the default Board view stays there', async ({ page }) => {
-    await page.goto('/')
+  test('refreshing on a Board view stays there', async ({ page }) => {
+    await page.goto('/b/main')
     await expect(page.locator('.board-view')).toBeVisible()
     await page.reload()
     await expect(page.locator('.board-view')).toBeVisible()
+    await expect(page).toHaveURL(/\/b\/main$/)
+  })
+
+  test('landing on / replaces it with the first board, so Back does not bounce', async ({ page }) => {
+    await page.goto('/users')
+    await page.getByRole('button', { name: 'Board' }).click()
+    await expect(page).toHaveURL(/\/b\/main$/)
+    await page.goBack()
+    await expect(page).toHaveURL(/\/users$/)
   })
 
   test('refreshing on Users view stays on Users instead of bouncing to Board', async ({ page }) => {

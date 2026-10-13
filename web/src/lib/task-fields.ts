@@ -1,8 +1,9 @@
 import type { Task, PatchTaskRequest } from './api/types'
 
 // The subset of Task fields editable via TaskPage's edit mode. Excludes
-// `name` (immutable after create) and `board` (immutable via PATCH).
+// `name` (immutable after create). `board` and `lane` may each be '' (none).
 export interface EditableFields {
+  board: string
   lane: string
   description: string
   status: string
@@ -42,9 +43,12 @@ export function distinctTags(tasks: Task[]): string[] {
 }
 
 // Diffs `fields` against `initial`, producing a PatchTaskRequest containing
-// only the fields that actually changed.
+// only the fields that actually changed. `board` and `lane` are sent as-is,
+// so clearing either one patches it to '' (which the server treats as
+// "clear") and an untouched dangling value is never rewritten.
 export function buildPatch(initial: Partial<Task>, fields: EditableFields): PatchTaskRequest {
   const patch: PatchTaskRequest = {}
+  if (fields.board       !== (initial.board       ?? '')) patch.board       = fields.board
   if (fields.lane        !== (initial.lane        ?? '')) patch.lane        = fields.lane
   if (fields.description !== (initial.description ?? '')) patch.description = optStr(fields.description) ?? null
   if (fields.status      !== (initial.status      ?? '')) patch.status      = optStr(fields.status) ?? null

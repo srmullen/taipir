@@ -1,19 +1,20 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte'
-  import { getBoards, listTasks, listUsers, patchTask, laneObjectsForBoard, hiddenLanesForBoard } from '../lib/api'
-  import type { Task, TaskListFilters, User, Lane } from '../lib/api'
+  import { getBoards, listTasks, listUsers, patchTask, lanesForBoard } from '../lib/api'
+  import type { Task, TaskListFilters, User } from '../lib/api'
   import { distinctTags } from '../lib/task-fields'
   import { BoardColumn, Spinner, TagInput, UserPicker } from '../lib/components'
   import { startPolling } from '../lib/poll'
 
-  let { board = '', onselect, onhiddenlaneclick }: {
-    board?: string
+  // `board` is always a real, named board here — BoardRoute never renders
+  // this view for the board-less route.
+  let { board, onselect }: {
+    board: string
     onselect?: (task: Task) => void
-    onhiddenlaneclick?: (lane: string) => void
   } = $props()
 
-  let lanes = $state<Lane[]>([])
-  let hiddenLanes = $state<string[]>([])
+  // One column per lane, in the order GET /api/boards returns them.
+  let lanes = $state<string[]>([])
   let taskMap = $state(new Map<string, Task[]>())
   let loading = $state(true)
   let error = $state('')
@@ -45,15 +46,6 @@
   onMount(() => {
     listUsers().then(us => { allUsers = us }).catch(() => {})
   })
-
-  // Hidden lanes with at least one task, in board-configured order — derived
-  // from the same taskMap the columns render from (groupByLane keys every
-  // lane a task actually belongs to, visible or not), so no extra fetch.
-  let hiddenLaneCounts = $derived(
-    hiddenLanes
-      .map(lane => ({ lane, count: (taskMap.get(lane) ?? []).length }))
-      .filter(({ count }) => count > 0),
-  )
 
   // Reads `board` synchronously (before the first await) so changing the
   // prop re-triggers this effect and refetches scoped to the new board.
@@ -93,8 +85,7 @@
     }
     try {
       const boards = await getBoards()
-      const newLanes = laneObjectsForBoard(boards, forBoard).filter(l => !l.hidden)
-      const newHidden = hiddenLanesForBoard(boards, forBoard)
+      const newLanes = lanesForBoard(boards, forBoard)
       const tasks = await listTasks(filters)
       // The board or filters may have moved on while this was in flight (a
       // switch, an edited filter, or a slower poll tick overtaken by a
@@ -102,7 +93,6 @@
       // correct, already-loaded data.
       if (JSON.stringify(filters) !== JSON.stringify(currentFilters(board))) return
       lanes = newLanes
-      hiddenLanes = newHidden
       taskMap = groupByLane(newLanes, tasks)
     } catch (e: any) {
       if (!silent) error = e.message ?? 'Failed to load board'
@@ -116,13 +106,13 @@
     debounceTimer = setTimeout(() => fetchAll(), 300)
   }
 
-  function groupByLane(lanes: Lane[], tasks: Task[]): Map<string, Task[]> {
+  // A task with no lane, or a lane this board doesn't have, belongs to no
+  // column: it is simply left out, not an error (ADR-0028). Such tasks are
+  // found through the List view instead.
+  function groupByLane(lanes: string[], tasks: Task[]): Map<string, Task[]> {
     const map = new Map<string, Task[]>()
-    for (const lane of lanes) map.set(lane.name, [])
-    for (const task of tasks) {
-      if (!map.has(task.lane)) map.set(task.lane, [])
-      map.get(task.lane)!.push(task)
-    }
+    for (const lane of lanes) map.set(lane, [])
+    for (const task of tasks) map.get(task.lane)?.push(task)
     return map
   }
 
@@ -206,12 +196,11 @@
     <div class="center"><Spinner /></div>
   {:else}
     <div class="board">
-      {#each lanes as l (l.name)}
+      {#each lanes as lane (lane)}
         <BoardColumn
-          lane={l.name}
+          {lane}
           {board}
-          hasWorkflow={l.has_workflow ?? false}
-          tasks={taskMap.get(l.name) ?? []}
+          tasks={taskMap.get(lane) ?? []}
           oncardclick={task => onselect?.(task)}
           oncardmove={e => handleCardMove(e.task, e.toLane)}
           ondragstart={() => (isDragging = true)}
@@ -219,18 +208,6 @@
         />
       {/each}
     </div>
-
-    {#if hiddenLaneCounts.length}
-      <div class="hidden-lanes">
-        {#each hiddenLaneCounts as { lane, count }, i (lane)}
-          {#if i > 0}<span class="hidden-lanes-sep">·</span>{/if}
-          <button
-            class="hidden-lane-link"
-            onclick={() => onhiddenlaneclick?.(lane)}
-          >{lane} ({count})</button>
-        {/each}
-      </div>
-    {/if}
   {/if}
 </div>
 
@@ -278,28 +255,6 @@
     border-radius: 6px;
     font-size: 0.875rem;
   }
-
-  .hidden-lanes {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-shrink: 0;
-    font-size: 0.8rem;
-    color: #6b7280;
-  }
-
-  .hidden-lanes-sep { color: #d1d5db; }
-
-  .hidden-lane-link {
-    background: none;
-    border: none;
-    padding: 0;
-    color: #2563eb;
-    font-size: inherit;
-    cursor: pointer;
-    text-decoration: underline;
-  }
-  .hidden-lane-link:hover { color: #1d4ed8; }
 
   .toast {
     position: fixed;

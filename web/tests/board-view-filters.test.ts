@@ -1,7 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { setupApiMocks } from './helpers'
 import { mockTasks } from './fixtures/tasks'
-import type { Board } from '../src/lib/api/types'
 
 // mockTasks tags: task-alpha=infra, task-beta=feature, task-gamma=''
 
@@ -79,32 +78,4 @@ test('task cards display tags as badges', async ({ page }) => {
 test('a task with no tags shows no tag badge', async ({ page }) => {
   const card = page.locator('[data-lane="done"] [role="listitem"]', { has: page.locator('.card-title', { hasText: 'task-gamma' }) })
   await expect(card.locator('.card-badges')).not.toContainText(mockTasks[0].tags ?? 'infra')
-})
-
-test('hidden-lane counts stay correct while a filter is active', async ({ page }) => {
-  const boardsWithHiddenLane: Board[] = [
-    {
-      name: '',
-      lanes: [
-        { name: 'backlog', hidden: true },
-        { name: 'todo', hidden: false },
-        { name: 'in-progress', hidden: false },
-        { name: 'review', hidden: false },
-        { name: 'done', hidden: false },
-        { name: 'cancelled', hidden: false },
-      ],
-      prefix: 'tasks',
-    },
-  ]
-  await setupApiMocks(page, { boards: boardsWithHiddenLane })
-  await page.goto('/')
-  await expect(page.locator('[data-lane="todo"]')).toBeVisible()
-  // task-alpha (backlog, low priority) is the only hidden-lane task, so the
-  // count starts at 1...
-  await expect(page.getByRole('button', { name: 'backlog (1)' })).toBeVisible()
-
-  // ...and disappears once a priority filter excludes it.
-  await page.locator('.board-view .filter-bar select[aria-label="Filter by priority"]').selectOption('high')
-  await page.waitForResponse(res => res.url().includes('/api/tasks?') && res.request().method() === 'GET')
-  await expect(page.getByRole('button', { name: /backlog/ })).not.toBeVisible()
 })
