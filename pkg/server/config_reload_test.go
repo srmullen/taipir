@@ -104,126 +104,54 @@ func TestConfigReload_Title(t *testing.T) {
 	}
 }
 
-func TestConfigReload_LaneAdded(t *testing.T) {
+// boards_dir still hot-reloads: after the edit, boards are read from the
+// new directory.
+func TestConfigReload_BoardsDir(t *testing.T) {
 	dir := t.TempDir()
 	base := time.Now()
-	srv, configPath := newReloadServer(t, dir, `lanes = ["backlog", "todo", "done"]`, base)
+	writeBoardFile(t, filepath.Join(dir, "boards-a", "alpha"), "todo.md", "")
+	writeBoardFile(t, filepath.Join(dir, "boards-b", "beta"), "todo.md", "")
+	srv, configPath := newReloadServer(t, dir, `boards_dir = "boards-a"`, base)
 
-	before := getBoards(t, srv)
-	if want := []laneResponse{{Name: "backlog"}, {Name: "todo"}, {Name: "done"}}; !laneSliceEqual(before[0].Lanes, want) {
-		t.Fatalf("Lanes before = %v, want %v", before[0].Lanes, want)
+	if got := getBoards(t, srv); len(got) != 1 || got[0].Name != "alpha" {
+		t.Fatalf("boards before = %v, want just alpha", got)
 	}
 
-	writeConfig(t, configPath, `lanes = ["backlog", "todo", "review", "done"]`, base.Add(time.Second))
+	writeConfig(t, configPath, `boards_dir = "boards-b"`, base.Add(time.Second))
 
-	after := getBoards(t, srv)
-	want := []laneResponse{{Name: "backlog"}, {Name: "todo"}, {Name: "review"}, {Name: "done"}}
-	if !laneSliceEqual(after[0].Lanes, want) {
-		t.Errorf("Lanes after reload = %v, want %v", after[0].Lanes, want)
+	if got := getBoards(t, srv); len(got) != 1 || got[0].Name != "beta" {
+		t.Errorf("boards after reload = %v, want just beta", got)
 	}
 }
 
-func TestConfigReload_LaneRemoved(t *testing.T) {
+// A board added under boards_dir shows up without taipir.toml changing at
+// all: the reload machinery is not involved.
+func TestConfigReload_BoardAddedWithoutConfigChange(t *testing.T) {
 	dir := t.TempDir()
-	base := time.Now()
-	srv, configPath := newReloadServer(t, dir, `lanes = ["backlog", "todo", "review", "done"]`, base)
+	srv, _ := newReloadServer(t, dir, `title = "Unchanged"`, time.Now())
 
-	writeConfig(t, configPath, `lanes = ["backlog", "todo", "done"]`, base.Add(time.Second))
+	if got := getBoards(t, srv); len(got) != 0 {
+		t.Fatalf("boards before = %v, want none", got)
+	}
 
-	after := getBoards(t, srv)
-	want := []laneResponse{{Name: "backlog"}, {Name: "todo"}, {Name: "done"}}
-	if !laneSliceEqual(after[0].Lanes, want) {
-		t.Errorf("Lanes after reload = %v, want %v", after[0].Lanes, want)
+	writeBoardFile(t, filepath.Join(dir, "boards", "proja"), "todo.md", "")
+
+	if got := getBoards(t, srv); len(got) != 1 || got[0].Name != "proja" {
+		t.Errorf("boards after mkdir = %v, want just proja", got)
 	}
 }
 
-func TestConfigReload_LaneRenamed(t *testing.T) {
+// A taipir.toml edited to carry a legacy key fails to load, so the server
+// keeps its last-good config like any other bad edit.
+func TestConfigReload_LegacyKey_KeepsLastGood(t *testing.T) {
 	dir := t.TempDir()
 	base := time.Now()
-	srv, configPath := newReloadServer(t, dir, `lanes = ["backlog", "todo", "done"]`, base)
+	srv, configPath := newReloadServer(t, dir, `title = "Good"`, base)
 
-	writeConfig(t, configPath, `lanes = ["backlog", "doing", "done"]`, base.Add(time.Second))
+	writeConfig(t, configPath, "title = \"Bad\"\nlanes = [\"todo\"]", base.Add(time.Second))
 
-	after := getBoards(t, srv)
-	want := []laneResponse{{Name: "backlog"}, {Name: "doing"}, {Name: "done"}}
-	if !laneSliceEqual(after[0].Lanes, want) {
-		t.Errorf("Lanes after reload = %v, want %v", after[0].Lanes, want)
-	}
-}
-
-func TestConfigReload_LaneReordered(t *testing.T) {
-	dir := t.TempDir()
-	base := time.Now()
-	srv, configPath := newReloadServer(t, dir, `lanes = ["backlog", "todo", "done"]`, base)
-
-	writeConfig(t, configPath, `lanes = ["todo", "backlog", "done"]`, base.Add(time.Second))
-
-	after := getBoards(t, srv)
-	want := []laneResponse{{Name: "todo"}, {Name: "backlog"}, {Name: "done"}}
-	if !laneSliceEqual(after[0].Lanes, want) {
-		t.Errorf("Lanes after reload = %v, want %v", after[0].Lanes, want)
-	}
-}
-
-func TestConfigReload_LaneHidden(t *testing.T) {
-	dir := t.TempDir()
-	base := time.Now()
-	srv, configPath := newReloadServer(t, dir, `lanes = ["backlog", "todo"]`, base)
-
-	before := getBoards(t, srv)
-	if before[0].Lanes[0].Hidden {
-		t.Fatalf("backlog Hidden = true before reload, want false")
-	}
-
-	writeConfig(t, configPath, `lanes = [{ name = "backlog", hidden = true }, { name = "todo" }]`, base.Add(time.Second))
-
-	after := getBoards(t, srv)
-	if !after[0].Lanes[0].Hidden {
-		t.Errorf("backlog Hidden = false after reload, want true")
-	}
-}
-
-func TestConfigReload_BoardAdded(t *testing.T) {
-	dir := t.TempDir()
-	base := time.Now()
-	srv, configPath := newReloadServer(t, dir, `lanes = ["backlog", "todo"]`, base)
-
-	if got := getBoards(t, srv); len(got) != 1 {
-		t.Fatalf("boards before = %v, want just the default board", got)
-	}
-
-	writeConfig(t, configPath, `
-lanes = ["backlog", "todo"]
-
-[boards.proja]
-lanes = ["triage", "shipped"]
-`, base.Add(time.Second))
-
-	got := getBoards(t, srv)
-	if len(got) != 2 {
-		t.Fatalf("boards after reload = %v, want default + proja", got)
-	}
-}
-
-func TestConfigReload_BoardRemoved(t *testing.T) {
-	dir := t.TempDir()
-	base := time.Now()
-	srv, configPath := newReloadServer(t, dir, `
-lanes = ["backlog", "todo"]
-
-[boards.proja]
-lanes = ["triage", "shipped"]
-`, base)
-
-	if got := getBoards(t, srv); len(got) != 2 {
-		t.Fatalf("boards before = %v, want default + proja", got)
-	}
-
-	writeConfig(t, configPath, `lanes = ["backlog", "todo"]`, base.Add(time.Second))
-
-	got := getBoards(t, srv)
-	if len(got) != 1 {
-		t.Fatalf("boards after reload = %v, want just the default board", got)
+	if got := getProjectTitle(t, srv); got != "Good" {
+		t.Errorf("Title after legacy edit = %q, want last-good %q", got, "Good")
 	}
 }
 
@@ -467,16 +395,4 @@ func TestConfigReload_ZeroValueDisablesReload(t *testing.T) {
 	if got := getProjectTitle(t, srv); got != "InMemory" {
 		t.Errorf("Title = %q, want %q (reload should be disabled)", got, "InMemory")
 	}
-}
-
-func laneSliceEqual(a, b []laneResponse) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
-		}
-	}
-	return true
 }

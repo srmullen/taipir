@@ -160,6 +160,32 @@ func TestFindProjectRoot_MixedFields_IsError(t *testing.T) {
 	}
 }
 
+// A legacy taipir.toml is still a project root: it has to be found before
+// Load can refuse it, or 'taipir migrate' could never reach it.
+func TestFindProjectRoot_LegacyConfigIsStillAProject(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "taipir.toml"), "lanes = [\"todo\"]\n\n[boards.proja]\nlanes = [\"triage\"]\n")
+
+	got, err := FindProjectRoot(dir)
+	if err != nil {
+		t.Fatalf("FindProjectRoot: %v", err)
+	}
+	if got.Dir != dir {
+		t.Errorf("Dir = %q, want %q", got.Dir, dir)
+	}
+}
+
+func TestFindProjectRoot_PointerWithLegacyKey_IsError(t *testing.T) {
+	target := t.TempDir()
+	writeFile(t, filepath.Join(target, "taipir.toml"), "tasks_dir = \"tasks\"\n")
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "taipir.toml"), "project_dir = "+quoted(target)+"\nlanes = [\"todo\"]\n")
+
+	if _, err := FindProjectRoot(dir); err == nil {
+		t.Fatal("expected an error for a pointer that also carries a legacy key, got nil")
+	}
+}
+
 func quoted(s string) string {
 	return `"` + filepath.ToSlash(s) + `"`
 }

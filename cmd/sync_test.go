@@ -114,7 +114,7 @@ func TestSyncCmd_BoardAndLaneAreOptionalAndUnvalidated(t *testing.T) {
 }
 
 // A task's board comes from its frontmatter, never from the directory its
-// file sits in — even when that directory is a configured board's.
+// file sits in — even when that directory is named after a board.
 func TestSyncCmd_BoardIsNotDerivedFromPath(t *testing.T) {
 	dir := chdirTemp(t)
 	tasksDir := filepath.Join(dir, "tasks")
@@ -124,9 +124,6 @@ func TestSyncCmd_BoardIsNotDerivedFromPath(t *testing.T) {
 	}
 	os.WriteFile(filepath.Join(dir, "taipir.toml"), []byte(`
 tasks_dir = "tasks"
-
-[boards.proja]
-lanes = ["triage"]
 `), 0644)
 
 	dbPath := filepath.Join(dir, "test.db")

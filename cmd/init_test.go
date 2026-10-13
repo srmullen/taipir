@@ -45,6 +45,12 @@ func TestInitCmd_Default(t *testing.T) {
 	if !strings.Contains(content, `tasks_dir = "tasks"`) {
 		t.Errorf("expected default tasks_dir in config:\n%s", content)
 	}
+	if !strings.Contains(content, `boards_dir = "boards"`) {
+		t.Errorf("expected default boards_dir in config:\n%s", content)
+	}
+	if strings.Contains(content, "lanes") || strings.Contains(content, "[boards") {
+		t.Errorf("expected no lanes or [boards] keys in the generated config:\n%s", content)
+	}
 	if !strings.Contains(content, `users_dir = "users"`) {
 		t.Errorf("expected default users_dir in config:\n%s", content)
 	}
@@ -60,6 +66,17 @@ func TestInitCmd_Default(t *testing.T) {
 	info, err = os.Stat(filepath.Join(dir, "users"))
 	if err != nil || !info.IsDir() {
 		t.Errorf("expected users directory to be created: %v", err)
+	}
+
+	info, err = os.Stat(filepath.Join(dir, "boards"))
+	if err != nil || !info.IsDir() {
+		t.Errorf("expected boards directory to be created: %v", err)
+	}
+
+	// The project init just wrote loads: no legacy keys for the loader to
+	// refuse.
+	if _, stderr, err := executeCommand([]string{"list"}); err != nil {
+		t.Errorf("list failed in a freshly initialized project: %v\nstderr: %s", err, stderr)
 	}
 
 	if _, err := os.Stat(filepath.Join(dir, ".taipir", "index.db")); err != nil {
@@ -89,7 +106,7 @@ func TestInitCmd_Default(t *testing.T) {
 func TestInitCmd_FlagOverrides(t *testing.T) {
 	dir := chdirTemp(t)
 
-	_, stderr, err := executeCommand([]string{"init", "--tasks-dir", "my-tasks", "--users-dir", "my-users", "--db-path", "data/tasks.db"})
+	_, stderr, err := executeCommand([]string{"init", "--tasks-dir", "my-tasks", "--boards-dir", "my-boards", "--users-dir", "my-users", "--db-path", "data/tasks.db"})
 	if err != nil {
 		t.Fatalf("unexpected error: %v\nstderr: %s", err, stderr)
 	}
@@ -110,6 +127,12 @@ func TestInitCmd_FlagOverrides(t *testing.T) {
 
 	if _, err := os.Stat(filepath.Join(dir, "my-tasks")); err != nil {
 		t.Errorf("expected my-tasks directory to be created: %v", err)
+	}
+	if !strings.Contains(string(content), `boards_dir = "my-boards"`) {
+		t.Errorf("expected overridden boards_dir in config:\n%s", content)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "my-boards")); err != nil {
+		t.Errorf("expected my-boards directory to be created: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "my-users")); err != nil {
 		t.Errorf("expected my-users directory to be created: %v", err)

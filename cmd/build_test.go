@@ -111,9 +111,9 @@ func TestBuildCmd_ScansTasksDirFlat(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(tasksDir, "proja"), 0755); err != nil {
 		t.Fatalf("MkdirAll: %v", err)
 	}
-	// proja is a configured board, but its directory is no longer where its
-	// tasks live: a task names its board in frontmatter.
-	os.WriteFile(filepath.Join(dir, "taipir.toml"), []byte("tasks_dir = \"tasks\"\n\n[boards.proja]\nlanes = [\"triage\"]\n"), 0644)
+	// A subdirectory of tasks_dir named after a board is not where that
+	// board's tasks live: a task names its board in frontmatter.
+	os.WriteFile(filepath.Join(dir, "taipir.toml"), []byte("tasks_dir = \"tasks\"\n"), 0644)
 	os.WriteFile(filepath.Join(tasksDir, "top.md"), []byte("---\nname: top\nboard: proja\nlane: triage\n---\n"), 0644)
 	os.WriteFile(filepath.Join(tasksDir, "proja", "nested.md"), []byte("---\nname: nested\nlane: triage\n---\n"), 0644)
 

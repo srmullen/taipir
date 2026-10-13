@@ -7,119 +7,132 @@ import (
 	"testing"
 )
 
-func writeWorkflow(t *testing.T, boardDir, lane, content string) {
+// laneProject chdirs into a fresh temp project whose boards_dir holds the
+// given files, and returns the project directory.
+func laneProject(t *testing.T, boardFiles map[string]string) string {
 	t.Helper()
-	dir := filepath.Join(boardDir, "workflows")
-	if err := os.MkdirAll(dir, 0755); err != nil {
-		t.Fatalf("MkdirAll: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, lane+".md"), []byte(content), 0644); err != nil {
-		t.Fatalf("WriteFile: %v", err)
-	}
+	dir := chdirTemp(t)
+	os.WriteFile(filepath.Join(dir, "taipir.toml"), nil, 0644)
+	writeBoards(t, filepath.Join(dir, "boards"), boardFiles)
+	return dir
 }
 
-func TestLaneWorkflowCmd_DefaultBoard(t *testing.T) {
-	dir := chdirTemp(t)
-	tasksDir := filepath.Join(dir, "tasks")
-	if err := os.MkdirAll(tasksDir, 0755); err != nil {
-		t.Fatalf("MkdirAll: %v", err)
-	}
-	os.WriteFile(filepath.Join(dir, "taipir.toml"), []byte(`tasks_dir = "tasks"`+"\n"), 0644)
-	writeWorkflow(t, tasksDir, "todo", "# Todo\n\nPick up and start work.")
+func TestLaneWorkflowCmd_FlatLaneFile(t *testing.T) {
+	laneProject(t, map[string]string{
+		"proja/todo.md": "---\norder: 1\n---\n\n# Todo\n\nPick up and start work.\n",
+	})
 
-	stdout, stderr, err := executeCommand([]string{"lane", "workflow", "todo"})
+	stdout, stderr, err := executeCommand([]string{"lane", "workflow", "todo", "--board", "proja"})
 	if err != nil {
 		t.Fatalf("unexpected error: %v\nstderr: %s", err, stderr)
 	}
-	if stdout != "# Todo\n\nPick up and start work." {
-		t.Errorf("stdout = %q, want the workflow content", stdout)
+	if want := "# Todo\n\nPick up and start work.\n"; stdout != want {
+		t.Errorf("stdout = %q, want the Lane file body without its frontmatter %q", stdout, want)
 	}
 }
 
-func TestLaneWorkflowCmd_NamedBoard(t *testing.T) {
-	dir := chdirTemp(t)
-	tasksDir := filepath.Join(dir, "tasks")
-	boardDir := filepath.Join(tasksDir, "proja")
-	if err := os.MkdirAll(boardDir, 0755); err != nil {
-		t.Fatalf("MkdirAll: %v", err)
-	}
-	os.WriteFile(filepath.Join(dir, "taipir.toml"), []byte(`
-tasks_dir = "tasks"
+func TestLaneWorkflowCmd_DirectoryLaneFile(t *testing.T) {
+	laneProject(t, map[string]string{
+		"proja/review/lane.md":  "---\ncompleted: true\n---\n# Review\n",
+		"proja/review/check.sh": "#!/bin/sh\n",
+		// The flat form of the same lane loses to the directory form.
+		"proja/review.md": "# Stale flat review\n",
+	})
 
-[boards.proja]
-lanes = ["triage"]
-`), 0644)
-	writeWorkflow(t, boardDir, "triage", "# Triage")
-	// Default board's own "triage"-named workflow (if it existed) must not
-	// leak into the named board's read — scoped per (board, lane).
-	writeWorkflow(t, tasksDir, "triage", "# Wrong board's triage")
-
-	stdout, stderr, err := executeCommand([]string{"lane", "workflow", "triage", "--board", "proja"})
+	stdout, stderr, err := executeCommand([]string{"lane", "workflow", "review", "--board", "proja"})
 	if err != nil {
 		t.Fatalf("unexpected error: %v\nstderr: %s", err, stderr)
 	}
-	if stdout != "# Triage" {
-		t.Errorf("stdout = %q, want the proja board's workflow content", stdout)
+	if stdout != "# Review\n" {
+		t.Errorf("stdout = %q, want the directory Lane file's body", stdout)
 	}
 }
 
-func TestLaneWorkflowCmd_MissingWorkflow(t *testing.T) {
-	dir := chdirTemp(t)
-	tasksDir := filepath.Join(dir, "tasks")
-	if err := os.MkdirAll(tasksDir, 0755); err != nil {
-		t.Fatalf("MkdirAll: %v", err)
+func TestLaneWorkflowCmd_ScopedToBoard(t *testing.T) {
+	laneProject(t, map[string]string{
+		"proja/review.md": "# A's review",
+		"projb/review.md": "# B's review",
+	})
+
+	for board, want := range map[string]string{"proja": "# A's review", "projb": "# B's review"} {
+		stdout, stderr, err := executeCommand([]string{"lane", "workflow", "review", "--board", board})
+		if err != nil {
+			t.Fatalf("%s: unexpected error: %v\nstderr: %s", board, err, stderr)
+		}
+		if stdout != want {
+			t.Errorf("%s: stdout = %q, want %q", board, stdout, want)
+		}
 	}
-	os.WriteFile(filepath.Join(dir, "taipir.toml"), []byte(`tasks_dir = "tasks"`+"\n"), 0644)
+}
+
+func TestLaneWorkflowCmd_BoardsDirFlag(t *testing.T) {
+	dir := laneProject(t, map[string]string{"proja/todo.md": "from boards_dir"})
+	elsewhere := filepath.Join(dir, "elsewhere")
+	writeBoards(t, elsewhere, map[string]string{"proja/todo.md": "from the flag"})
+
+	stdout, stderr, err := executeCommand([]string{"lane", "workflow", "todo", "--board", "proja", "--boards-dir", "elsewhere"})
+	if err != nil {
+		t.Fatalf("unexpected error: %v\nstderr: %s", err, stderr)
+	}
+	if stdout != "from the flag" {
+		t.Errorf("stdout = %q, want the workflow from --boards-dir", stdout)
+	}
+}
+
+// An empty Lane file still defines a lane: empty output and success, where
+// a lane that does not exist is an error.
+func TestLaneWorkflowCmd_EmptyLaneFile(t *testing.T) {
+	laneProject(t, map[string]string{"proja/todo.md": ""})
+
+	stdout, stderr, err := executeCommand([]string{"lane", "workflow", "todo", "--board", "proja"})
+	if err != nil {
+		t.Fatalf("unexpected error for an empty Lane file: %v\nstderr: %s", err, stderr)
+	}
+	if stdout != "" {
+		t.Errorf("stdout = %q, want empty", stdout)
+	}
+}
+
+func TestLaneWorkflowCmd_RequiresBoard(t *testing.T) {
+	laneProject(t, map[string]string{"proja/todo.md": "# Todo"})
 
 	_, _, err := executeCommand([]string{"lane", "workflow", "todo"})
 	if err == nil {
-		t.Fatal("expected a non-zero exit (error) when no workflow file exists, got nil")
+		t.Fatal("expected an error when --board is omitted, got nil")
 	}
-	if !strings.Contains(err.Error(), "no workflow doc") {
-		t.Errorf("expected a clear 'no workflow doc' error, got: %v", err)
-	}
-	if strings.Contains(err.Error(), "no such file or directory") {
-		t.Errorf("expected a clear error, not a raw filesystem error: %v", err)
+	if !strings.Contains(err.Error(), "board") {
+		t.Errorf("expected the error to name the missing --board flag, got: %v", err)
 	}
 }
 
-func TestLaneWorkflowCmd_UnconfiguredLane(t *testing.T) {
-	dir := chdirTemp(t)
-	tasksDir := filepath.Join(dir, "tasks")
-	if err := os.MkdirAll(tasksDir, 0755); err != nil {
-		t.Fatalf("MkdirAll: %v", err)
-	}
-	os.WriteFile(filepath.Join(dir, "taipir.toml"), []byte(`
-tasks_dir = "tasks"
-lanes = ["backlog", "todo", "done"]
-`), 0644)
-	// A workflow file for a lane name outside the configured set must not
-	// be readable — "not configured" and "no workflow doc" are distinct
-	// errors, matching GET /api/lanes/{name}/workflow's 400 vs 404 split.
-	writeWorkflow(t, tasksDir, "ghost-lane", "# Ghost")
+func TestLaneWorkflowCmd_NoSuchLaneOrBoard(t *testing.T) {
+	laneProject(t, map[string]string{"proja/board.md": "---\nprefix: PROJA\n---\n", "proja/todo.md": "# Todo"})
 
-	_, _, err := executeCommand([]string{"lane", "workflow", "ghost-lane"})
-	if err == nil {
-		t.Fatal("expected an error for a lane not in the configured lane list, got nil")
-	}
-	if !strings.Contains(err.Error(), "not configured") {
-		t.Errorf("expected 'not configured' in error, got: %v", err)
+	for name, args := range map[string][]string{
+		"no such lane":        {"lane", "workflow", "ghost", "--board", "proja"},
+		"no such board":       {"lane", "workflow", "todo", "--board", "ghost"},
+		"board.md is no lane": {"lane", "workflow", "board", "--board", "proja"},
+	} {
+		_, _, err := executeCommand(args)
+		if err == nil {
+			t.Errorf("%s: expected an error, got nil", name)
+			continue
+		}
+		if !strings.Contains(err.Error(), "no lane") {
+			t.Errorf("%s: expected a clear 'no lane' error, got: %v", name, err)
+		}
+		if strings.Contains(err.Error(), "no such file or directory") {
+			t.Errorf("%s: expected a clear error, not a raw filesystem error: %v", name, err)
+		}
 	}
 }
 
-func TestLaneWorkflowCmd_UnconfiguredBoard(t *testing.T) {
+func TestLaneWorkflowCmd_NoBoardsDir(t *testing.T) {
 	dir := chdirTemp(t)
-	tasksDir := filepath.Join(dir, "tasks")
-	if err := os.MkdirAll(tasksDir, 0755); err != nil {
-		t.Fatalf("MkdirAll: %v", err)
-	}
-	os.WriteFile(filepath.Join(dir, "taipir.toml"), []byte(`tasks_dir = "tasks"`+"\n"), 0644)
+	os.WriteFile(filepath.Join(dir, "taipir.toml"), nil, 0644)
 
-	_, _, err := executeCommand([]string{"lane", "workflow", "todo", "--board", "ghost"})
-	if err == nil {
-		t.Fatal("expected an error for an unconfigured board, got nil")
-	}
-	if !strings.Contains(err.Error(), "not configured") {
-		t.Errorf("expected 'not configured' in error, got: %v", err)
+	_, _, err := executeCommand([]string{"lane", "workflow", "todo", "--board", "proja"})
+	if err == nil || !strings.Contains(err.Error(), "no lane") {
+		t.Errorf("expected a 'no lane' error in a project with no boards_dir, got: %v", err)
 	}
 }

@@ -21,6 +21,7 @@ func NewRootCommand() *cobra.Command {
 	}
 
 	rootCmd.PersistentFlags().String("tasks-dir", "", "override tasks directory")
+	rootCmd.PersistentFlags().String("boards-dir", "", "override boards directory")
 	rootCmd.PersistentFlags().String("users-dir", "", "override users directory")
 	rootCmd.PersistentFlags().String("db-path", "", "override database path")
 	rootCmd.PersistentFlags().String("root", "", "start directory for locating taipir.toml (like git -C)")
@@ -52,7 +53,8 @@ func Execute() {
 // loadConfig resolves the project (walking up from cwd or --root to find
 // taipir.toml, following one pointer hop if the file found is one), loads
 // its config, and resolves paths relative to the resolved project root. If
-// --tasks-dir/--users-dir/--db-path are set, they override the config value,
+// --tasks-dir/--boards-dir/--users-dir/--db-path are set, they override the
+// config value,
 // resolved relative to cwd like any other path-accepting flag.
 func loadConfig(cmd *cobra.Command) (*config.Config, error) {
 	cfg, _, err := loadConfigResolved(cmd)
@@ -92,6 +94,12 @@ func loadConfigResolved(cmd *cobra.Command) (*config.Config, configReloader, err
 		}
 		reloader.tasksDirOverride = dir
 	}
+	if dir, _ := cmd.Flags().GetString("boards-dir"); dir != "" {
+		if !filepath.IsAbs(dir) {
+			dir = filepath.Join(cwd, dir)
+		}
+		reloader.boardsDirOverride = dir
+	}
 	if dir, _ := cmd.Flags().GetString("users-dir"); dir != "" {
 		if !filepath.IsAbs(dir) {
 			dir = filepath.Join(cwd, dir)
@@ -114,7 +122,7 @@ func loadConfigResolved(cmd *cobra.Command) (*config.Config, configReloader, err
 }
 
 // configReloader captures how a project's config was resolved — its
-// ResolvedRoot plus any --tasks-dir/--users-dir/--db-path overrides,
+// ResolvedRoot plus any --tasks-dir/--boards-dir/--users-dir/--db-path overrides,
 // already made absolute — so Load can be called again later and reproduce
 // the exact same precedence (flags always win over the file) without
 // re-reading flags or cwd, which may no longer match what was in effect at
@@ -122,10 +130,11 @@ func loadConfigResolved(cmd *cobra.Command) (*config.Config, configReloader, err
 // file's target directory stays fixed for the reloader's lifetime even if
 // the pointer itself is later edited to point elsewhere (see ADR-0025).
 type configReloader struct {
-	resolved         config.ResolvedRoot
-	tasksDirOverride string
-	usersDirOverride string
-	dbPathOverride   string
+	resolved          config.ResolvedRoot
+	tasksDirOverride  string
+	boardsDirOverride string
+	usersDirOverride  string
+	dbPathOverride    string
 }
 
 // Load re-reads config from the resolved root and re-applies the captured
@@ -137,6 +146,9 @@ func (r configReloader) Load() (*config.Config, error) {
 	}
 	if r.tasksDirOverride != "" {
 		cfg.TasksDir = r.tasksDirOverride
+	}
+	if r.boardsDirOverride != "" {
+		cfg.BoardsDir = r.boardsDirOverride
 	}
 	if r.usersDirOverride != "" {
 		cfg.UsersDir = r.usersDirOverride

@@ -7,12 +7,11 @@ import (
 	"io"
 	"os/user"
 	"path/filepath"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
 
-	"srmullen/taipir/pkg/config"
+	"srmullen/taipir/pkg/boards"
 	"srmullen/taipir/pkg/task"
 	"srmullen/taipir/pkg/writepath"
 
@@ -51,28 +50,58 @@ func newCreateCmd() *cobra.Command {
 
 			reader := bufio.NewReader(cmd.InOrStdin())
 
-			if interactive && board == "" && len(cfg.Boards) > 0 {
-				board, err = promptBoard(cmd, reader, cfg.Boards)
+			if interactive && board == "" {
+				all, err := boards.List(cfg.BoardsDir)
 				if err != nil {
-					return err
+					return fmt.Errorf("reading boards: %w", err)
+				}
+				if len(all) > 0 {
+					board, err = promptBoard(cmd, reader, all)
+					if err != nil {
+						return err
+					}
 				}
 			}
 
 			// Tasks always live flat in tasks_dir; the board is recorded in
 			// frontmatter and never validated (ADR-0028). A board that
-			// matches a configured one only contributes conveniences: its
-			// name prefix and the lanes offered by the interactive prompt.
+			// exists in boards_dir only contributes conveniences: its name
+			// prefix and the lanes offered by the interactive prompt. A
+			// task with no board has no prefix to suggest a name from.
 			targetDir := cfg.TasksDir
 			prefix, lanes := board, []string(nil)
-			if bc, ok := cfg.ResolveBoard(board); ok {
-				prefix, lanes = bc.Prefix, bc.Lanes.Names()
+			if board != "" {
+				b, ok, err := boards.Get(cfg.BoardsDir, board)
+				if err != nil {
+					return fmt.Errorf("reading board %q: %w", board, err)
+				}
+				if ok {
+					prefix = b.Prefix
+					for _, l := range b.Lanes {
+						lanes = append(lanes, l.Name)
+					}
+				}
 			}
 
-			if name == "" {
+			switch {
+			case name != "":
+			case prefix == "" && !interactive:
+				return errors.New("--name is required when no --board is given: only a board has a prefix to suggest a name from")
+			case prefix == "":
+				fmt.Fprint(cmd.OutOrStdout(), "Name: ")
+				line, err := reader.ReadString('\n')
+				if err != nil && err != io.EOF {
+					return fmt.Errorf("reading name: %w", err)
+				}
+				if name = strings.TrimSpace(line); name == "" {
+					return errors.New("a name is required for a task with no board")
+				}
+			default:
 				suggested, err := task.SuggestName(targetDir, prefix)
 				if err != nil {
 					return fmt.Errorf("suggesting name: %w", err)
 				}
+				name = suggested
 				if interactive {
 					fmt.Fprintf(cmd.OutOrStdout(), "Name [%s]: ", suggested)
 					line, err := reader.ReadString('\n')
@@ -81,11 +110,7 @@ func newCreateCmd() *cobra.Command {
 					}
 					if trimmed := strings.TrimSpace(line); trimmed != "" {
 						name = trimmed
-					} else {
-						name = suggested
 					}
-				} else {
-					name = suggested
 				}
 			}
 
@@ -148,7 +173,7 @@ func newCreateCmd() *cobra.Command {
 		},
 	}
 
-	cmd.Flags().StringP("name", "n", "", "task name")
+	cmd.Flags().StringP("name", "n", "", "task name (required unless --board is given)")
 	cmd.Flags().StringP("description", "d", "", "short description")
 	cmd.Flags().StringP("lane", "l", "", "kanban lane (optional, not validated)")
 	cmd.Flags().String("created-by", "", "task creator (defaults to current user)")
@@ -174,16 +199,14 @@ func promptLane(cmd *cobra.Command, reader *bufio.Reader, lanes []string) (strin
 	return promptOptional(cmd, reader, "lane", lanes)
 }
 
-// promptBoard asks for the task's board, offering each configured board
-// sorted by name as a numbered list. The board is optional: a blank answer
+// promptBoard asks for the task's board, offering every board (already
+// sorted by name) as a numbered list. The board is optional: a blank answer
 // returns "".
-func promptBoard(cmd *cobra.Command, reader *bufio.Reader, boards map[string]config.BoardConfig) (string, error) {
-	names := make([]string, 0, len(boards))
-	for name := range boards {
-		names = append(names, name)
+func promptBoard(cmd *cobra.Command, reader *bufio.Reader, all []boards.Board) (string, error) {
+	names := make([]string, len(all))
+	for i, b := range all {
+		names[i] = b.Name
 	}
-	sort.Strings(names)
-
 	return promptOptional(cmd, reader, "board", names)
 }
 

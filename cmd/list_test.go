@@ -182,11 +182,8 @@ func TestListCmd_ParentFilter(t *testing.T) {
 // (QueryByLane) and board is still enforced via the residual Filter.Apply
 // pass rather than being dropped.
 func TestListCmd_LaneAndBoardPrecedence(t *testing.T) {
-	_, dbPath := seedBoardTasks(t, `
-[boards.proja]
-lanes = ["triage", "done"]
-`, map[string]string{
-		"default-a.md": "---\nname: default-a\nlane: triage\n---\n",
+	_, dbPath := seedBoardTasks(t, map[string]string{
+		"boardless.md": "---\nname: boardless\nlane: triage\n---\n",
 		"proja-1.md":   "---\nname: proja-1\nboard: proja\nlane: triage\n---\n",
 	})
 
@@ -199,8 +196,8 @@ lanes = ["triage", "done"]
 	if !strings.Contains(stdout, "proja-1") {
 		t.Errorf("expected proja-1 (lane triage, board proja):\n%s", stdout)
 	}
-	if strings.Contains(stdout, "default-a") {
-		t.Errorf("default-a is on the default board, should not appear:\n%s", stdout)
+	if strings.Contains(stdout, "boardless") {
+		t.Errorf("boardless is on no board, should not appear:\n%s", stdout)
 	}
 }
 
@@ -216,15 +213,16 @@ func TestListCmd_FlagsInHelp(t *testing.T) {
 	}
 }
 
-// seedBoardTasks chdirs into a fresh temp dir, writes a taipir.toml declaring
-// the given boards, writes the given task files (relative to tasks_dir), and
+// seedBoardTasks chdirs into a fresh temp project whose boards_dir holds
+// projaBoard, writes the given task files (relative to tasks_dir), and
 // builds the index. Returns the temp dir and db path.
-func seedBoardTasks(t *testing.T, boardsTOML string, files map[string]string) (dir, dbPath string) {
+func seedBoardTasks(t *testing.T, files map[string]string) (dir, dbPath string) {
 	t.Helper()
 	dir = chdirTemp(t)
 	tasksDir := filepath.Join(dir, "tasks")
 
-	os.WriteFile(filepath.Join(dir, "taipir.toml"), []byte("tasks_dir = \"tasks\"\n"+boardsTOML), 0644)
+	os.WriteFile(filepath.Join(dir, "taipir.toml"), []byte("tasks_dir = \"tasks\"\n"), 0644)
+	writeBoards(t, filepath.Join(dir, "boards"), projaBoard)
 
 	for rel, content := range files {
 		path := filepath.Join(tasksDir, rel)
@@ -244,11 +242,8 @@ func seedBoardTasks(t *testing.T, boardsTOML string, files map[string]string) (d
 }
 
 func TestListCmd_BoardFilter(t *testing.T) {
-	_, dbPath := seedBoardTasks(t, `
-[boards.proja]
-lanes = ["triage", "done"]
-`, map[string]string{
-		"default-a.md": "---\nname: default-a\nlane: backlog\n---\n",
+	_, dbPath := seedBoardTasks(t, map[string]string{
+		"boardless.md": "---\nname: boardless\nlane: backlog\n---\n",
 		"proja-1.md":   "---\nname: proja-1\nboard: proja\nlane: triage\n---\n",
 	})
 
@@ -259,17 +254,14 @@ lanes = ["triage", "done"]
 	if !strings.Contains(stdout, "proja-1") {
 		t.Errorf("expected proja-1 in output:\n%s", stdout)
 	}
-	if strings.Contains(stdout, "default-a") {
-		t.Errorf("default-a should not appear when filtered to board proja:\n%s", stdout)
+	if strings.Contains(stdout, "boardless") {
+		t.Errorf("boardless should not appear when filtered to board proja:\n%s", stdout)
 	}
 }
 
 func TestListCmd_NoBoardFilterCombinesAllBoards(t *testing.T) {
-	_, dbPath := seedBoardTasks(t, `
-[boards.proja]
-lanes = ["triage", "done"]
-`, map[string]string{
-		"default-a.md": "---\nname: default-a\nlane: backlog\n---\n",
+	_, dbPath := seedBoardTasks(t, map[string]string{
+		"boardless.md": "---\nname: boardless\nlane: backlog\n---\n",
 		"proja-1.md":   "---\nname: proja-1\nboard: proja\nlane: triage\n---\n",
 	})
 
@@ -277,8 +269,8 @@ lanes = ["triage", "done"]
 	if err != nil {
 		t.Fatalf("unexpected error: %v\nstderr: %s", err, stderr)
 	}
-	if !strings.Contains(stdout, "default-a") {
-		t.Errorf("expected default-a in combined output:\n%s", stdout)
+	if !strings.Contains(stdout, "boardless") {
+		t.Errorf("expected boardless in combined output:\n%s", stdout)
 	}
 	if !strings.Contains(stdout, "proja-1") {
 		t.Errorf("expected proja-1 in combined output:\n%s", stdout)

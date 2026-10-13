@@ -133,9 +133,6 @@ func TestShowCmd_BoardMismatch(t *testing.T) {
 	}
 	os.WriteFile(filepath.Join(dir, "taipir.toml"), []byte(`
 tasks_dir = "tasks"
-
-[boards.proja]
-lanes = ["triage"]
 `), 0644)
 	os.WriteFile(filepath.Join(tasksDir, "default-a.md"), []byte("---\nname: default-a\nlane: backlog\n---\n"), 0644)
 
@@ -161,9 +158,6 @@ func TestShowCmd_BoardShownWhenSet(t *testing.T) {
 	}
 	os.WriteFile(filepath.Join(dir, "taipir.toml"), []byte(`
 tasks_dir = "tasks"
-
-[boards.proja]
-lanes = ["triage"]
 `), 0644)
 	os.WriteFile(filepath.Join(tasksDir, "proja-1.md"), []byte("---\nname: proja-1\nboard: proja\nlane: triage\n---\n"), 0644)
 
