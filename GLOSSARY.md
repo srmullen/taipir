@@ -11,40 +11,33 @@ A unit of work, stored as a single Markdown file with YAML frontmatter. The file
 The required sequence for any mutating operation on a task: write the `.md` file first, then sync it to the SQLite index (`store.Upsert()`/`store.Delete()`). Centralized in `pkg/writepath` (`Create`, `Update`) so the invariant isn't duplicated per call site. If the sync half fails, the file is still the source of truth — see docs/adr/0007-write-path-rollback-asymmetry.md for why `Create` rolls the file back on a failed sync and `Update` deliberately does not.
 
 **Project**:
-The taipir workspace — config, `tasks_dir`, `db_path`, `title`, and boards — rooted at the directory containing a real (non-pointer) `taipir.toml`. Resolved by walking up from the current directory (or `--root`) until a `taipir.toml` is found, following one **pointer** if the file found is one.
+The taipir workspace — `title`, `db_path`, and the locations of its entity directories (`tasks_dir`, `boards_dir`, `users_dir`) — rooted at the directory containing a real (non-pointer) `taipir.toml`. Every entity itself (task, board, lane, user) is defined by files and directories, never by a `taipir.toml` entry. Resolved by walking up from the current directory (or `--root`) until a `taipir.toml` is found, following one **pointer** if the file found is one. See docs/adr/0028-filesystem-defined-boards-and-lanes.md.
 
 **Project title**:
-The optional `title` field in `taipir.toml`, naming the project for display in the web UI's browser tab (as the leading segment, e.g. `Acme – Board`). Defaults to empty, in which case the web UI falls back to its unbranded "Taipir" tab title unchanged. Hot-reloads while the server runs, same as **Board**/**Lane** config — see **Config reload**.
+The optional `title` field in `taipir.toml`, naming the project for display in the web UI's browser tab (as the leading segment, e.g. `Acme – Board`). Defaults to empty, in which case the web UI falls back to its unbranded "Taipir" tab title unchanged. Hot-reloads while the server runs — see **Config reload**.
 _Avoid_: Assuming it affects the in-app header ("taipir" label) or anything besides the browser tab — it does not.
 
 **Config reload**:
-`taipir server`'s live re-reading of `taipir.toml` while running, so changes to `title`, `lanes`, `boards`, `tasks_dir`, and `users_dir` take effect without a restart. Detected lazily: each incoming request stats the resolved config file's mtime and reloads only when it has changed, rather than a background poll or filesystem watcher. A reload that fails to parse or fails validation (e.g. a board missing `lanes`) is logged and discarded — the server keeps serving the last-good config rather than crashing or serving a broken one. If `taipir.toml` is a **Pointer**, only the resolved target file's mtime is watched; the pointer hop itself stays fixed for the process's lifetime. CLI overrides (`--tasks-dir`/`--users-dir`) keep winning over the file on every reload, same precedence as at startup. See docs/adr/0025-config-hot-reload.md.
-_Avoid_: Assuming reload is instant or push-based — a fully idle server (no requests at all) won't pick up a change until its next request arrives. Assuming `db_path` reloads too — it's bound to the SQLite connection opened once at startup, so changing it still requires a restart.
+`taipir server`'s live re-reading of `taipir.toml` while running, so changes to `title`, `tasks_dir`, `boards_dir`, and `users_dir` take effect without a restart. Detected lazily: each incoming request stats the resolved config file's mtime and reloads only when it has changed. A reload that fails to parse or validate is logged and discarded — the server keeps serving the last-good config. If `taipir.toml` is a **Pointer**, only the resolved target file's mtime is watched. CLI overrides keep winning over the file on every reload. See docs/adr/0025-config-hot-reload.md.
+_Avoid_: Assuming it covers **Board**s and **Lane**s — those are not config; they are read from `boards_dir` on demand, so adding a board directory or lane file shows up on the next request with no reload involved. Assuming `db_path` reloads — it still requires a restart.
 
 **Pointer**:
 A `taipir.toml` containing only `project_dir`, redirecting resolution to another directory's `taipir.toml` instead of defining a project itself. Lets a project's config and tasks live in a separate repo from the code it tracks. Resolves to exactly one hop — a pointer to another pointer is an error — and `project_dir` is relative to the pointer file's own directory.
 
 **Board**:
-A named partition of tasks with its own lane list, backed by a subdirectory of `tasks_dir`. A project may have zero named boards — in that case `tasks_dir`/`lanes` at the top of `taipir.toml` act as a single implicit **default board**. Boards are opt-in; adding one never changes the meaning of a project that doesn't use them.
-_Avoid_: Project (a board is not the same thing as the outer project/repo it lives in — one tasks repo can hold boards for several projects), Column (see **Column** — not every lane is one).
+A named collection of lanes, defined by a subdirectory of `boards_dir` — the directory's name is the board's name, and every subdirectory there is a board. A task joins a board by naming it in its optional `board:` frontmatter field; a task belongs to at most one board and may belong to none. An optional `board.md` in the directory carries the board's **Prefix** and a description. See docs/adr/0028-filesystem-defined-boards-and-lanes.md.
+_Avoid_: Project (a board is not the outer project/repo it lives in), default board (there is no implicit, unnamed board — a task with no `board:` is simply on no board).
 
 **Lane**:
-One stage in a board's ordered Kanban-style workflow (e.g. `backlog`, `todo`, `done`), declared as a `{ name, hidden }` entry in the board's ordered lane list. Each board defines its own lanes; lanes are not shared globally across boards. `hidden` defaults to false; existing configs using the plain string-list shape are unaffected and stay fully visible (see docs/adr/0014-per-lane-visibility-config.md).
-_Avoid_: Status, state — `lane` is the canonical field name in frontmatter and config. Not synonymous with **Column**.
+One column of a board, existing if and only if its **Lane file** exists. Lanes belong to one board and are not shared across boards. A task is in a lane by naming it in its optional `lane:` frontmatter field; taipir never validates that value, so a task may name no lane or a lane that does not exist. A lane may be marked `completed`, which is how taipir knows a task in it is finished.
+_Avoid_: Status, state — `lane` is the canonical field name. Column — every lane is rendered, so it is a synonym, not a distinct concept. Hidden lane — removed; a task that should not appear in a column simply has no lane.
 
-**Column**:
-A lane that is not hidden — one of a board's lanes actually rendered on the board view. Every column is a lane; not every lane is a column.
-_Avoid_: Using "column" and "lane" interchangeably — before hidden lanes existed the two were synonyms, but now only visible lanes are columns.
-
-**Hidden lane**:
-A lane whose tasks are excluded from the board view's rendered columns by default, but which remains a valid `lane:` value and stays queryable/listable directly (e.g. via `?lane=`), and editable via the task detail page's lane selector. Scoped per-board, like any other lane — not a separate field on Task, and not shared across boards. Backlogs and done-pools are the expected uses, but any lane can be marked hidden.
-_Avoid_: Archived, shelved — those would imply a separate field; a hidden lane is still just a lane.
-
-**Default board**:
-The implicit, unnamed board defined by the top-level `tasks_dir`/`lanes` fields in `taipir.toml`, as opposed to a named board declared under `[boards.<name>]`. Its canonical identifier, everywhere a board name is passed or stored — config lookups, `task.Board`, the `?board=` query param, the `GET /api/boards` response — is the empty string `""`, not a name like `"default"`.
+**Lane file**:
+The Markdown file whose existence defines a **Lane**: either `<lane>.md` directly in the board's directory, or `<lane>/lane.md` when the lane needs a directory of its own for scripts and other files. Its frontmatter configures the lane (`order` for display position, `completed`); its body is the **Lane workflow**. An empty file is still a lane. `board` is the one name a lane cannot have. See docs/adr/0028-filesystem-defined-boards-and-lanes.md.
+_Avoid_: Assuming `order` means workflow progression — it only positions the column.
 
 **Prefix**:
-The short string a board suggests as the first part of a generated task name (`<prefix>-<n>`). Defaults to the board's directory name; overridable per board. A suggestion only — task names are never validated against it.
+The short string a board suggests as the first part of a generated task name (`<prefix>-<n>`). Defaults to the board's directory name; overridable in the board's `board.md`. A suggestion only — task names are never validated against it, and a task created on no board gets no suggestion.
 
 **User**:
 An entity a task can be assigned to — a human or an AI agent, distinguished by its `kind` field (`human` | `agent`). Stored the same way as **Task**: a Markdown file (fixed name `user.md`) with YAML frontmatter as source of truth, one per `<users_dir>/<name>/` directory. `users_dir` is a top-level `taipir.toml` field (default `users`), sibling to `tasks_dir` rather than nested inside it, since users are global to the project — not scoped to a board the way tasks are. Frontmatter is deliberately minimal: `name`, `kind`, `description`, `created-at`, `created-by`. See docs/adr/0018-user-schema-and-layout.md.
@@ -59,8 +52,8 @@ The relationship expressed by a Task's `assigned-to` field holding a **User**'s 
 _Avoid_: Treating a missing match as invalid — an unmatched `assigned-to` is a warning, not an error, exactly like an unmatched `parent`/`depends-on`/`related` today.
 
 **Lane workflow**:
-A markdown document describing how one specific board's lane is meant to be used — entry/exit conditions, what a task's tags imply, when and how a task moves to another lane. Discovered by filesystem convention rather than a `taipir.toml` field: a single flat file at `<board-dir>/workflows/<lane-name>.md` (`<tasks_dir>/workflows/<lane-name>.md` for the default board). Scoped to one board's **Lane** entry, not shared by name across boards — two boards' same-named lanes have independent, unrelated workflow docs. Read-only: served via `GET /api/lanes/{name}/workflow` and `taipir lane workflow`, never written through taipir itself. See docs/adr/0026-lane-workflow-docs.md.
-_Avoid_: Lane skill — reads as a per-lane instance of **Execution skill**, which it isn't; a Lane workflow is inert content, the Execution skill is the one thing that reads it. Assuming it's indexed in SQLite or referenced from `taipir.toml` — it's discovered purely by path convention and read from disk on request, the same way an Agent's `skills/` directory is.
+The prose body of a **Lane file**: how that lane is meant to be used — entry/exit conditions, what a task's tags imply, when and how a task moves to another lane. Read-only through taipir (`GET /api/lanes/{name}/workflow`, `taipir lane workflow`) and may be empty. See docs/adr/0026-lane-workflow-docs.md.
+_Avoid_: Lane skill — reads as a per-lane instance of **Execution skill**, which it isn't; a Lane workflow is inert content, the Execution skill is the one thing that reads it. Using it to mean the whole file — that is the **Lane file**.
 
 **Agent runtime**:
 The external coding-agent tool or environment (Claude Code, Codex, OpenCode, etc.) that discovers and runs skills from its own conventions-defined directory. Taipir never invokes, is aware of, or assumes a specific runtime — it only ever projects files into whatever directory a given runtime expects, via **Skill install**. "Harness" is the same concept under a different name; the canonical term is agent runtime.

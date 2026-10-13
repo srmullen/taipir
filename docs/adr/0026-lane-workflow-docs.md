@@ -20,4 +20,4 @@ Taipir stays a passive store: it does not notice a task entering a lane and does
 
 ## Status
 
-accepted
+accepted — amended by ADR-0028: the workflow doc is now the body of the lane file that defines the lane, at `<boards_dir>/<board>/<lane>.md` or `<lane>/lane.md`; the read-only endpoint, CLI command and execution skill stand

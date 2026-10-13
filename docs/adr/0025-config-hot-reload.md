@@ -11,4 +11,4 @@ Editing `taipir.toml` while `taipir server` was running required a restart befor
 
 ## Status
 
-accepted
+accepted — amended by ADR-0028: boards and lanes are no longer in `taipir.toml`; they are read from `boards_dir` on demand
