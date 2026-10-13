@@ -13,7 +13,7 @@ import (
 )
 
 // boardsDirComment is written above the boards_dir key migration adds.
-const boardsDirComment = "# Directory of boards: one subdirectory per board, holding its Lane files\n"
+const boardsDirComment = "# Directory of boards: one subdirectory per board, holding its Lane files"
 
 // rewriteConfig returns the text of a legacy taipir.toml with the top-level
 // `lanes` key and every `boards` key and table removed and, when boardsDir
@@ -45,10 +45,15 @@ func rewriteConfig(src, boardsDir string) (string, error) {
 
 func editConfig(src, boardsDir string) string {
 	lines := strings.SplitAfter(src, "\n")
+	// Lines added to the file end the way its own first line does.
+	eol := "\n"
+	if strings.HasSuffix(lines[0], "\r\n") {
+		eol = "\r\n"
+	}
 	if n := len(lines); lines[n-1] == "" {
 		lines = lines[:n-1]
 	} else {
-		lines[n-1] += "\n"
+		lines[n-1] += eol
 	}
 
 	var out []string
@@ -140,11 +145,11 @@ func editConfig(src, boardsDir string) string {
 		}
 		var block []string
 		if at > 0 && !isBlank(out[at-1]) {
-			block = append(block, "\n")
+			block = append(block, eol)
 		}
-		block = append(block, boardsDirComment, "boards_dir = "+strconv.Quote(boardsDir)+"\n")
+		block = append(block, boardsDirComment+eol, "boards_dir = "+strconv.Quote(boardsDir)+eol)
 		if at < len(out) && !isBlank(out[at]) {
-			block = append(block, "\n")
+			block = append(block, eol)
 		}
 		out = append(out[:at:at], append(block, out[at:]...)...)
 	}

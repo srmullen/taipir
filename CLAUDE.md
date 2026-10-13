@@ -63,7 +63,7 @@ cmd/                           — Cobra CLI commands (init, build, sync, list, 
   execution_skill.md           — The shipped Execution skill text, embedded and scaffolded by init
 pkg/
   config/                      — Config loading from taipir.toml with defaults; refuses legacy lanes/boards keys
-  boards/                      — Reads boards_dir: boards, lanes, Lane files, Lane workflows. The only code that touches boards_dir
+  boards/                      — Reads boards_dir: boards, lanes, Lane files, Lane workflows; plus the few write helpers init and migrate use (Create, WriteLane, WriteBoardFile) and name validation. The only code that touches boards_dir or knows its layout
   task/                        — Task struct, Parse/Format/Validate, ParseDir (flat scan of tasks_dir)
   store/
     store.go                   — Store interface (Build, Upsert, Delete, QueryAll, QueryByName, QueryByLane, QueryByBoard, Children, Blockers, Unblocked, Unassigned)

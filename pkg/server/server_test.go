@@ -699,6 +699,83 @@ func TestHandlePatchTask_clearsLane(t *testing.T) {
 	}
 }
 
+// listedNames returns the names of the tasks GET path lists.
+func listedNames(t *testing.T, srv *Server, path string) []string {
+	t.Helper()
+	w := do(t, srv, http.MethodGet, path, "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("GET %s: status = %d, want 200, body: %s", path, w.Code, w.Body.String())
+	}
+	var body map[string][]TaskResponse
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+		t.Fatalf("GET %s: %v", path, err)
+	}
+	names := []string{}
+	for _, tr := range body["tasks"] {
+		names = append(names, tr.Name)
+	}
+	return names
+}
+
+func TestHandlePatchTask_clearsBoard(t *testing.T) {
+	srv, dir, _ := newTestServerWithBoard(t)
+	seedTask(t, srv, dir, &task.Task{Name: "p1", Board: "proja", Lane: "triage"})
+
+	w := do(t, srv, http.MethodPatch, "/api/tasks/p1", `{"board":""}`)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200, body: %s", w.Code, w.Body.String())
+	}
+	var resp TaskResponse
+	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("decoding response: %v", err)
+	}
+	if resp.Board != "" || resp.Lane != "triage" {
+		t.Errorf("response board=%q lane=%q, want no board and lane=triage", resp.Board, resp.Lane)
+	}
+	if got := getTask(t, srv, "p1"); got.Board != "" || got.Lane != "triage" {
+		t.Errorf("board=%q lane=%q, want no board and lane=triage", got.Board, got.Lane)
+	}
+	content := readTaskFile(t, dir, "p1")
+	if strings.Contains(content, "board:") || !strings.Contains(content, "lane: triage\n") {
+		t.Errorf("expected the board cleared and the lane kept in the task file:\n%s", content)
+	}
+
+	if names := listedNames(t, srv, "/api/tasks?board=proja"); len(names) != 0 {
+		t.Errorf("expected the task off its old board, but ?board=proja lists %v", names)
+	}
+	if names := listedNames(t, srv, "/api/tasks?unassigned=true"); len(names) != 1 || names[0] != "p1" {
+		t.Errorf("expected the board-less task to be unassigned, got %v", names)
+	}
+}
+
+func TestHandlePatchTask_clearsBoardAndLane(t *testing.T) {
+	srv, dir, _ := newTestServerWithBoard(t)
+	seedTask(t, srv, dir, &task.Task{Name: "p1", Description: "Keep me", Board: "proja", Lane: "triage"})
+
+	w := do(t, srv, http.MethodPatch, "/api/tasks/p1", `{"board":"","lane":""}`)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200, body: %s", w.Code, w.Body.String())
+	}
+	got := getTask(t, srv, "p1")
+	if got.Board != "" || got.Lane != "" {
+		t.Errorf("board=%q lane=%q, want neither", got.Board, got.Lane)
+	}
+	if got.Description != "Keep me" {
+		t.Errorf("description = %q, want it untouched", got.Description)
+	}
+	content := readTaskFile(t, dir, "p1")
+	if strings.Contains(content, "board:") || strings.Contains(content, "lane:") {
+		t.Errorf("expected neither board nor lane in the task file:\n%s", content)
+	}
+
+	if names := listedNames(t, srv, "/api/tasks"); len(names) != 1 || names[0] != "p1" {
+		t.Errorf("expected the task still listed with no filter, got %v", names)
+	}
+	if names := listedNames(t, srv, "/api/tasks?unassigned=true"); len(names) != 1 || names[0] != "p1" {
+		t.Errorf("expected the task to be unassigned, got %v", names)
+	}
+}
+
 // --- DELETE /api/tasks/{name} ---
 
 func TestHandleDeleteTask_success(t *testing.T) {
