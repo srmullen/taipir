@@ -39,6 +39,7 @@ func NewRootCommand() *cobra.Command {
 	rootCmd.AddCommand(newUserCmd())
 	rootCmd.AddCommand(newLaneCmd())
 	rootCmd.AddCommand(newSkillCmd())
+	rootCmd.AddCommand(newMigrateCmd())
 
 	return rootCmd
 }
@@ -69,20 +70,7 @@ func loadConfig(cmd *cobra.Command) (*config.Config, error) {
 // hot reload) can call reloader.Load again with identical precedence
 // without re-parsing flags or revisiting cwd.
 func loadConfigResolved(cmd *cobra.Command) (*config.Config, configReloader, error) {
-	cwd, err := os.Getwd()
-	if err != nil {
-		return nil, configReloader{}, fmt.Errorf("getting cwd: %w", err)
-	}
-
-	startDir := cwd
-	if root, _ := cmd.Flags().GetString("root"); root != "" {
-		if !filepath.IsAbs(root) {
-			root = filepath.Join(cwd, root)
-		}
-		startDir = root
-	}
-
-	resolved, err := config.FindProjectRoot(startDir)
+	cwd, resolved, err := findProject(cmd)
 	if err != nil {
 		return nil, configReloader{}, err
 	}
@@ -119,6 +107,29 @@ func loadConfigResolved(cmd *cobra.Command) (*config.Config, configReloader, err
 	}
 
 	return cfg, reloader, nil
+}
+
+// findProject locates the project a command runs against: it walks up from
+// cwd, or from --root when that is set, to the nearest taipir.toml and
+// follows one pointer hop. It does not load the config, so it also finds a
+// project config.Load would refuse. cwd is returned for resolving the other
+// path-accepting flags.
+func findProject(cmd *cobra.Command) (cwd string, resolved config.ResolvedRoot, err error) {
+	cwd, err = os.Getwd()
+	if err != nil {
+		return "", config.ResolvedRoot{}, fmt.Errorf("getting cwd: %w", err)
+	}
+
+	startDir := cwd
+	if root, _ := cmd.Flags().GetString("root"); root != "" {
+		if !filepath.IsAbs(root) {
+			root = filepath.Join(cwd, root)
+		}
+		startDir = root
+	}
+
+	resolved, err = config.FindProjectRoot(startDir)
+	return cwd, resolved, err
 }
 
 // configReloader captures how a project's config was resolved — its
