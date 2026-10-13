@@ -1,25 +1,27 @@
 package server
 
 import (
-	"srmullen/taipir/pkg/config"
-	"srmullen/taipir/pkg/laneworkflow"
+	"srmullen/taipir/pkg/boards"
 	"srmullen/taipir/pkg/task"
 	"srmullen/taipir/pkg/user"
 )
 
 // laneResponse is the JSON representation of a single lane within a board's
-// lane list for GET /api/boards.
+// lane list for GET /api/boards. Order is null for a lane whose Lane file
+// sets none.
 type laneResponse struct {
-	Name        string `json:"name"`
-	Hidden      bool   `json:"hidden"`
-	HasWorkflow bool   `json:"has_workflow"`
+	Name      string `json:"name"`
+	Order     *int   `json:"order"`
+	Completed bool   `json:"completed"`
 }
 
-// boardResponse is the JSON representation of a single board for GET /api/boards.
+// boardResponse is the JSON representation of a single board for GET
+// /api/boards. Lanes are in display order.
 type boardResponse struct {
-	Name   string         `json:"name"`
-	Lanes  []laneResponse `json:"lanes"`
-	Prefix string         `json:"prefix"`
+	Name        string         `json:"name"`
+	Prefix      string         `json:"prefix"`
+	Description string         `json:"description"`
+	Lanes       []laneResponse `json:"lanes"`
 }
 
 // projectResponse is the JSON representation of project-wide metadata for
@@ -28,16 +30,14 @@ type projectResponse struct {
 	Title string `json:"title"`
 }
 
-// lanesToResponse converts a config.Lanes into its JSON representation.
-// boardDir is the resolved directory backing this lane list (tasks_dir for
-// the default board, or a named board's own directory), used to compute
-// HasWorkflow via a real-time filesystem check, not a cached value.
-func lanesToResponse(lanes config.Lanes, boardDir string) []laneResponse {
-	out := make([]laneResponse, len(lanes))
-	for i, l := range lanes {
-		out[i] = laneResponse{Name: l.Name, Hidden: l.Hidden, HasWorkflow: laneworkflow.Exists(boardDir, l.Name)}
+// boardToResponse converts a board read from boards_dir into its JSON
+// representation.
+func boardToResponse(b boards.Board) boardResponse {
+	lanes := make([]laneResponse, len(b.Lanes))
+	for i, l := range b.Lanes {
+		lanes[i] = laneResponse{Name: l.Name, Order: l.Order, Completed: l.Completed}
 	}
-	return out
+	return boardResponse{Name: b.Name, Prefix: b.Prefix, Description: b.Description, Lanes: lanes}
 }
 
 // TaskResponse is the JSON representation sent to clients.

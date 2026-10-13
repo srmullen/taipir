@@ -27,10 +27,14 @@ type ResolvedRoot struct {
 // it's a pointer or a real config, without applying Load's defaults (which
 // would make every field look "set"). It embeds Config rather than
 // redeclaring its fields, so a new Config field only needs a check added to
-// hasOtherFields, not a second field declaration to keep in sync.
+// hasOtherFields, not a second field declaration to keep in sync. legacy
+// records whether the file carries a legacy board/lane key, which Config no
+// longer has a field for: such a file is still a project (so it can be found
+// and migrated), and still cannot be a pointer.
 type rawConfig struct {
 	ProjectDir string `toml:"project_dir"`
 	Config
+	legacy bool
 }
 
 func (r rawConfig) isPointer() bool {
@@ -38,7 +42,7 @@ func (r rawConfig) isPointer() bool {
 }
 
 func (r rawConfig) hasOtherFields() bool {
-	return r.Title != "" || r.TasksDir != "" || r.DBPath != "" || len(r.Lanes) > 0 || len(r.Boards) > 0 || len(r.Executors) > 0
+	return r.Title != "" || r.TasksDir != "" || r.DBPath != "" || r.BoardsDir != "" || r.legacy || len(r.Executors) > 0
 }
 
 // FindProjectRoot walks up the directory tree from startDir (inclusive),
@@ -116,11 +120,15 @@ func resolveFound(dir, configPath string, data []byte) (ResolvedRoot, error) {
 
 func parseRawConfig(path string, data []byte) (rawConfig, error) {
 	var raw rawConfig
-	if err := toml.Unmarshal(data, &raw); err != nil {
+	md, err := toml.Decode(string(data), &raw)
+	if err != nil {
 		return rawConfig{}, fmt.Errorf("parsing %s: %w", path, err)
 	}
+	for _, key := range legacyKeys {
+		raw.legacy = raw.legacy || md.IsDefined(key)
+	}
 	if raw.isPointer() && raw.hasOtherFields() {
-		return rawConfig{}, fmt.Errorf("%s: project_dir cannot be combined with other config fields (tasks_dir, db_path, lanes, boards, executors)", path)
+		return rawConfig{}, fmt.Errorf("%s: project_dir cannot be combined with other config fields (tasks_dir, boards_dir, db_path, executors)", path)
 	}
 	return raw, nil
 }

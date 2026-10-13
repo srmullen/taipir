@@ -66,53 +66,67 @@ func TestExecuteCmd_BlockedByDependency(t *testing.T) {
 	}
 }
 
-// TestExecuteCmd_PositionalLanesWithHiddenLane is a regression test for
-// board-hidden-lanes-config-columns: execute's positional lane conventions
-// ("third lane is in-progress", "second lane is blocked") key off lane
-// order, not visibility, so marking a lane hidden must not shift them.
-func TestExecuteCmd_PositionalLanesWithHiddenLane(t *testing.T) {
+// Stop-gap coverage until fs-boards-execute-completed-lanes: execute's
+// positional lane convention ("third lane is in-progress") now reads the
+// lanes of the task's own board, in lane order.
+func TestExecuteCmd_MovesToThirdLaneOfTaskBoard(t *testing.T) {
 	dir := t.TempDir()
 	dbPath := filepath.Join(dir, "index.db")
+	tasksDir := filepath.Join(dir, "tasks")
 
-	configContent := `
-lanes = [
-    { name = "backlog", hidden = true },
-    { name = "todo" },
-    { name = "in-progress" },
-    { name = "review" },
-    { name = "done" },
-    { name = "cancelled" },
-]
-`
-	if err := os.WriteFile(filepath.Join(dir, "taipir.toml"), []byte(configContent), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "taipir.toml"), nil, 0644); err != nil {
 		t.Fatalf("writing taipir.toml: %v", err)
 	}
+	writeBoards(t, filepath.Join(dir, "boards"), map[string]string{
+		"main/backlog.md":     "---\norder: 1\n---\n",
+		"main/todo.md":        "---\norder: 2\n---\n",
+		"main/in-progress.md": "---\norder: 3\n---\n",
+		"main/done.md":        "---\norder: 4\n---\n",
+		"main/cancelled.md":   "---\norder: 5\n---\n",
+	})
 
-	taskFile := filepath.Join(dir, "my-task.md")
-	if err := os.WriteFile(taskFile, []byte("---\nname: my-task\nlane: todo\n---\n"), 0644); err != nil {
-		t.Fatalf("writing task file: %v", err)
-	}
+	taskFile := filepath.Join(tasksDir, "my-task.md")
+	writeBoards(t, tasksDir, map[string]string{"my-task.md": "---\nname: my-task\nboard: main\nlane: todo\n---\n"})
 
-	_, stderr, err := executeCommand([]string{"build", "--root", dir, "--tasks-dir", dir, "--db-path", dbPath})
+	_, stderr, err := executeCommand([]string{"build", "--root", dir, "--db-path", dbPath})
 	if err != nil {
 		t.Fatalf("build failed: %v\nstderr: %s", err, stderr)
 	}
 
 	// execute itself errors out (no local executor script is configured in
 	// this test), but by that point it has already moved the task to the
-	// third lane by positional convention — that move is what we're
-	// asserting still happens correctly with a hidden lane present.
-	executeCommand([]string{
-		"execute", "my-task",
-		"--root", dir, "--tasks-dir", dir, "--db-path", dbPath,
-	})
+	// third lane by positional convention.
+	executeCommand([]string{"execute", "my-task", "--root", dir, "--db-path", dbPath})
 
 	data, err := os.ReadFile(taskFile)
 	if err != nil {
 		t.Fatalf("reading task file: %v", err)
 	}
 	if !strings.Contains(string(data), "lane: in-progress") {
-		t.Errorf("task file = %s, want lane moved to in-progress (third lane) despite hidden backlog lane", data)
+		t.Errorf("task file = %s, want lane moved to in-progress (its board's third lane)", data)
+	}
+}
+
+// A task with no board has no lanes to move through: execute leaves its
+// lane alone instead of guessing.
+func TestExecuteCmd_BoardlessTaskKeepsItsLane(t *testing.T) {
+	dir := t.TempDir()
+	dbPath := filepath.Join(dir, "index.db")
+
+	taskFile := filepath.Join(dir, "my-task.md")
+	if err := os.WriteFile(taskFile, []byte("---\nname: my-task\nlane: todo\n---\n"), 0644); err != nil {
+		t.Fatalf("writing task file: %v", err)
+	}
+	initDB(t, dir, dbPath)
+
+	executeCommand([]string{"execute", "my-task", "--tasks-dir", dir, "--db-path", dbPath})
+
+	data, err := os.ReadFile(taskFile)
+	if err != nil {
+		t.Fatalf("reading task file: %v", err)
+	}
+	if !strings.Contains(string(data), "lane: todo") {
+		t.Errorf("task file = %s, want lane left as todo", data)
 	}
 }
 

@@ -2,9 +2,8 @@ package cmd
 
 import (
 	"fmt"
-	"slices"
 
-	"srmullen/taipir/pkg/laneworkflow"
+	"srmullen/taipir/pkg/boards"
 
 	"github.com/spf13/cobra"
 )
@@ -21,14 +20,15 @@ func newLaneCmd() *cobra.Command {
 	return cmd
 }
 
-// newLaneWorkflowCmd reads a lane's workflow doc directly via
-// pkg/laneworkflow, the same way 'taipir show' reads a task directly against
-// the filesystem/store rather than through 'taipir server'. See
-// docs/adr/0026-lane-workflow-docs.md.
+// newLaneWorkflowCmd prints a Lane workflow: the body of the lane's Lane
+// file, read through pkg/boards the same way 'taipir show' reads a task
+// directly rather than through 'taipir server'. A lane belongs to a board,
+// so --board is required. See
+// docs/adr/0028-filesystem-defined-boards-and-lanes.md.
 func newLaneWorkflowCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "workflow <lane-name>",
-		Short: "Print a lane's workflow doc",
+		Short: "Print a lane's workflow",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			cfg, err := loadConfig(cmd)
@@ -39,32 +39,20 @@ func newLaneWorkflowCmd() *cobra.Command {
 			lane := args[0]
 			board, _ := cmd.Flags().GetString("board")
 
-			bc, ok := cfg.ResolveBoard(board)
-			if !ok {
-				return fmt.Errorf("board %q is not configured", board)
-			}
-
-			lanes := bc.Lanes.Names()
-			if len(lanes) > 0 && !slices.Contains(lanes, lane) {
-				return fmt.Errorf("lane %q is not configured; valid lanes: %v", lane, lanes)
-			}
-
-			content, found, err := laneworkflow.Read(bc.Dir, lane)
+			l, found, err := boards.GetLane(cfg.BoardsDir, board, lane)
 			if err != nil {
 				return fmt.Errorf("reading workflow: %w", err)
 			}
 			if !found {
-				if board == "" {
-					return fmt.Errorf("no workflow doc for lane %q", lane)
-				}
-				return fmt.Errorf("no workflow doc for lane %q on board %q", lane, board)
+				return fmt.Errorf("no lane %q on board %q", lane, board)
 			}
 
-			fmt.Fprint(cmd.OutOrStdout(), content)
+			fmt.Fprint(cmd.OutOrStdout(), l.Workflow)
 			return nil
 		},
 	}
 
-	cmd.Flags().String("board", "", "read the workflow from this board (default board if omitted)")
+	cmd.Flags().String("board", "", "the board the lane belongs to (required)")
+	cmd.MarkFlagRequired("board")
 	return cmd
 }
