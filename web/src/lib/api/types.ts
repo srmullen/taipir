@@ -96,6 +96,9 @@ export interface TaskListFilters {
   tags?: string
   priority?: string
   parent?: string
+  // Only tasks on no column: no board, no lane, or a board or lane that
+  // does not exist.
+  unassigned?: boolean
 }
 
 export interface User {

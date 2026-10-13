@@ -9,7 +9,6 @@
   import UsersView from './routes/UsersView.svelte'
   import { Button } from './lib/components'
   import {
-    ALL_BOARDS,
     boardViewPath,
     listViewPath,
     taskPath,
@@ -52,9 +51,9 @@
   // picking a board there is a full navigation to that board's Board view.
   let isBoardScoped = $derived(!$location.pathname.startsWith('/users') && !$location.pathname.startsWith('/tasks/'))
   let isUsersPath = $derived($location.pathname.startsWith('/users'))
-  let isListPath = $derived($location.pathname === '/all/list' || $location.pathname.endsWith('/list'))
+  let isListPath = $derived($location.pathname.endsWith('/list'))
+  // '' when no board is selected, which the List view shows as "All tasks".
   let currentBoard = $derived(boardFromPath($location.pathname))
-  let currentBoardOrAll = $derived($location.pathname === '/all/list' ? ALL_BOARDS : currentBoard)
 
   let activeView: 'board' | 'list' | 'users' = $derived(
     $location.pathname.startsWith('/users') ? 'users' : isListPath ? 'list' : 'board',
@@ -65,11 +64,11 @@
   }
 
   function goBoard() {
-    navigate(boardViewPath(isBoardScoped && currentBoardOrAll !== ALL_BOARDS ? currentBoard : ''))
+    navigate(boardViewPath(isBoardScoped ? currentBoard : ''))
   }
 
   function goList() {
-    navigate(listViewPath(isBoardScoped ? currentBoardOrAll : ''))
+    navigate(listViewPath(isBoardScoped ? currentBoard : ''))
   }
 
   function goUsers() {
@@ -81,7 +80,7 @@
   }
 
   function newTaskPath(): string {
-    const board = isBoardScoped && currentBoardOrAll !== ALL_BOARDS ? currentBoard : ''
+    const board = isBoardScoped ? currentBoard : ''
     return board ? `${TASK_CREATE_PATH}?board=${encodeURIComponent(board)}` : TASK_CREATE_PATH
   }
 
@@ -90,7 +89,7 @@
     if (pathname.startsWith('/tasks/')) return decodeURIComponent(pathname.slice('/tasks/'.length))
     if (pathname.startsWith('/users')) return 'Users'
     const board = boardFromPath(pathname)
-    if (pathname.endsWith('/list')) return board ? `${board} List` : 'All Boards List'
+    if (pathname.endsWith('/list')) return board ? `${board} List` : 'All Tasks List'
     return board || 'Board'
   }
 
@@ -108,7 +107,7 @@
       <select
         class="board-switcher"
         aria-label="Board"
-        value={currentBoardOrAll === ALL_BOARDS ? '' : currentBoard}
+        value={currentBoard}
         onchange={e => onBoardSwitcherChange((e.target as HTMLSelectElement).value)}
       >
         {#each boards as b (b.name)}
@@ -139,9 +138,6 @@
       </Route>
       <Route path="/b/:board/list" let:params>
         <ListRoute board={params.board} {boards} {boardsLoaded} onselect={onSelect} />
-      </Route>
-      <Route path="/all/list">
-        <ListRoute board={ALL_BOARDS} {boards} {boardsLoaded} onselect={onSelect} />
       </Route>
       <Route path="/users">
         <UsersView />

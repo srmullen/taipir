@@ -4,7 +4,7 @@
   import type { Board, Task, TaskListFilters } from '../lib/api'
   import ListView from './ListView.svelte'
   import { NotFound } from '../lib/components'
-  import { ALL_BOARDS, listViewPath, buildListQuery, parseListQuery, type SortState } from '../lib/routes'
+  import { listViewPath, buildListQuery, parseListQuery, type SortState } from '../lib/routes'
 
   let { board = '', boards = [], boardsLoaded = false, onselect }: {
     board?: string
@@ -16,15 +16,11 @@
   const location = useLocation()
 
   // Seeded once from the URL on mount — this component remounts whenever
-  // the matched route changes (board segment or /all/list <-> /list), the
-  // same way ListView's own local filter state is seeded once from props.
+  // the matched route changes (/b/:board/list <-> /list), the same way ListView's own local filter state is seeded once from props.
   const initialQuery = untrack(() => parseListQuery($location.search))
 
-  // No board in the URL ('/list') means no board filter: every task, the
-  // same scope as '/all/list'.
-  let scope = $derived(board || ALL_BOARDS)
-
-  let notFound = $derived(boardsLoaded && board !== '' && board !== ALL_BOARDS && !boards.some(b => b.name === board))
+  // No board in the URL ('/list') is the "All tasks" scope.
+  let notFound = $derived(boardsLoaded && board !== '' && !boards.some(b => b.name === board))
 
   function onBoardChange(newBoard: string) {
     navigate(listViewPath(newBoard))
@@ -39,6 +35,7 @@
       assigned: filters.assigned,
       priority: filters.priority,
       tags: filters.tags,
+      unassigned: filters.unassigned,
       sort: sort.col,
       dir: sort.asc ? 'asc' : 'desc',
     })
@@ -50,7 +47,7 @@
   <NotFound message={`Board "${board}" not found.`} />
 {:else}
   <ListView
-    board={scope}
+    {board}
     initial={initialQuery}
     {onselect}
     onboardchange={onBoardChange}

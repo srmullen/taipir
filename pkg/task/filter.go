@@ -9,12 +9,13 @@ type Filter struct {
 	Priority   string
 	Parent     string
 	Board      string
+	Lane       string
 }
 
 // isZero reports whether f has no active predicates.
 func (f Filter) isZero() bool {
 	return f.Status == "" && f.AssignedTo == "" && f.Tags == "" &&
-		f.Priority == "" && f.Parent == "" && f.Board == ""
+		f.Priority == "" && f.Parent == "" && f.Board == "" && f.Lane == ""
 }
 
 // Apply returns the subset of tasks matching every non-empty field in f.
@@ -42,6 +43,9 @@ func (f Filter) Apply(tasks []*Task) []*Task {
 			continue
 		}
 		if f.Board != "" && t.Board != f.Board {
+			continue
+		}
+		if f.Lane != "" && t.Lane != f.Lane {
 			continue
 		}
 		filtered = append(filtered, t)
