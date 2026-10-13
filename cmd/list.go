@@ -5,8 +5,6 @@ import (
 	"text/tabwriter"
 
 	"srmullen/taipir/pkg/boards"
-	"srmullen/taipir/pkg/config"
-	"srmullen/taipir/pkg/store"
 	"srmullen/taipir/pkg/task"
 
 	"github.com/spf13/cobra"
@@ -39,10 +37,10 @@ func newListCmd() *cobra.Command {
 			unassigned, _ := cmd.Flags().GetBool("unassigned")
 			switch {
 			case unassigned:
-				var existing []store.BoardLane
-				existing, err = existingLanes(cfg)
+				var existing []boards.LaneRef
+				existing, err = boards.ExistingLanes(cfg.BoardsDir)
 				if err != nil {
-					return err
+					return fmt.Errorf("reading boards: %w", err)
 				}
 				tasks, err = s.Unassigned(existing)
 			case lane != "":
@@ -92,22 +90,6 @@ func newListCmd() *cobra.Command {
 	cmd.Flags().String("priority", "", "filter by priority (exact match)")
 	cmd.Flags().String("parent", "", "filter by parent task name (exact match)")
 	cmd.Flags().String("board", "", "filter by board (omit to list every task)")
-	cmd.Flags().Bool("unassigned", false, "only tasks on no column: no board, no lane, or a board or lane that does not exist")
+	cmd.Flags().Bool("unassigned", false, "only tasks on no existing lane: no board, no lane, or a board or lane that does not exist")
 	return cmd
-}
-
-// existingLanes returns every lane of every board in boards_dir. A task is
-// on a column when its own board and lane are one of them.
-func existingLanes(cfg *config.Config) ([]store.BoardLane, error) {
-	all, err := boards.List(cfg.BoardsDir)
-	if err != nil {
-		return nil, fmt.Errorf("reading boards: %w", err)
-	}
-	var existing []store.BoardLane
-	for _, b := range all {
-		for _, l := range b.Lanes {
-			existing = append(existing, store.BoardLane{Board: b.Name, Lane: l.Name})
-		}
-	}
-	return existing, nil
 }

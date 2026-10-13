@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"srmullen/taipir/pkg/boards"
 	"srmullen/taipir/pkg/store"
 	"srmullen/taipir/pkg/task"
 )
@@ -239,7 +240,7 @@ func ContractTests(t *testing.T, newStore func(t *testing.T) store.Store) {
 			t.Fatalf("Build: %v", err)
 		}
 
-		unblocked, err := s.Unblocked([]store.BoardLane{
+		unblocked, err := s.Unblocked([]boards.LaneRef{
 			{Board: "a", Lane: "shipped"},
 			{Board: "b", Lane: "done"},
 		})
@@ -311,7 +312,7 @@ func ContractTests(t *testing.T, newStore func(t *testing.T) store.Store) {
 			t.Fatalf("Build: %v", err)
 		}
 
-		unassigned, err := s.Unassigned([]store.BoardLane{
+		unassigned, err := s.Unassigned([]boards.LaneRef{
 			{Board: "a", Lane: "todo"},
 			{Board: "b", Lane: "review"},
 		})

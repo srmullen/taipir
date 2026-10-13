@@ -28,7 +28,7 @@ func TestLocalExecutor_Done(t *testing.T) {
 	dir := t.TempDir()
 	writeScript(t, dir, "#!/bin/sh\nexit 0\n")
 
-	ex := &LocalExecutor{ScriptDir: dir, DoneLane: "done"}
+	ex := &LocalExecutor{ScriptDir: dir, CompletedLane: "done"}
 	tk := &task.Task{Name: "test-task", Lane: "in-progress"}
 
 	var written *task.Task
@@ -53,7 +53,7 @@ func TestLocalExecutor_Blocked(t *testing.T) {
 	dir := t.TempDir()
 	writeScript(t, dir, "#!/bin/sh\nexit 2\n")
 
-	ex := &LocalExecutor{ScriptDir: dir, BlockedLane: "todo"}
+	ex := &LocalExecutor{ScriptDir: dir, CompletedLane: "done"}
 	tk := &task.Task{Name: "test-task", Lane: "in-progress"}
 
 	var written *task.Task
@@ -66,8 +66,8 @@ func TestLocalExecutor_Blocked(t *testing.T) {
 	if res != ResultBlocked {
 		t.Errorf("expected ResultBlocked, got %v", res)
 	}
-	if written == nil || written.Lane != "todo" {
-		t.Errorf("expected task lane updated to 'todo'")
+	if written != nil || tk.Lane != "in-progress" {
+		t.Errorf("expected a blocked task to be left in its lane, got lane %q (written: %v)", tk.Lane, written != nil)
 	}
 }
 

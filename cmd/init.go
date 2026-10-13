@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"srmullen/taipir/pkg/boards"
 	"srmullen/taipir/pkg/config"
 
 	"github.com/spf13/cobra"
@@ -58,7 +59,7 @@ func newInitCmd() *cobra.Command {
 			}
 			force, _ := cmd.Flags().GetBool("force")
 			board, _ := cmd.Flags().GetString("board")
-			if !validInitBoardName(board) {
+			if !boards.ValidName(board) {
 				return fmt.Errorf("invalid --board %q: a board name is a single directory name", board)
 			}
 

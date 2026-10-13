@@ -2,7 +2,6 @@ package cmd
 
 import (
 	"fmt"
-	"path/filepath"
 
 	"srmullen/taipir/pkg/migrate"
 
@@ -39,10 +38,7 @@ project first: the migration edits and moves files in place.`,
 			opts := migrate.Options{}
 			opts.DefaultBoard, _ = cmd.Flags().GetString("default-board")
 			if dir, _ := cmd.Flags().GetString("boards-dir"); dir != "" {
-				if !filepath.IsAbs(dir) {
-					dir = filepath.Join(cwd, dir)
-				}
-				opts.BoardsDir = dir
+				opts.BoardsDir = absFrom(cwd, dir)
 			}
 
 			res, err := migrate.Run(resolved.Dir, opts)

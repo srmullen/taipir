@@ -11,7 +11,7 @@ import (
 	"strings"
 	"sync"
 
-	"srmullen/taipir/pkg/store"
+	"srmullen/taipir/pkg/boards"
 	"srmullen/taipir/pkg/store/sqlite/db"
 	"srmullen/taipir/pkg/task"
 	"srmullen/taipir/pkg/user"
@@ -299,7 +299,7 @@ func (s *SQLiteStore) QueryByName(name string) (*task.Task, error) {
 }
 
 func (s *SQLiteStore) QueryByLane(lane string) ([]*task.Task, error) {
-	rows, err := s.queries.ListTasksByLane(context.Background(), toText(lane))
+	rows, err := s.queries.ListTasksByLane(context.Background(), toNonNullString(lane))
 	if err != nil {
 		return nil, err
 	}
@@ -307,7 +307,7 @@ func (s *SQLiteStore) QueryByLane(lane string) ([]*task.Task, error) {
 }
 
 func (s *SQLiteStore) QueryByBoard(board string) ([]*task.Task, error) {
-	rows, err := s.queries.ListTasksByBoard(context.Background(), toText(board))
+	rows, err := s.queries.ListTasksByBoard(context.Background(), toNonNullString(board))
 	if err != nil {
 		return nil, err
 	}
@@ -353,7 +353,7 @@ func (s *SQLiteStore) Blockers(taskName string) ([]*task.Task, error) {
 	return result, nil
 }
 
-func (s *SQLiteStore) Unblocked(completed []store.BoardLane) ([]*task.Task, error) {
+func (s *SQLiteStore) Unblocked(completed []boards.LaneRef) ([]*task.Task, error) {
 	ctx := context.Background()
 
 	allTasks, err := s.queries.ListTasks(ctx)
@@ -361,7 +361,7 @@ func (s *SQLiteStore) Unblocked(completed []store.BoardLane) ([]*task.Task, erro
 		return nil, err
 	}
 
-	completedSet := make(map[store.BoardLane]bool, len(completed))
+	completedSet := make(map[boards.LaneRef]bool, len(completed))
 	for _, bl := range completed {
 		completedSet[bl] = true
 	}
@@ -371,7 +371,7 @@ func (s *SQLiteStore) Unblocked(completed []store.BoardLane) ([]*task.Task, erro
 	// task is absent from the map, so not complete either.
 	isComplete := make(map[string]bool)
 	for _, t := range allTasks {
-		bl := store.BoardLane{Board: nullStr(t.Board), Lane: nullStr(t.Lane)}
+		bl := boards.LaneRef{Board: nullStr(t.Board), Lane: nullStr(t.Lane)}
 		isComplete[t.Name] = bl.Board != "" && bl.Lane != "" && completedSet[bl]
 	}
 
@@ -392,20 +392,20 @@ func (s *SQLiteStore) Unblocked(completed []store.BoardLane) ([]*task.Task, erro
 	return result, nil
 }
 
-func (s *SQLiteStore) Unassigned(existing []store.BoardLane) ([]*task.Task, error) {
+func (s *SQLiteStore) Unassigned(existing []boards.LaneRef) ([]*task.Task, error) {
 	allTasks, err := s.queries.ListTasks(context.Background())
 	if err != nil {
 		return nil, err
 	}
 
-	existingSet := make(map[store.BoardLane]bool, len(existing))
+	existingSet := make(map[boards.LaneRef]bool, len(existing))
 	for _, bl := range existing {
 		existingSet[bl] = true
 	}
 
 	var result []*task.Task
 	for _, t := range allTasks {
-		bl := store.BoardLane{Board: nullStr(t.Board), Lane: nullStr(t.Lane)}
+		bl := boards.LaneRef{Board: nullStr(t.Board), Lane: nullStr(t.Lane)}
 		if bl.Board == "" || bl.Lane == "" || !existingSet[bl] {
 			result = append(result, fromRow(t))
 		}
@@ -501,8 +501,8 @@ func (s *SQLiteUserStore) Delete(name string) error {
 func toUpsertParams(t *task.Task) db.UpsertTaskParams {
 	return db.UpsertTaskParams{
 		Name:        t.Name,
-		Lane:        toText(t.Lane),
-		Board:       toText(t.Board),
+		Lane:        toNonNullString(t.Lane),
+		Board:       toNonNullString(t.Board),
 		Description: toNullString(t.Description),
 		Status:      toNullString(t.Status),
 		Tags:        toNullString(t.Tags),
@@ -597,11 +597,11 @@ func toNullString(s string) sql.NullString {
 	return sql.NullString{String: s, Valid: true}
 }
 
-// toText stores s as-is, the empty string included. board and lane use it
+// toNonNullString stores s as-is, the empty string included. board and lane use it
 // rather than toNullString: both are unconstrained text columns, and keeping
 // "unset" as an empty string rather than NULL lets the equality filters (QueryByBoard,
 // QueryByLane) match unset values the same way they match any other.
-func toText(s string) sql.NullString {
+func toNonNullString(s string) sql.NullString {
 	return sql.NullString{String: s, Valid: true}
 }
 
