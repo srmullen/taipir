@@ -1,5 +1,6 @@
 ---
 name: task2
+board: main
 lane: backlog
 status: blocked
 depends-on: task1
