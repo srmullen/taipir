@@ -92,18 +92,18 @@ test.describe('BoardView auto-refresh', () => {
     await page.goto('/')
     await expect(page.locator('[data-lane="backlog"]')).toBeVisible()
 
-    // Hold the default board's poll response open so it's still in flight
+    // Hold the first board's poll response open so it's still in flight
     // when the user switches boards below.
     let releasePoll: () => void = () => {}
     const pollGate = new Promise<void>(resolve => { releasePoll = resolve })
     await page.route('**/api/tasks*', async route => {
       const req = route.request()
-      if (req.method() === 'GET' && new URL(req.url()).searchParams.get('board') === '') {
+      if (req.method() === 'GET' && new URL(req.url()).searchParams.get('board') === 'main') {
         await pollGate
         return route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({ tasks: mockTasksMulti.filter(t => !t.board) }),
+          body: JSON.stringify({ tasks: mockTasksMulti.filter(t => t.board === 'main') }),
         })
       }
       // Not the request being held — defer to the setupApiMocks handler
@@ -118,12 +118,12 @@ test.describe('BoardView auto-refresh', () => {
     await expect(page.locator('[data-lane="triage"] .card-title', { hasText: 'proja-task' })).toBeVisible()
 
     const staleResponse = page.waitForResponse(
-      res => res.url().includes('/api/tasks') && new URL(res.url()).searchParams.get('board') === '',
+      res => res.url().includes('/api/tasks') && new URL(res.url()).searchParams.get('board') === 'main',
     )
     releasePoll()
     await staleResponse
 
-    // The stale default-board response must not clobber the board the user
+    // The stale first-board response must not clobber the board the user
     // is now looking at.
     await expect(page.locator('[data-lane="triage"] .card-title', { hasText: 'proja-task' })).toBeVisible()
     await expect(page.locator('[data-lane="backlog"]')).not.toBeVisible()

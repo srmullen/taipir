@@ -37,7 +37,7 @@ test.describe('TaskPage — view mode', () => {
     await expect(page.locator('.task-page')).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(page.locator('.task-page')).not.toBeVisible()
-    await expect(page).toHaveURL('/')
+    await expect(page).toHaveURL(/\/b\/main$/)
   })
 
   test('the Back link navigates back to the page the task was opened from', async ({ page }) => {
@@ -46,14 +46,14 @@ test.describe('TaskPage — view mode', () => {
     await expect(page.locator('.task-page')).toBeVisible()
     await page.getByRole('button', { name: '← Back' }).click()
     await expect(page.locator('.task-page')).not.toBeVisible()
-    await expect(page).toHaveURL('/')
+    await expect(page).toHaveURL(/\/b\/main$/)
   })
 
-  test('Escape falls back to the default board when there is no prior in-app history (a direct link)', async ({ page }) => {
+  test('Escape falls back to the board view when there is no prior in-app history (a direct link)', async ({ page }) => {
     await page.goto('/tasks/task-alpha')
     await expect(page.locator('.task-page')).toBeVisible()
     await page.keyboard.press('Escape')
-    await expect(page).toHaveURL('/')
+    await expect(page).toHaveURL(/\/b\/main$/)
   })
 
   test('parent, depends-on, and related render as rows with clickable links', async ({ page }) => {

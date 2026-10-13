@@ -5,6 +5,7 @@ export const mockTasks: Task[] = [
     name: 'task-alpha',
     description: 'First backlog item',
     lane: 'backlog',
+    board: 'main',
     status: 'open',
     priority: 'low',
     assigned_to: '',
@@ -20,6 +21,7 @@ export const mockTasks: Task[] = [
     name: 'task-beta',
     description: 'In progress item',
     lane: 'in-progress',
+    board: 'main',
     status: 'open',
     priority: 'high',
     assigned_to: 'bob',
@@ -35,6 +37,7 @@ export const mockTasks: Task[] = [
     name: 'task-gamma',
     description: 'Completed task',
     lane: 'done',
+    board: 'main',
     status: 'complete',
     priority: 'medium',
     assigned_to: 'alice',
@@ -55,6 +58,7 @@ export const mockTasksWithLinks: Task[] = [
     name: 'task-delta',
     description: 'Links to alpha/beta/gamma',
     lane: 'todo',
+    board: 'main',
     status: 'open',
     priority: 'medium',
     assigned_to: '',
@@ -83,23 +87,34 @@ export const mockUserBundles: Record<string, { name: string }[]> = {
   'agent-1': [{ name: 'triage' }],
 }
 
-export const mockLanes: Lane[] = ['backlog', 'todo', 'in-progress', 'review', 'done', 'cancelled'].map(
-  name => ({ name, hidden: false }),
-)
+// Builds a lane in GET /api/boards' wire shape. Lanes arrive already in
+// display order; `order` is null for a lane whose Lane file sets none.
+export function lane(name: string, order: number | null = null, completed = false): Lane {
+  return { name, order, completed }
+}
 
+export const mockLanes: Lane[] = [
+  lane('backlog', 1),
+  lane('todo', 2),
+  lane('in-progress', 3),
+  lane('review', 4),
+  lane('done', 5, true),
+  lane('cancelled', 6, true),
+]
+
+// There is no unnamed default board (ADR-0028): every board is a real, named
+// directory under boards_dir, so every fixture board has a name.
 export const mockBoards: Board[] = [
-  { name: '', lanes: mockLanes, prefix: 'tasks' },
+  { name: 'main', prefix: 'MAIN', description: '', lanes: mockLanes },
 ]
 
 export const mockBoardsMulti: Board[] = [
-  { name: '', lanes: mockLanes, prefix: 'tasks' },
+  { name: 'main', prefix: 'MAIN', description: '', lanes: mockLanes },
   {
     name: 'proja',
-    lanes: [
-      { name: 'triage', hidden: false },
-      { name: 'shipped', hidden: false },
-    ],
     prefix: 'PROJA',
+    description: 'Project A',
+    lanes: [lane('triage', 1), lane('shipped', null, true)],
   },
 ]
 

@@ -21,7 +21,7 @@
   // Closing goes back to wherever the task was opened from. A fresh tab, a
   // deep link, or a hard refresh landing directly on this page has nothing
   // in this tab's history worth going back to, so those fall back to the
-  // default board instead of leaving the app or doing nothing (ADR-0024).
+  // Board view instead of leaving the app or doing nothing (ADR-0024).
   function close() {
     if (hasNavigatedWithinApp()) window.history.back()
     else navigate('/')
@@ -35,7 +35,10 @@
     try {
       await deleteTask(task.name)
     } catch {}
-    navigate(boardViewPath(task.board ?? ''))
+    // A board-less task goes back to '/'; so does one whose board matches
+    // no real board, rather than landing on a "board not found" page.
+    const board = task.board ?? ''
+    navigate(boardViewPath(boards.some(b => b.name === board) ? board : ''))
   }
 
   function onCreated(task: Task) {

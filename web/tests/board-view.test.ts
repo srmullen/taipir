@@ -1,10 +1,11 @@
 import { test, expect } from '@playwright/test'
 import { setupApiMocks } from './helpers'
+import { lane, mockBoards, mockTasks } from './fixtures/tasks'
 
 test.beforeEach(async ({ page }) => {
   await setupApiMocks(page)
   await page.goto('/')
-  // Default view is board; wait for it to load
+  // The landing view is the first board; wait for it to load
   await expect(page.locator('.board-view')).toBeVisible()
   // Wait until loading spinner is gone (columns render)
   await expect(page.locator('[data-lane="backlog"]')).toBeVisible()
@@ -54,4 +55,40 @@ test('drag a card to a new column sends a PATCH request', async ({ page }) => {
 
   await card.dragTo(todoCol)
   await patchPromise
+})
+
+test('columns appear in the order GET /api/boards returns the lanes', async ({ page }) => {
+  // Deliberately neither alphabetical nor sorted by `order`: the server has
+  // already put lanes in display order, and the UI must not re-sort them.
+  const boards = [
+    { name: 'main', prefix: 'MAIN', description: '', lanes: [lane('zeta', 2), lane('alpha', 1), lane('mid'), lane('beta')] },
+  ]
+  await setupApiMocks(page, { boards, tasks: [] })
+  await page.goto('/b/main')
+  const columns = page.locator('.board [data-lane]')
+  await expect(columns).toHaveCount(4)
+  expect(await columns.evaluateAll(els => els.map(el => el.getAttribute('data-lane')))).toEqual(['zeta', 'alpha', 'mid', 'beta'])
+})
+
+test('a task with no lane, or a lane its board does not have, appears in no column and causes no error', async ({ page }) => {
+  const pageErrors: Error[] = []
+  page.on('pageerror', e => pageErrors.push(e))
+  await setupApiMocks(page, {
+    boards: mockBoards,
+    tasks: [
+      ...mockTasks,
+      { name: 'no-lane-task', board: 'main', lane: '' },
+      { name: 'dangling-lane-task', board: 'main', lane: 'nonexistent' },
+    ],
+  })
+  await page.goto('/b/main')
+  await expect(page.locator('[data-lane="backlog"] .card-title', { hasText: 'task-alpha' })).toBeVisible()
+
+  // Only the board's own lanes are columns — no column is invented for a
+  // lane value the board doesn't have, and none for "no lane".
+  await expect(page.locator('.board [data-lane]')).toHaveCount(mockBoards[0].lanes.length)
+  await expect(page.locator('.card-title', { hasText: 'no-lane-task' })).toHaveCount(0)
+  await expect(page.locator('.card-title', { hasText: 'dangling-lane-task' })).toHaveCount(0)
+  await expect(page.locator('.error-banner')).not.toBeVisible()
+  expect(pageErrors).toEqual([])
 })

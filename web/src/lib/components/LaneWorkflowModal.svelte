@@ -4,9 +4,9 @@
   import { renderMarkdown } from '../markdown'
   import Spinner from './Spinner.svelte'
 
-  let { lane, board = '', onclose }: {
+  let { lane, board, onclose }: {
     lane: string
-    board?: string
+    board: string
     onclose: () => void
   } = $props()
 
@@ -51,6 +51,8 @@
         <div class="center"><Spinner /></div>
       {:else if error}
         <div class="error-banner">{error}</div>
+      {:else if !content.trim()}
+        <p class="empty" data-testid="workflow-empty">This lane has no workflow written yet.</p>
       {:else}
         <div class="markdown-body">
           {@html renderMarkdown(content)}
@@ -116,5 +118,11 @@
     display: flex;
     justify-content: center;
     padding: 30px;
+  }
+
+  .empty {
+    margin: 0;
+    color: #6b7280;
+    font-size: 0.9rem;
   }
 </style>

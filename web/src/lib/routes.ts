@@ -7,6 +7,8 @@ import type { Task } from './api'
 // never sent to the API as a `board` filter (see ListView's currentFilters).
 export const ALL_BOARDS = '__all__'
 
+// '' means no board selected: '/' for the Board view (which lands on the
+// first board — see BoardRoute) and '/list' for the List view (every task).
 export function boardViewPath(board: string): string {
   return board ? `/b/${encodeURIComponent(board)}` : '/'
 }

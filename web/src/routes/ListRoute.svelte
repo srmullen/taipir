@@ -20,6 +20,10 @@
   // same way ListView's own local filter state is seeded once from props.
   const initialQuery = untrack(() => parseListQuery($location.search))
 
+  // No board in the URL ('/list') means no board filter: every task, the
+  // same scope as '/all/list'.
+  let scope = $derived(board || ALL_BOARDS)
+
   let notFound = $derived(boardsLoaded && board !== '' && board !== ALL_BOARDS && !boards.some(b => b.name === board))
 
   function onBoardChange(newBoard: string) {
@@ -46,7 +50,7 @@
   <NotFound message={`Board "${board}" not found.`} />
 {:else}
   <ListView
-    {board}
+    board={scope}
     initial={initialQuery}
     {onselect}
     onboardchange={onBoardChange}
