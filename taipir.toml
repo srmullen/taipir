@@ -11,15 +11,3 @@ users_dir = "taipir/users"
 
 # Path to the SQLite index database (relative to project root)
 db_path = ".taipir/index.db"
-
-# [boards.github-issues]
-# dir = "github-issues"
-# prefix = "gh"
-# lanes = [
-#     "backlog",
-#     "todo",
-#     "in-progress",
-#     "review",
-#     "done",
-#     "cancelled",
-# ]
