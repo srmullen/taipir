@@ -27,26 +27,25 @@ the task.
 
 ## Step 0 — Discover project configuration
 
-Before doing anything else, determine the project's `tasks_dir` and `lanes` so
-nothing is hardcoded.
+Before doing anything else, determine the project's tasks directory, the board
+you are planning on and that board's lanes, so nothing is hardcoded. Boards and
+lanes are files, not configuration.
 
-**If `taipir config` is available** (run `taipir config --help` to check), run it
-and parse `tasks_dir` and `lanes` from the output.
+Run `taipir config` and read `tasks_dir` and `boards_dir` from the output.
 
-**Otherwise**, read `taipir.toml` if it exists:
+- `$TASKS_DIR` is `tasks_dir`.
+- `$BOARD` is the board the work is on. If a task name was given, it is that
+  task's board (`taipir show <task-name>` prints `Board:`). Otherwise it is the
+  only subdirectory of `boards_dir`; if there are several, ask the user which
+  board to plan on.
+- `$LANES` is `$BOARD`'s lanes, in order. Each lane is a Lane file in
+  `<boards_dir>/$BOARD/` — either `<lane>.md` or `<lane>/lane.md` (`board.md` is
+  not a lane). Order them by the `order` value in each file's frontmatter, lowest
+  first; lanes without one come last, by name. A running `taipir server` returns
+  the same ordered list from `GET /api/boards`.
 
-```bash
-# Check for config file
-cat taipir.toml 2>/dev/null || echo "(no config file)"
-```
-
-Extract `tasks_dir` and `lanes` from the TOML. If the file is missing or a field
-is absent, use these defaults:
-- `tasks_dir` → `tasks`
-- `lanes` → `["backlog", "todo", "in-progress", "review", "done", "cancelled"]`
-
-Keep these values for the rest of the steps. Refer to them as `$TASKS_DIR` and
-`$LANES` throughout this skill.
+Keep these values for the rest of the steps. Each lane's own instructions are
+its workflow: `taipir lane workflow <lane> --board $BOARD`.
 
 The **first lane** in `$LANES` is the intake lane (where new unplanned work lands).
 The **second lane** is typically where ready-to-start work lives — use it as the
@@ -61,7 +60,7 @@ The **second lane** is typically where ready-to-start work lives — use it as t
 **If no task name was provided**, list tasks in the first configured lane:
 
 ```bash
-taipir list --lane <first lane from $LANES>
+taipir list --board $BOARD --lane <first lane from $LANES>
 ```
 
 Pick the first task that does not already have a "Child Tasks" section in its body.
@@ -137,6 +136,7 @@ For each subtask, create `$TASKS_DIR/<subtask-name>.md`.
 ---
 name: <subtask-name>
 description: <one-line summary of what this subtask builds>
+board: $BOARD
 lane: <second lane from $LANES>
 tags: <inherit relevant tags from parent, plus any new ones>
 created-at: <today's date YYYY-MM-DD>

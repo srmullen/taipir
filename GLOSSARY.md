@@ -5,7 +5,7 @@ Taipir is a task manager, expressed as Markdown files with an SQLite index built
 ## Language
 
 **Task**:
-A unit of work, stored as a single Markdown file with YAML frontmatter. The file is the source of truth; the SQLite index is a derived, always-rebuildable projection of it.
+A unit of work, stored as a single Markdown file with YAML frontmatter, directly in `tasks_dir` — the directory is flat, and a task's path says nothing about its **Board**. The file is the source of truth; the SQLite index is a derived, always-rebuildable projection of it.
 
 **Write path**:
 The required sequence for any mutating operation on a task: write the `.md` file first, then sync it to the SQLite index (`store.Upsert()`/`store.Delete()`). Centralized in `pkg/writepath` (`Create`, `Update`) so the invariant isn't duplicated per call site. If the sync half fails, the file is still the source of truth — see docs/adr/0007-write-path-rollback-asymmetry.md for why `Create` rolls the file back on a failed sync and `Update` deliberately does not.
@@ -29,7 +29,7 @@ A named collection of lanes, defined by a subdirectory of `boards_dir` — the d
 _Avoid_: Project (a board is not the outer project/repo it lives in), default board (there is no implicit, unnamed board — a task with no `board:` is simply on no board).
 
 **Lane**:
-One column of a board, existing if and only if its **Lane file** exists. Lanes belong to one board and are not shared across boards. A task is in a lane by naming it in its optional `lane:` frontmatter field; taipir never validates that value, so a task may name no lane or a lane that does not exist. A lane may be marked `completed`, which is how taipir knows a task in it is finished.
+One column of a board, existing if and only if its **Lane file** exists. Lanes belong to one board and are not shared across boards. A task is in a lane by naming it in its optional `lane:` frontmatter field; taipir never validates that value, so a task may name no lane or a lane that does not exist. A lane may be marked `completed`, which is how taipir knows a task in it is finished: `taipir execute` counts a dependency as complete only when its lane is `completed` on its own board, and moves a successfully executed task to its board's first `completed` lane. A task that is on no existing lane is found with the unassigned filter (`taipir list --unassigned`, `GET /api/tasks?unassigned=true`).
 _Avoid_: Status, state — `lane` is the canonical field name. Column — every lane is rendered, so it is a synonym, not a distinct concept. Hidden lane — removed; a task that should not appear in a column simply has no lane.
 
 **Lane file**:
@@ -40,7 +40,7 @@ _Avoid_: Assuming `order` means workflow progression — it only positions the c
 The short string a board suggests as the first part of a generated task name (`<prefix>-<n>`). Defaults to the board's directory name; overridable in the board's `board.md`. A suggestion only — task names are never validated against it, and a task created on no board gets no suggestion.
 
 **User**:
-An entity a task can be assigned to — a human or an AI agent, distinguished by its `kind` field (`human` | `agent`). Stored the same way as **Task**: a Markdown file (fixed name `user.md`) with YAML frontmatter as source of truth, one per `<users_dir>/<name>/` directory. `users_dir` is a top-level `taipir.toml` field (default `users`), sibling to `tasks_dir` rather than nested inside it, since users are global to the project — not scoped to a board the way tasks are. Frontmatter is deliberately minimal: `name`, `kind`, `description`, `created-at`, `created-by`. See docs/adr/0018-user-schema-and-layout.md.
+An entity a task can be assigned to — a human or an AI agent, distinguished by its `kind` field (`human` | `agent`). Stored the same way as **Task**: a Markdown file (fixed name `user.md`) with YAML frontmatter as source of truth, one per `<users_dir>/<name>/` directory. `users_dir` is a top-level `taipir.toml` field (default `users`), sibling to `tasks_dir` rather than nested inside it, since users are global to the project and belong to no board. Frontmatter is deliberately minimal: `name`, `kind`, `description`, `created-at`, `created-by`. See docs/adr/0018-user-schema-and-layout.md.
 _Avoid_: Assignee — a User is the entity; "assignee" describes its relationship to a Task, not the entity itself.
 
 **Agent** (a kind of User):
@@ -52,7 +52,7 @@ The relationship expressed by a Task's `assigned-to` field holding a **User**'s 
 _Avoid_: Treating a missing match as invalid — an unmatched `assigned-to` is a warning, not an error, exactly like an unmatched `parent`/`depends-on`/`related` today.
 
 **Lane workflow**:
-The prose body of a **Lane file**: how that lane is meant to be used — entry/exit conditions, what a task's tags imply, when and how a task moves to another lane. Read-only through taipir (`GET /api/lanes/{name}/workflow`, `taipir lane workflow`) and may be empty. See docs/adr/0026-lane-workflow-docs.md.
+The prose body of a **Lane file**: how that lane is meant to be used — entry/exit conditions, what a task's tags imply, when and how a task moves to another lane. Read-only through taipir (`GET /api/lanes/{name}/workflow?board=<board>`, `taipir lane workflow <lane> --board <board>`); the board is required in both, since a lane belongs to one board. May be empty, which is distinct from the lane not existing (a 404, or a CLI error). See docs/adr/0026-lane-workflow-docs.md, docs/adr/0028-filesystem-defined-boards-and-lanes.md.
 _Avoid_: Lane skill — reads as a per-lane instance of **Execution skill**, which it isn't; a Lane workflow is inert content, the Execution skill is the one thing that reads it. Using it to mean the whole file — that is the **Lane file**.
 
 **Agent runtime**:
@@ -60,7 +60,7 @@ The external coding-agent tool or environment (Claude Code, Codex, OpenCode, etc
 _Avoid_: Harness — synonym, not a distinct concept; use agent runtime for consistency with docs/adr/0026 and docs/adr/0027.
 
 **Execution skill**:
-The single, project-wide skill taipir ships that tells an agent how to act on a task: fetch the task's **Lane workflow** and follow it. Its canonical copy lives at a taipir-owned `.taipir/skill/SKILL.md`, scaffolded by `taipir init`, and is shaped like a Claude Code skill purely for portability — not because taipir assumes Claude Code is the **Agent runtime**. Projected to a runtime via **Skill install**. See docs/adr/0026-lane-workflow-docs.md.
+The single, project-wide skill taipir ships that tells an agent how to act on a task: fetch the task's **Lane workflow** — the workflow of the task's lane on the task's board — and follow it. Its canonical copy lives at a taipir-owned `.taipir/skill/SKILL.md`, scaffolded by `taipir init`, and is shaped like a Claude Code skill purely for portability — not because taipir assumes Claude Code is the **Agent runtime**. Projected to a runtime via **Skill install**. See docs/adr/0026-lane-workflow-docs.md.
 _Avoid_: Bootstrap skill — describes it by when it runs, not what it does. Agent skills (an Agent's own `skills/` directory, docs/adr/0018) — those are an individual agent's personal capabilities; the Execution skill is taipir's own, one per project, specifically about following Lane workflow.
 
 **Skill install**:
