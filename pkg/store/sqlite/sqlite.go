@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 
+	"srmullen/taipir/pkg/store"
 	"srmullen/taipir/pkg/store/sqlite/db"
 	"srmullen/taipir/pkg/task"
 	"srmullen/taipir/pkg/user"
@@ -352,7 +353,7 @@ func (s *SQLiteStore) Blockers(taskName string) ([]*task.Task, error) {
 	return result, nil
 }
 
-func (s *SQLiteStore) Unblocked(completedLanes []string) ([]*task.Task, error) {
+func (s *SQLiteStore) Unblocked(completed []store.BoardLane) ([]*task.Task, error) {
 	ctx := context.Background()
 
 	allTasks, err := s.queries.ListTasks(ctx)
@@ -360,29 +361,25 @@ func (s *SQLiteStore) Unblocked(completedLanes []string) ([]*task.Task, error) {
 		return nil, err
 	}
 
-	// Build a map of task name -> lane for quick lookup
-	laneByName := make(map[string]string)
-	for _, t := range allTasks {
-		laneByName[t.Name] = nullStr(t.Lane)
+	completedSet := make(map[store.BoardLane]bool, len(completed))
+	for _, bl := range completed {
+		completedSet[bl] = true
 	}
 
-	completedSet := make(map[string]bool)
-	for _, l := range completedLanes {
-		completedSet[l] = true
+	// Which tasks sit in a completed lane of their own board. A task with
+	// no board or no lane is never complete, and a dependency naming no
+	// task is absent from the map, so not complete either.
+	isComplete := make(map[string]bool)
+	for _, t := range allTasks {
+		bl := store.BoardLane{Board: nullStr(t.Board), Lane: nullStr(t.Lane)}
+		isComplete[t.Name] = bl.Board != "" && bl.Lane != "" && completedSet[bl]
 	}
 
 	var result []*task.Task
 	for _, t := range allTasks {
-		deps := splitCSV(nullStr(t.DependsOn))
-		if len(deps) == 0 {
-			result = append(result, fromRow(t))
-			continue
-		}
-
 		allDone := true
-		for _, dep := range deps {
-			lane, exists := laneByName[dep]
-			if !exists || !completedSet[lane] {
+		for _, dep := range splitCSV(nullStr(t.DependsOn)) {
+			if !isComplete[dep] {
 				allDone = false
 				break
 			}
