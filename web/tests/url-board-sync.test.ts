@@ -62,11 +62,11 @@ test.describe('with multiple boards', () => {
     await expect(page.locator('.board-filter')).toHaveValue('proja')
   })
 
-  test('refreshing on /all/list stays on the All boards list', async ({ page }) => {
-    await page.goto('/all/list')
-    await expect(page.locator('.board-filter')).toHaveValue('__all__')
+  test('refreshing on /list stays on the All tasks list', async ({ page }) => {
+    await page.goto('/list')
+    await expect(page.locator('.board-filter option:checked')).toHaveText('All tasks')
     await page.reload()
-    await expect(page.locator('.board-filter')).toHaveValue('__all__')
+    await expect(page.locator('.board-filter option:checked')).toHaveText('All tasks')
   })
 
   test('changing the board via List view\'s filter navigates to that board\'s list route', async ({ page }) => {
@@ -78,10 +78,11 @@ test.describe('with multiple boards', () => {
     await expect(page).toHaveURL(/\/b\/proja\/list$/)
   })
 
-  test('selecting "All boards" in List view\'s filter navigates to /all/list', async ({ page }) => {
-    await page.goto('/list')
-    await page.locator('.board-filter').selectOption('__all__')
-    await expect(page).toHaveURL(/\/all\/list$/)
+  test('selecting "All tasks" in List view\'s filter navigates to /list', async ({ page }) => {
+    await page.goto('/b/proja/list')
+    await page.locator('.board-filter').selectOption({ label: 'All tasks' })
+    await expect(page).toHaveURL(/\/list$/)
+    await expect(page).not.toHaveURL(/\/b\//)
   })
 
   test('the board switcher stays visible and usable on a task detail page', async ({ page }) => {

@@ -22,8 +22,8 @@ export async function listTasks(filters?: TaskListFilters): Promise<Task[]> {
   const params = new URLSearchParams()
   if (filters) {
     for (const [key, value] of Object.entries(filters)) {
-      if (value !== undefined) {
-        params.set(key, value)
+      if (value !== undefined && value !== false) {
+        params.set(key, String(value))
       }
     }
   }

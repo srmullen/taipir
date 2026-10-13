@@ -125,6 +125,12 @@ export async function setupApiMocks(page: Page, opts: MockOptions = {}) {
         // filter (every task); a named board scopes results to it.
         const boardParam = url.searchParams.get('board')
         if (boardParam) filtered = filtered.filter(t => t.board === boardParam)
+        // Mirrors the backend's unassigned filter: a task is on a column
+        // only when its board has a lane of its lane's name.
+        if (url.searchParams.get('unassigned') === 'true') {
+          filtered = filtered.filter(t =>
+            !boards.some(b => b.name === t.board && b.lanes.some(l => l.name === t.lane)))
+        }
         return route.fulfill({
           status: 200,
           contentType: 'application/json',
