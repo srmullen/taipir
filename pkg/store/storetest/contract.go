@@ -208,34 +208,86 @@ func ContractTests(t *testing.T, newStore func(t *testing.T) store.Store) {
 		}
 	})
 
-	t.Run("Unblocked", func(t *testing.T) {
+	t.Run("Unblocked judges each dependency by its own board's completed lanes", func(t *testing.T) {
 		s := newStore(t)
 		defer s.Close()
 
 		tasks := []*task.Task{
-			{Name: "dep-done", Lane: "done", FilePath: "dd.md"},
-			{Name: "free", Lane: "backlog", FilePath: "f.md"},
-			{Name: "blocked-by-done", Lane: "todo", DependsOn: "dep-done", FilePath: "bd.md"},
-			{Name: "still-blocked", Lane: "todo", DependsOn: "free", FilePath: "sb.md"},
+			// Dependencies. "shipped" is completed on board a only, "done" on
+			// board b only.
+			{Name: "dep-a-shipped", Board: "a", Lane: "shipped", FilePath: "d1.md"},
+			{Name: "dep-b-done", Board: "b", Lane: "done", FilePath: "d2.md"},
+			{Name: "dep-b-shipped", Board: "b", Lane: "shipped", FilePath: "d3.md"},
+			{Name: "dep-a-todo", Board: "a", Lane: "todo", FilePath: "d4.md"},
+			{Name: "dep-no-board", Lane: "shipped", FilePath: "d5.md"},
+			{Name: "dep-no-lane", Board: "a", FilePath: "d6.md"},
+			{Name: "dep-unknown-lane", Board: "a", Lane: "nowhere", FilePath: "d7.md"},
+
+			// Dependents.
+			{Name: "on-a-shipped", DependsOn: "dep-a-shipped", FilePath: "t1.md"},
+			{Name: "on-both-boards", DependsOn: "dep-a-shipped, dep-b-done", FilePath: "t2.md"},
+			{Name: "on-b-shipped", DependsOn: "dep-b-shipped", FilePath: "t3.md"},
+			{Name: "on-a-todo", DependsOn: "dep-a-todo", FilePath: "t4.md"},
+			{Name: "on-no-board", DependsOn: "dep-no-board", FilePath: "t5.md"},
+			{Name: "on-no-lane", DependsOn: "dep-no-lane", FilePath: "t6.md"},
+			{Name: "on-unknown-lane", DependsOn: "dep-unknown-lane", FilePath: "t7.md"},
+			{Name: "on-missing-task", DependsOn: "no-such-task", FilePath: "t8.md"},
+			{Name: "on-one-incomplete", DependsOn: "dep-a-shipped, dep-a-todo", FilePath: "t9.md"},
 		}
 		if err := s.Build(tasks); err != nil {
 			t.Fatalf("Build: %v", err)
 		}
 
-		unblocked, err := s.Unblocked([]string{"done"})
+		unblocked, err := s.Unblocked([]store.BoardLane{
+			{Board: "a", Lane: "shipped"},
+			{Board: "b", Lane: "done"},
+		})
 		if err != nil {
 			t.Fatalf("Unblocked: %v", err)
 		}
 
-		names := make(map[string]bool)
+		got := make(map[string]bool)
 		for _, tk := range unblocked {
-			names[tk.Name] = true
+			got[tk.Name] = true
 		}
-		if len(unblocked) != 3 {
-			t.Errorf("Unblocked = %d tasks %v, want 3", len(unblocked), names)
+		want := map[string]bool{
+			// Tasks with no dependencies are never blocked.
+			"dep-a-shipped": true, "dep-b-done": true, "dep-b-shipped": true,
+			"dep-a-todo": true, "dep-no-board": true, "dep-no-lane": true,
+			"dep-unknown-lane": true,
+			// Tasks whose every dependency sits in a completed lane of its own board.
+			"on-a-shipped": true, "on-both-boards": true,
 		}
-		if names["still-blocked"] {
-			t.Error("still-blocked should not be unblocked")
+		for name := range want {
+			if !got[name] {
+				t.Errorf("%s should be unblocked", name)
+			}
+		}
+		for name := range got {
+			if !want[name] {
+				t.Errorf("%s should not be unblocked", name)
+			}
+		}
+	})
+
+	t.Run("Unblocked with no completed lanes returns only tasks without dependencies", func(t *testing.T) {
+		s := newStore(t)
+		defer s.Close()
+
+		tasks := []*task.Task{
+			{Name: "dep", Board: "a", Lane: "done", FilePath: "d.md"},
+			{Name: "dependent", DependsOn: "dep", FilePath: "t.md"},
+		}
+		if err := s.Build(tasks); err != nil {
+			t.Fatalf("Build: %v", err)
+		}
+
+		unblocked, err := s.Unblocked(nil)
+		if err != nil {
+			t.Fatalf("Unblocked: %v", err)
+		}
+		if len(unblocked) != 1 || unblocked[0].Name != "dep" {
+			t.Errorf("Unblocked(nil) = %v, want only dep", unblocked)
 		}
 	})
 
