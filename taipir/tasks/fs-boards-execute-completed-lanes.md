@@ -1,7 +1,7 @@
 ---
 name: fs-boards-execute-completed-lanes
 description: execute uses completed lanes
-lane: backlog
+lane: todo
 tags: ready-for-agent
 created-at: "2026-10-13"
 created-by: seanmullen

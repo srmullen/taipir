@@ -1,7 +1,7 @@
 ---
 name: fs-boards-init-scaffold
 description: taipir init scaffolds a board
-lane: backlog
+lane: todo
 tags: ready-for-agent
 created-at: "2026-10-13"
 created-by: seanmullen

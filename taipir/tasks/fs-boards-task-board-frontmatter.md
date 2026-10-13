@@ -1,7 +1,7 @@
 ---
 name: fs-boards-task-board-frontmatter
 description: Tasks name their board in frontmatter; board and lane are optional
-lane: backlog
+lane: todo
 tags: ready-for-agent
 created-at: "2026-10-13"
 created-by: seanmullen

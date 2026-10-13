@@ -1,7 +1,7 @@
 ---
 name: fs-boards-from-boards-dir
 description: Boards and lanes come from boards_dir (CLI and API)
-lane: backlog
+lane: todo
 tags: ready-for-agent
 created-at: "2026-10-13"
 created-by: seanmullen

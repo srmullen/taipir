@@ -1,7 +1,7 @@
 ---
 name: fs-boards-module
 description: Boards module reads boards and lanes from a directory
-lane: backlog
+lane: todo
 tags: ready-for-agent
 created-at: "2026-10-13"
 created-by: seanmullen
