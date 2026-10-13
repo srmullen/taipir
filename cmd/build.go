@@ -67,7 +67,7 @@ func newBuildCmd() *cobra.Command {
 // returns an error if validation fails, in which case the database must not
 // be written.
 func parseAndValidateTasks(cmd *cobra.Command, cfg *config.Config, users []*user.User) ([]*task.Task, error) {
-	tasks, err := task.ParseDir(cfg.TasksDir, cfg.BoardDirs())
+	tasks, err := task.ParseDir(cfg.TasksDir)
 	if err != nil {
 		return nil, fmt.Errorf("parsing tasks: %w", err)
 	}
@@ -81,7 +81,7 @@ func parseAndValidateTasks(cmd *cobra.Command, cfg *config.Config, users []*user
 
 	hasErrors := false
 	for _, t := range tasks {
-		errs, warnings := t.ValidateWithLanes(cfg.LanesForBoard(t.Board))
+		errs, warnings := t.ValidateWithWarnings()
 		for _, w := range warnings {
 			fmt.Fprintf(cmd.ErrOrStderr(), "warning: %s\n", w)
 		}

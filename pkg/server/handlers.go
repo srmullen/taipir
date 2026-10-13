@@ -103,9 +103,6 @@ func (s *Server) handleGetTask(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "failed to read task file")
 		return
 	}
-	// Board is derived from file location, not part of frontmatter, so
-	// ParseFile never populates it (see ADR-0001); carry it over from the DB.
-	full.Board = t.Board
 
 	writeJSON(w, http.StatusOK, taskToResponse(full))
 }
@@ -121,22 +118,10 @@ func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, `"name" is required`)
 		return
 	}
-	if strings.TrimSpace(req.Lane) == "" {
-		writeError(w, http.StatusBadRequest, `"lane" is required`)
-		return
-	}
 
-	bc, ok := s.config().ResolveBoard(req.Board)
-	if !ok {
-		writeError(w, http.StatusBadRequest, fmt.Sprintf("board %q is not configured", req.Board))
-		return
-	}
-	targetDir := bc.Dir
-
-	if !laneValid(req.Lane, bc.Lanes.Names()) {
-		writeError(w, http.StatusBadRequest, fmt.Sprintf("lane %q is not configured", req.Lane))
-		return
-	}
+	// board and lane are ordinary optional fields: neither is validated, and
+	// the task is always written to tasks_dir whatever its board (ADR-0028).
+	targetDir := s.config().TasksDir
 
 	createdAt := req.CreatedAt
 	if createdAt == "" {
@@ -193,10 +178,6 @@ func (s *Server) handleUpdateTask(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "name in body does not match URL")
 		return
 	}
-	if strings.TrimSpace(req.Lane) == "" {
-		writeError(w, http.StatusBadRequest, `"lane" is required`)
-		return
-	}
 
 	existing, err := s.store.QueryByName(name)
 	if err != nil {
@@ -208,16 +189,11 @@ func (s *Server) handleUpdateTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if !laneValid(req.Lane, s.config().LanesForBoard(existing.Board)) {
-		writeError(w, http.StatusBadRequest, fmt.Sprintf("lane %q is not configured", req.Lane))
-		return
-	}
-
 	t := &task.Task{
 		Name:        req.Name,
 		Description: req.Description,
 		Lane:        req.Lane,
-		Board:       existing.Board,
+		Board:       req.Board,
 		Status:      req.Status,
 		Tags:        req.Tags,
 		CreatedAt:   req.CreatedAt,
@@ -260,9 +236,6 @@ func (s *Server) handlePatchTask(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "failed to read task file")
 		return
 	}
-	// Board is derived from file location, not part of frontmatter, so
-	// ParseFile never populates it (see ADR-0001); carry it over from the DB.
-	full.Board = existing.Board
 
 	var patch PatchRequest
 	if err := json.NewDecoder(r.Body).Decode(&patch); err != nil {
@@ -271,11 +244,6 @@ func (s *Server) handlePatchTask(w http.ResponseWriter, r *http.Request) {
 	}
 
 	applyPatch(full, patch)
-
-	if patch.Lane != nil && !laneValid(full.Lane, s.config().LanesForBoard(full.Board)) {
-		writeError(w, http.StatusBadRequest, fmt.Sprintf("lane %q is not configured", full.Lane))
-		return
-	}
 
 	if err := writepath.Update(full, s.store); err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())

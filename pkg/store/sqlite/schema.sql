@@ -1,7 +1,7 @@
 CREATE TABLE IF NOT EXISTS tasks (
     name        TEXT PRIMARY KEY,
-    lane        TEXT NOT NULL,
-    board       TEXT NOT NULL DEFAULT '',
+    lane        TEXT,
+    board       TEXT,
     description TEXT,
     status      TEXT,
     tags        TEXT,

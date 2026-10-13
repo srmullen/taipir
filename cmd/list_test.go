@@ -186,8 +186,8 @@ func TestListCmd_LaneAndBoardPrecedence(t *testing.T) {
 [boards.proja]
 lanes = ["triage", "done"]
 `, map[string]string{
-		"default-a.md":     "---\nname: default-a\nlane: triage\n---\n",
-		"proja/proja-1.md": "---\nname: proja-1\nlane: triage\n---\n",
+		"default-a.md": "---\nname: default-a\nlane: triage\n---\n",
+		"proja-1.md":   "---\nname: proja-1\nboard: proja\nlane: triage\n---\n",
 	})
 
 	stdout, stderr, err := executeCommand([]string{
@@ -248,8 +248,8 @@ func TestListCmd_BoardFilter(t *testing.T) {
 [boards.proja]
 lanes = ["triage", "done"]
 `, map[string]string{
-		"default-a.md":     "---\nname: default-a\nlane: backlog\n---\n",
-		"proja/proja-1.md": "---\nname: proja-1\nlane: triage\n---\n",
+		"default-a.md": "---\nname: default-a\nlane: backlog\n---\n",
+		"proja-1.md":   "---\nname: proja-1\nboard: proja\nlane: triage\n---\n",
 	})
 
 	stdout, stderr, err := executeCommand([]string{"list", "--db-path", dbPath, "--board", "proja"})
@@ -269,8 +269,8 @@ func TestListCmd_NoBoardFilterCombinesAllBoards(t *testing.T) {
 [boards.proja]
 lanes = ["triage", "done"]
 `, map[string]string{
-		"default-a.md":     "---\nname: default-a\nlane: backlog\n---\n",
-		"proja/proja-1.md": "---\nname: proja-1\nlane: triage\n---\n",
+		"default-a.md": "---\nname: default-a\nlane: backlog\n---\n",
+		"proja-1.md":   "---\nname: proja-1\nboard: proja\nlane: triage\n---\n",
 	})
 
 	stdout, stderr, err := executeCommand([]string{"list", "--db-path", dbPath})

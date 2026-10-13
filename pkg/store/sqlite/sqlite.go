@@ -22,8 +22,8 @@ import (
 const schema = `
 CREATE TABLE IF NOT EXISTS tasks (
     name        TEXT PRIMARY KEY,
-    lane        TEXT NOT NULL,
-    board       TEXT NOT NULL DEFAULT '',
+    lane        TEXT,
+    board       TEXT,
     description TEXT,
     status      TEXT,
     tags        TEXT,
@@ -298,7 +298,7 @@ func (s *SQLiteStore) QueryByName(name string) (*task.Task, error) {
 }
 
 func (s *SQLiteStore) QueryByLane(lane string) ([]*task.Task, error) {
-	rows, err := s.queries.ListTasksByLane(context.Background(), lane)
+	rows, err := s.queries.ListTasksByLane(context.Background(), toText(lane))
 	if err != nil {
 		return nil, err
 	}
@@ -306,7 +306,7 @@ func (s *SQLiteStore) QueryByLane(lane string) ([]*task.Task, error) {
 }
 
 func (s *SQLiteStore) QueryByBoard(board string) ([]*task.Task, error) {
-	rows, err := s.queries.ListTasksByBoard(context.Background(), board)
+	rows, err := s.queries.ListTasksByBoard(context.Background(), toText(board))
 	if err != nil {
 		return nil, err
 	}
@@ -363,7 +363,7 @@ func (s *SQLiteStore) Unblocked(completedLanes []string) ([]*task.Task, error) {
 	// Build a map of task name -> lane for quick lookup
 	laneByName := make(map[string]string)
 	for _, t := range allTasks {
-		laneByName[t.Name] = t.Lane
+		laneByName[t.Name] = nullStr(t.Lane)
 	}
 
 	completedSet := make(map[string]bool)
@@ -483,8 +483,8 @@ func (s *SQLiteUserStore) Delete(name string) error {
 func toUpsertParams(t *task.Task) db.UpsertTaskParams {
 	return db.UpsertTaskParams{
 		Name:        t.Name,
-		Lane:        t.Lane,
-		Board:       t.Board,
+		Lane:        toText(t.Lane),
+		Board:       toText(t.Board),
 		Description: toNullString(t.Description),
 		Status:      toNullString(t.Status),
 		Tags:        toNullString(t.Tags),
@@ -506,8 +506,8 @@ func toUpsertParams(t *task.Task) db.UpsertTaskParams {
 func fromRow(row db.Task) *task.Task {
 	return &task.Task{
 		Name:        row.Name,
-		Lane:        row.Lane,
-		Board:       row.Board,
+		Lane:        nullStr(row.Lane),
+		Board:       nullStr(row.Board),
 		Description: nullStr(row.Description),
 		Status:      nullStr(row.Status),
 		Tags:        nullStr(row.Tags),
@@ -576,6 +576,14 @@ func toNullString(s string) sql.NullString {
 	if s == "" {
 		return sql.NullString{}
 	}
+	return sql.NullString{String: s, Valid: true}
+}
+
+// toText stores s as-is, the empty string included. board and lane use it
+// rather than toNullString: both are unconstrained text columns, and keeping
+// "unset" as an empty string rather than NULL lets the equality filters (QueryByBoard,
+// QueryByLane) match unset values the same way they match any other.
+func toText(s string) sql.NullString {
 	return sql.NullString{String: s, Valid: true}
 }
 

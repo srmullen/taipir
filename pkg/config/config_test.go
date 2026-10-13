@@ -376,32 +376,6 @@ func TestResolve_BoardDirs(t *testing.T) {
 	}
 }
 
-func TestBoardForFile(t *testing.T) {
-	root := t.TempDir()
-	cfg := &Config{
-		TasksDir: filepath.Join(root, "tasks"),
-		Boards: map[string]BoardConfig{
-			"proja": {Dir: filepath.Join(root, "tasks", "proja"), Lanes: namedLanes("triage")},
-		},
-	}
-
-	board, err := cfg.BoardForFile(filepath.Join(root, "tasks", "proja", "proja-1.md"))
-	if err != nil {
-		t.Fatalf("BoardForFile: %v", err)
-	}
-	if board != "proja" {
-		t.Errorf("board = %q, want %q", board, "proja")
-	}
-
-	board, err = cfg.BoardForFile(filepath.Join(root, "tasks", "top-level.md"))
-	if err != nil {
-		t.Fatalf("BoardForFile: %v", err)
-	}
-	if board != "" {
-		t.Errorf("board = %q, want empty (default board)", board)
-	}
-}
-
 func TestLanesForBoard(t *testing.T) {
 	cfg := &Config{
 		Lanes: namedLanes("backlog", "todo", "done"),
