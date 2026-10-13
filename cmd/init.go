@@ -57,6 +57,10 @@ func newInitCmd() *cobra.Command {
 				dbPath = config.DefaultDBPath
 			}
 			force, _ := cmd.Flags().GetBool("force")
+			board, _ := cmd.Flags().GetString("board")
+			if !validInitBoardName(board) {
+				return fmt.Errorf("invalid --board %q: a board name is a single directory name", board)
+			}
 
 			configPath := filepath.Join(root, "taipir.toml")
 			if _, err := os.Stat(configPath); err == nil && !force {
@@ -85,6 +89,10 @@ func newInitCmd() *cobra.Command {
 			}
 			if err := os.MkdirAll(cfg.UsersDir, 0755); err != nil {
 				return fmt.Errorf("creating users directory: %w", err)
+			}
+
+			if err := scaffoldBoard(root, cfg, board); err != nil {
+				return err
 			}
 
 			skillPath := canonicalSkillPath(root)
@@ -122,6 +130,7 @@ func newInitCmd() *cobra.Command {
 	}
 
 	cmd.Flags().Bool("force", false, "overwrite an existing taipir.toml")
+	cmd.Flags().String("board", initBoardDefault, "name of the board to scaffold, with a starter todo lane and a seed task")
 	return cmd
 }
 

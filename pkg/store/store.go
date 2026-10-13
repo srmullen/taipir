@@ -2,6 +2,13 @@ package store
 
 import "srmullen/taipir/pkg/task"
 
+// BoardLane names one lane of one board. A lane belongs to a single board,
+// so a lane name means nothing without the board it is on.
+type BoardLane struct {
+	Board string
+	Lane  string
+}
+
 // Store defines the contract for task persistence backends.
 type Store interface {
 	// Close releases any resources held by the store.
@@ -33,8 +40,12 @@ type Store interface {
 	Blockers(taskName string) ([]*task.Task, error)
 
 	// Unblocked returns tasks with no dependencies or whose dependencies
-	// are all in one of the completed lanes.
-	Unblocked(completedLanes []string) ([]*task.Task, error)
+	// are all complete. A dependency is complete when its own board and
+	// lane are one of the completed pairs; one with no board, no lane, a
+	// pair not listed, or no task behind its name is not. The caller reads
+	// the pairs from the boards module, so the store stays unaware of the
+	// filesystem.
+	Unblocked(completed []BoardLane) ([]*task.Task, error)
 
 	// Delete removes a task by name. Returns nil if the task did not exist.
 	Delete(name string) error

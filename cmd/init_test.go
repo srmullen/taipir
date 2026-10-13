@@ -287,3 +287,66 @@ func TestInitCmd_SkillFileNotGitignored(t *testing.T) {
 		t.Error("expected .taipir/index.db to still be gitignored")
 	}
 }
+
+// TestInitCmd_ScaffoldsBoard: a fresh project has one board, "main", with a
+// single todo lane whose Lane workflow teaches how to add lanes, and a seed
+// task on that board and lane asking for the project's lanes to be defined.
+func TestInitCmd_ScaffoldsBoard(t *testing.T) {
+	dir := chdirTemp(t)
+
+	if _, stderr, err := executeCommand([]string{"init"}); err != nil {
+		t.Fatalf("unexpected error: %v\nstderr: %s", err, stderr)
+	}
+
+	entries, err := os.ReadDir(filepath.Join(dir, "boards"))
+	if err != nil {
+		t.Fatalf("reading boards dir: %v", err)
+	}
+	if len(entries) != 1 || entries[0].Name() != "main" || !entries[0].IsDir() {
+		t.Fatalf("expected exactly one board directory, main, got %v", entries)
+	}
+	laneFiles, err := os.ReadDir(filepath.Join(dir, "boards", "main"))
+	if err != nil {
+		t.Fatalf("reading board dir: %v", err)
+	}
+	if len(laneFiles) != 1 || laneFiles[0].Name() != "todo.md" {
+		t.Fatalf("expected a single todo.md Lane file, got %v", laneFiles)
+	}
+
+	workflow, stderr, err := executeCommand([]string{"lane", "workflow", "todo", "--board", "main"})
+	if err != nil {
+		t.Fatalf("lane workflow failed: %v\nstderr: %s", err, stderr)
+	}
+	for _, want := range []string{
+		"boards/main/",   // lanes are files in the board directory
+		"<lane>.md",      // flat Lane file form
+		"<lane>/lane.md", // directory Lane file form
+		"order:",
+		"completed:",
+	} {
+		if !strings.Contains(workflow, want) {
+			t.Errorf("expected todo Lane workflow to mention %q:\n%s", want, workflow)
+		}
+	}
+
+	// build on the fresh project succeeds and list shows the seed task in
+	// the scaffolded board and lane.
+	if _, stderr, err := executeCommand([]string{"build"}); err != nil {
+		t.Fatalf("build failed in a freshly initialized project: %v\nstderr: %s", err, stderr)
+	}
+	list, stderr, err := executeCommand([]string{"list", "--board", "main", "--lane", "todo"})
+	if err != nil {
+		t.Fatalf("list failed: %v\nstderr: %s", err, stderr)
+	}
+	if !strings.Contains(list, "main-1") {
+		t.Errorf("expected seed task main-1 in list output:\n%s", list)
+	}
+
+	seed, stderr, err := executeCommand([]string{"show", "main-1"})
+	if err != nil {
+		t.Fatalf("show failed: %v\nstderr: %s", err, stderr)
+	}
+	if !strings.Contains(strings.ToLower(seed), "lanes") || !strings.Contains(seed, "workflow") {
+		t.Errorf("expected the seed task to ask for lanes and their workflows to be defined:\n%s", seed)
+	}
+}
