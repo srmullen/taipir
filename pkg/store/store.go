@@ -47,6 +47,12 @@ type Store interface {
 	// filesystem.
 	Unblocked(completed []BoardLane) ([]*task.Task, error)
 
+	// Unassigned returns the tasks that are on no column: those with no
+	// board, no lane, or a board and lane that are not one of the existing
+	// pairs. The caller reads the pairs from the boards module, so the
+	// store stays unaware of the filesystem.
+	Unassigned(existing []BoardLane) ([]*task.Task, error)
+
 	// Delete removes a task by name. Returns nil if the task did not exist.
 	Delete(name string) error
 }

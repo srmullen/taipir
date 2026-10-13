@@ -8,10 +8,12 @@ import (
 	"os"
 	osuser "os/user"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
 	"srmullen/taipir/pkg/boards"
+	"srmullen/taipir/pkg/store"
 	"srmullen/taipir/pkg/task"
 	"srmullen/taipir/pkg/user"
 	"srmullen/taipir/pkg/writepath"
@@ -46,9 +48,20 @@ func (s *Server) handleListTasks(w http.ResponseWriter, r *http.Request) {
 	lane := q.Get("lane")
 	boardFilter := q.Get("board")
 
+	unassigned, _ := strconv.ParseBool(q.Get("unassigned"))
+
 	var tasks []*task.Task
 	var err error
 	switch {
+	case unassigned:
+		// The lanes that exist are read from disk on each request, so a
+		// Lane file removed or restored changes the result without a
+		// restart or a rebuild (ADR-0028).
+		var existing []store.BoardLane
+		existing, err = s.existingLanes()
+		if err == nil {
+			tasks, err = s.store.Unassigned(existing)
+		}
 	case lane != "":
 		tasks, err = s.store.QueryByLane(lane)
 	case boardFilter != "":
@@ -61,10 +74,10 @@ func (s *Server) handleListTasks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// When ?lane= is set the switch above queries by lane, and the board
-	// filter (if any) is applied here instead. An empty board means no board
-	// filter: a task with no board is on no board, so there is nothing for
-	// an empty value to select.
+	// The switch above pushes down one of unassigned, lane or board; the
+	// rest are applied here. An empty board means no board filter: a task
+	// with no board is on no board, so there is nothing for an empty value
+	// to select.
 	f := task.Filter{
 		Status:     q.Get("status"),
 		AssignedTo: q.Get("assigned"),
@@ -72,6 +85,7 @@ func (s *Server) handleListTasks(w http.ResponseWriter, r *http.Request) {
 		Priority:   q.Get("priority"),
 		Parent:     q.Get("parent"),
 		Board:      boardFilter,
+		Lane:       lane,
 	}
 	tasks = f.Apply(tasks)
 
@@ -83,6 +97,22 @@ func (s *Server) handleListTasks(w http.ResponseWriter, r *http.Request) {
 		responses = []TaskResponse{}
 	}
 	writeJSON(w, http.StatusOK, map[string][]TaskResponse{"tasks": responses})
+}
+
+// existingLanes returns every lane of every board in boards_dir. A task is
+// on a column when its own board and lane are one of them.
+func (s *Server) existingLanes() ([]store.BoardLane, error) {
+	all, err := boards.List(s.config().BoardsDir)
+	if err != nil {
+		return nil, err
+	}
+	var existing []store.BoardLane
+	for _, b := range all {
+		for _, l := range b.Lanes {
+			existing = append(existing, store.BoardLane{Board: b.Name, Lane: l.Name})
+		}
+	}
+	return existing, nil
 }
 
 func (s *Server) handleGetTask(w http.ResponseWriter, r *http.Request) {

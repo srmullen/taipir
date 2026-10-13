@@ -392,6 +392,27 @@ func (s *SQLiteStore) Unblocked(completed []store.BoardLane) ([]*task.Task, erro
 	return result, nil
 }
 
+func (s *SQLiteStore) Unassigned(existing []store.BoardLane) ([]*task.Task, error) {
+	allTasks, err := s.queries.ListTasks(context.Background())
+	if err != nil {
+		return nil, err
+	}
+
+	existingSet := make(map[store.BoardLane]bool, len(existing))
+	for _, bl := range existing {
+		existingSet[bl] = true
+	}
+
+	var result []*task.Task
+	for _, t := range allTasks {
+		bl := store.BoardLane{Board: nullStr(t.Board), Lane: nullStr(t.Lane)}
+		if bl.Board == "" || bl.Lane == "" || !existingSet[bl] {
+			result = append(result, fromRow(t))
+		}
+	}
+	return result, nil
+}
+
 func (s *SQLiteStore) Delete(name string) error {
 	_, err := s.conn.ExecContext(context.Background(),
 		"DELETE FROM tasks WHERE name = ?", name)

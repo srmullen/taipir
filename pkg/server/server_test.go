@@ -937,6 +937,101 @@ func TestHandleListTasks_boardlessTaskIsOnNoBoard(t *testing.T) {
 	}
 }
 
+// listedTaskNames GETs path and returns the names of the tasks it lists, in
+// response order.
+func listedTaskNames(t *testing.T, srv *Server, path string) []string {
+	t.Helper()
+	w := do(t, srv, http.MethodGet, path, "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("GET %s status = %d, want 200: %s", path, w.Code, w.Body.String())
+	}
+	var body map[string][]TaskResponse
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+		t.Fatalf("GET %s: %v", path, err)
+	}
+	names := []string{}
+	for _, tk := range body["tasks"] {
+		names = append(names, tk.Name)
+	}
+	return names
+}
+
+func TestHandleListTasks_unassigned(t *testing.T) {
+	srv, dir, _ := newTestServerWithBoard(t)
+	seedTask(t, srv, dir, &task.Task{Name: "placed", Board: "proja", Lane: "triage"})
+	seedTask(t, srv, dir, &task.Task{Name: "bare"})
+	seedTask(t, srv, dir, &task.Task{Name: "no-board", Lane: "triage"})
+	seedTask(t, srv, dir, &task.Task{Name: "no-lane", Board: "proja"})
+	seedTask(t, srv, dir, &task.Task{Name: "unknown-board", Board: "ghost", Lane: "triage"})
+	seedTask(t, srv, dir, &task.Task{Name: "unknown-lane", Board: "proja", Lane: "nowhere"})
+
+	got := listedTaskNames(t, srv, "/api/tasks?unassigned=true")
+	want := []string{"bare", "no-board", "no-lane", "unknown-board", "unknown-lane"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("?unassigned=true = %v, want %v", got, want)
+	}
+
+	// Anything but a true value leaves the filter off.
+	if got := listedTaskNames(t, srv, "/api/tasks?unassigned=false"); len(got) != 6 {
+		t.Errorf("?unassigned=false = %v, want all 6 tasks", got)
+	}
+}
+
+func TestHandleListTasks_unassignedCombinesWithOtherFilters(t *testing.T) {
+	srv, dir, _ := newTestServerWithBoard(t)
+	seedTask(t, srv, dir, &task.Task{Name: "placed", Board: "proja", Lane: "triage"})
+	seedTask(t, srv, dir, &task.Task{Name: "no-board", Lane: "nowhere"})
+	seedTask(t, srv, dir, &task.Task{Name: "no-lane", Board: "proja", Status: "blocked"})
+	seedTask(t, srv, dir, &task.Task{Name: "unknown-lane", Board: "proja", Lane: "nowhere"})
+
+	cases := []struct {
+		query string
+		want  []string
+	}{
+		{"unassigned=true&board=proja", []string{"no-lane", "unknown-lane"}},
+		{"unassigned=true&lane=nowhere", []string{"no-board", "unknown-lane"}},
+		{"unassigned=true&board=proja&lane=nowhere", []string{"unknown-lane"}},
+		{"unassigned=true&status=blocked", []string{"no-lane"}},
+	}
+	for _, c := range cases {
+		if got := listedTaskNames(t, srv, "/api/tasks?"+c.query); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("?%s = %v, want %v", c.query, got, c.want)
+		}
+	}
+}
+
+// Deleting a Lane file orphans its tasks on the next request and restoring
+// it places them again; the task file is never touched.
+func TestHandleListTasks_unassignedFollowsLaneFile(t *testing.T) {
+	srv, dir, boardDir := newTestServerWithBoard(t)
+	seedTask(t, srv, dir, &task.Task{Name: "placed", Board: "proja", Lane: "triage"})
+	before := readTaskFile(t, dir, "placed")
+	lanePath := filepath.Join(boardDir, "triage.md")
+
+	if got := listedTaskNames(t, srv, "/api/tasks?unassigned=true"); len(got) != 0 {
+		t.Fatalf("unassigned with the lane present = %v, want none", got)
+	}
+
+	if err := os.Remove(lanePath); err != nil {
+		t.Fatalf("Remove: %v", err)
+	}
+	if got := listedTaskNames(t, srv, "/api/tasks?unassigned=true"); !reflect.DeepEqual(got, []string{"placed"}) {
+		t.Errorf("unassigned after deleting the Lane file = %v, want [placed]", got)
+	}
+
+	writeBoardFile(t, boardDir, "triage.md", "---\norder: 1\n---\n")
+	if got := listedTaskNames(t, srv, "/api/tasks?unassigned=true"); len(got) != 0 {
+		t.Errorf("unassigned after restoring the Lane file = %v, want none", got)
+	}
+
+	if after := readTaskFile(t, dir, "placed"); after != before {
+		t.Errorf("task file changed:\nbefore:\n%s\nafter:\n%s", before, after)
+	}
+	if got := getTask(t, srv, "placed"); got.Board != "proja" || got.Lane != "triage" {
+		t.Errorf("placed = board %q lane %q, want proja/triage", got.Board, got.Lane)
+	}
+}
+
 func TestHandleCreateTask_withBoard(t *testing.T) {
 	srv, dir, boardDir := newTestServerWithBoard(t)
 

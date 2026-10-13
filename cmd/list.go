@@ -4,6 +4,9 @@ import (
 	"fmt"
 	"text/tabwriter"
 
+	"srmullen/taipir/pkg/boards"
+	"srmullen/taipir/pkg/config"
+	"srmullen/taipir/pkg/store"
 	"srmullen/taipir/pkg/task"
 
 	"github.com/spf13/cobra"
@@ -33,7 +36,15 @@ func newListCmd() *cobra.Command {
 
 			lane, _ := cmd.Flags().GetString("lane")
 			boardFilter, _ := cmd.Flags().GetString("board")
+			unassigned, _ := cmd.Flags().GetBool("unassigned")
 			switch {
+			case unassigned:
+				var existing []store.BoardLane
+				existing, err = existingLanes(cfg)
+				if err != nil {
+					return err
+				}
+				tasks, err = s.Unassigned(existing)
 			case lane != "":
 				tasks, err = s.QueryByLane(lane)
 			case boardFilter != "":
@@ -58,6 +69,7 @@ func newListCmd() *cobra.Command {
 				Priority:   priorityFilter,
 				Parent:     parentFilter,
 				Board:      boardFilter,
+				Lane:       lane,
 			}
 			tasks = f.Apply(tasks)
 
@@ -79,6 +91,23 @@ func newListCmd() *cobra.Command {
 	cmd.Flags().String("tags", "", "filter by tag (CSV-aware, e.g. --tags planning)")
 	cmd.Flags().String("priority", "", "filter by priority (exact match)")
 	cmd.Flags().String("parent", "", "filter by parent task name (exact match)")
-	cmd.Flags().String("board", "", "filter by board (omit to combine all boards)")
+	cmd.Flags().String("board", "", "filter by board (omit to list every task)")
+	cmd.Flags().Bool("unassigned", false, "only tasks on no column: no board, no lane, or a board or lane that does not exist")
 	return cmd
+}
+
+// existingLanes returns every lane of every board in boards_dir. A task is
+// on a column when its own board and lane are one of them.
+func existingLanes(cfg *config.Config) ([]store.BoardLane, error) {
+	all, err := boards.List(cfg.BoardsDir)
+	if err != nil {
+		return nil, fmt.Errorf("reading boards: %w", err)
+	}
+	var existing []store.BoardLane
+	for _, b := range all {
+		for _, l := range b.Lanes {
+			existing = append(existing, store.BoardLane{Board: b.Name, Lane: l.Name})
+		}
+	}
+	return existing, nil
 }

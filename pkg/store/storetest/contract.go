@@ -2,6 +2,7 @@
 package storetest
 
 import (
+	"strings"
 	"testing"
 
 	"srmullen/taipir/pkg/store"
@@ -288,6 +289,67 @@ func ContractTests(t *testing.T, newStore func(t *testing.T) store.Store) {
 		}
 		if len(unblocked) != 1 || unblocked[0].Name != "dep" {
 			t.Errorf("Unblocked(nil) = %v, want only dep", unblocked)
+		}
+	})
+
+	t.Run("Unassigned returns tasks that are on no existing lane", func(t *testing.T) {
+		s := newStore(t)
+		defer s.Close()
+
+		tasks := []*task.Task{
+			{Name: "placed-a-todo", Board: "a", Lane: "todo", FilePath: "p1.md"},
+			{Name: "placed-b-review", Board: "b", Lane: "review", FilePath: "p2.md"},
+			{Name: "no-board-no-lane", FilePath: "u1.md"},
+			{Name: "no-board", Lane: "todo", FilePath: "u2.md"},
+			{Name: "no-lane", Board: "a", FilePath: "u3.md"},
+			{Name: "unknown-board", Board: "ghost", Lane: "todo", FilePath: "u4.md"},
+			{Name: "unknown-lane", Board: "a", Lane: "nowhere", FilePath: "u5.md"},
+			// "review" exists, but on board b only.
+			{Name: "other-boards-lane", Board: "a", Lane: "review", FilePath: "u6.md"},
+		}
+		if err := s.Build(tasks); err != nil {
+			t.Fatalf("Build: %v", err)
+		}
+
+		unassigned, err := s.Unassigned([]store.BoardLane{
+			{Board: "a", Lane: "todo"},
+			{Board: "b", Lane: "review"},
+		})
+		if err != nil {
+			t.Fatalf("Unassigned: %v", err)
+		}
+
+		var got []string
+		for _, tk := range unassigned {
+			got = append(got, tk.Name)
+		}
+		want := []string{
+			"no-board", "no-board-no-lane", "no-lane",
+			"other-boards-lane", "unknown-board", "unknown-lane",
+		}
+		if strings.Join(got, ",") != strings.Join(want, ",") {
+			t.Errorf("Unassigned = %v, want %v", got, want)
+		}
+	})
+
+	t.Run("Unassigned with no existing lanes returns every task", func(t *testing.T) {
+		s := newStore(t)
+		defer s.Close()
+
+		tasks := []*task.Task{
+			{Name: "a-todo", Board: "a", Lane: "todo", FilePath: "a.md"},
+			{Name: "bare", FilePath: "b.md"},
+		}
+		if err := s.Build(tasks); err != nil {
+			t.Fatalf("Build: %v", err)
+		}
+
+		unassigned, err := s.Unassigned(nil)
+		if err != nil {
+			t.Fatalf("Unassigned: %v", err)
+		}
+		if len(unassigned) != 2 {
+			t.Errorf("Unassigned(nil) returned %d tasks, want 2", len(unassigned))
 		}
 	})
 
