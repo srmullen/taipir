@@ -62,6 +62,15 @@ func loadConfig(cmd *cobra.Command) (*config.Config, error) {
 	return cfg, err
 }
 
+// absFrom resolves a path given on the command line against cwd, the
+// directory the command was run from, unless it is already absolute.
+func absFrom(cwd, path string) string {
+	if filepath.IsAbs(path) {
+		return path
+	}
+	return filepath.Join(cwd, path)
+}
+
 // loadConfigResolved is loadConfig plus a configReloader describing where
 // the project was found (its Resolved field is used by 'taipir config' to
 // show the user which project is in effect and whether a pointer was
@@ -77,28 +86,16 @@ func loadConfigResolved(cmd *cobra.Command) (*config.Config, configReloader, err
 
 	reloader := configReloader{resolved: resolved}
 	if dir, _ := cmd.Flags().GetString("tasks-dir"); dir != "" {
-		if !filepath.IsAbs(dir) {
-			dir = filepath.Join(cwd, dir)
-		}
-		reloader.tasksDirOverride = dir
+		reloader.tasksDirOverride = absFrom(cwd, dir)
 	}
 	if dir, _ := cmd.Flags().GetString("boards-dir"); dir != "" {
-		if !filepath.IsAbs(dir) {
-			dir = filepath.Join(cwd, dir)
-		}
-		reloader.boardsDirOverride = dir
+		reloader.boardsDirOverride = absFrom(cwd, dir)
 	}
 	if dir, _ := cmd.Flags().GetString("users-dir"); dir != "" {
-		if !filepath.IsAbs(dir) {
-			dir = filepath.Join(cwd, dir)
-		}
-		reloader.usersDirOverride = dir
+		reloader.usersDirOverride = absFrom(cwd, dir)
 	}
 	if dbPath, _ := cmd.Flags().GetString("db-path"); dbPath != "" {
-		if !filepath.IsAbs(dbPath) {
-			dbPath = filepath.Join(cwd, dbPath)
-		}
-		reloader.dbPathOverride = dbPath
+		reloader.dbPathOverride = absFrom(cwd, dbPath)
 	}
 
 	cfg, err := reloader.Load()

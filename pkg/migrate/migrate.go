@@ -2,7 +2,8 @@
 // lanes declared in taipir.toml, tasks in per-board directories, lane
 // workflows in workflows/<lane>.md side files — to the filesystem-defined
 // layout of docs/adr/0028-filesystem-defined-boards-and-lanes.md. It is the
-// only code that reads the legacy layout.
+// only code that reads the legacy layout; the new boards and Lane files are
+// written through pkg/boards, which owns that layout.
 package migrate
 
 import (
@@ -13,7 +14,7 @@ import (
 	"sort"
 	"strings"
 
-	"gopkg.in/yaml.v3"
+	"srmullen/taipir/pkg/boards"
 )
 
 // ErrNotLegacy means the project's taipir.toml has no legacy `lanes` or
@@ -85,10 +86,11 @@ type oldBoard struct {
 	lanes  []string
 }
 
-// plan is a fully-checked migration: the files to write and the legacy
+// plan is a fully-checked migration: the writes to make and the legacy
 // files they replace.
 type plan struct {
-	writes []fileWrite
+	// writes run in order; each creates one board, Lane or task file.
+	writes []func() error
 	// removes are files whose content has moved into a write.
 	removes []string
 	// rmdirs are directories to remove if the migration emptied them.
@@ -190,19 +192,16 @@ func newPlan(rootDir string, opts Options) (*plan, error) {
 	claimed := map[string]bool{} // directories under tasks_dir that were boards
 	sources := map[string]string{}
 	for _, b := range olds {
-		if !validName(b.name) {
+		if !boards.ValidName(b.name) {
 			return nil, fmt.Errorf("board name %q cannot be a directory name", b.name)
 		}
 		claimed[b.dir] = true
-		newDir := filepath.Join(boardsDir, b.name)
 		res := BoardResult{Name: b.name}
 
 		if b.prefix != b.name {
-			value, err := yaml.Marshal(b.prefix)
-			if err != nil {
-				return nil, err
-			}
-			p.write(filepath.Join(newDir, "board.md"), "---\nprefix: "+strings.TrimSpace(string(value))+"\n---\n")
+			p.writes = append(p.writes, func() error {
+				return boards.WriteBoardFile(boardsDir, b.name, b.prefix, "")
+			})
 		}
 
 		// Lanes, with each one's workflow doc as its body.
@@ -213,27 +212,26 @@ func newPlan(rootDir string, opts Options) (*plan, error) {
 				continue
 			}
 			seen[lane] = true
-			if !validName(lane) || lane == "board" {
+			if !boards.ValidLaneName(lane) {
 				return nil, fmt.Errorf("board %q: lane %q cannot be migrated: a lane is now a file called <lane>.md, and \"board\" is reserved for board.md; rename the lane first", b.name, lane)
 			}
 			res.Lanes++
-			content := fmt.Sprintf("---\norder: %d\n", res.Lanes)
-			if completed[lane] {
-				content += "completed: true\n"
-			}
-			content += "---\n"
+			order := res.Lanes
+			newLane := boards.Lane{Name: lane, Order: &order, Completed: completed[lane]}
 			doc := filepath.Join(workflowsDir, lane+".md")
 			body, err := os.ReadFile(doc)
 			switch {
 			case err == nil:
 				if text := strings.TrimLeft(string(body), "\r\n"); strings.TrimSpace(text) != "" {
-					content += "\n" + text
+					newLane.Workflow = text
 				}
 				p.removes = append(p.removes, doc)
 			case !errors.Is(err, os.ErrNotExist):
 				return nil, fmt.Errorf("reading lane workflow: %w", err)
 			}
-			p.write(filepath.Join(newDir, lane+".md"), content)
+			p.writes = append(p.writes, func() error {
+				return boards.WriteLane(boardsDir, b.name, newLane)
+			})
 		}
 		if len(seen) > 0 {
 			p.rmdirs = append(p.rmdirs, workflowsDir)
@@ -268,7 +266,12 @@ func newPlan(rootDir string, opts Options) (*plan, error) {
 			if err != nil {
 				return nil, fmt.Errorf("%s: %w", src, err)
 			}
-			p.write(dest, updated)
+			p.writes = append(p.writes, func() error {
+				if err := os.MkdirAll(filepath.Dir(dest), 0755); err != nil {
+					return err
+				}
+				return os.WriteFile(dest, []byte(updated), 0644)
+			})
 			if dest != src {
 				p.removes = append(p.removes, src)
 			}
@@ -299,20 +302,13 @@ func newPlan(rootDir string, opts Options) (*plan, error) {
 	return p, nil
 }
 
-func (p *plan) write(path, content string) {
-	p.writes = append(p.writes, fileWrite{path: path, content: content})
-}
-
 func (p *plan) note(format string, args ...any) {
 	p.result.Notes = append(p.result.Notes, fmt.Sprintf(format, args...))
 }
 
 func (p *plan) apply() error {
-	for _, w := range p.writes {
-		if err := os.MkdirAll(filepath.Dir(w.path), 0755); err != nil {
-			return err
-		}
-		if err := os.WriteFile(w.path, []byte(w.content), 0644); err != nil {
+	for _, write := range p.writes {
+		if err := write(); err != nil {
 			return err
 		}
 	}
@@ -371,9 +367,4 @@ func abs(base, path string) string {
 		return filepath.Clean(path)
 	}
 	return filepath.Join(base, path)
-}
-
-// validName reports whether name can be a single directory entry.
-func validName(name string) bool {
-	return name != "" && name != "." && name != ".." && !strings.ContainsAny(name, `/\`+"\x00")
 }

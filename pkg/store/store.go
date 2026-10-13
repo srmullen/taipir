@@ -1,13 +1,9 @@
 package store
 
-import "srmullen/taipir/pkg/task"
-
-// BoardLane names one lane of one board. A lane belongs to a single board,
-// so a lane name means nothing without the board it is on.
-type BoardLane struct {
-	Board string
-	Lane  string
-}
+import (
+	"srmullen/taipir/pkg/boards"
+	"srmullen/taipir/pkg/task"
+)
 
 // Store defines the contract for task persistence backends.
 type Store interface {
@@ -43,15 +39,15 @@ type Store interface {
 	// are all complete. A dependency is complete when its own board and
 	// lane are one of the completed pairs; one with no board, no lane, a
 	// pair not listed, or no task behind its name is not. The caller reads
-	// the pairs from the boards module, so the store stays unaware of the
-	// filesystem.
-	Unblocked(completed []BoardLane) ([]*task.Task, error)
+	// the pairs with boards.CompletedLanes; the store only compares them,
+	// so it stays unaware of the filesystem.
+	Unblocked(completed []boards.LaneRef) ([]*task.Task, error)
 
-	// Unassigned returns the tasks that are on no column: those with no
-	// board, no lane, or a board and lane that are not one of the existing
-	// pairs. The caller reads the pairs from the boards module, so the
-	// store stays unaware of the filesystem.
-	Unassigned(existing []BoardLane) ([]*task.Task, error)
+	// Unassigned returns the tasks that are on no existing lane: those
+	// with no board, no lane, or a board and lane that are not one of the
+	// existing pairs. The caller reads the pairs with boards.ExistingLanes;
+	// the store only compares them, so it stays unaware of the filesystem.
+	Unassigned(existing []boards.LaneRef) ([]*task.Task, error)
 
 	// Delete removes a task by name. Returns nil if the task did not exist.
 	Delete(name string) error

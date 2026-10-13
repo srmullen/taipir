@@ -1,7 +1,10 @@
 // Package boards reads a boards directory: every subdirectory is a Board,
 // and a board's Lanes are defined by its Lane files. It is the only package
-// that knows the directory's layout. It is stateless and reads disk on every
-// call. See docs/adr/0028-filesystem-defined-boards-and-lanes.md.
+// that knows the directory's layout — the paths, the reserved "board" name
+// and the frontmatter format — so it also holds the few helpers that write
+// one (write.go), for `taipir init` and `taipir migrate`. It is stateless
+// and reads disk on every call. See
+// docs/adr/0028-filesystem-defined-boards-and-lanes.md.
 //
 //	<boardsDir>/<board>/board.md        optional: prefix + description
 //	<boardsDir>/<board>/<lane>.md       flat Lane file
@@ -44,6 +47,43 @@ type Lane struct {
 	Workflow string
 }
 
+// LaneRef names one lane of one board. A lane belongs to a single board,
+// so a lane name means nothing without the board it is on.
+type LaneRef struct {
+	Board string
+	Lane  string
+}
+
+// ExistingLanes returns every lane of every board in boardsDir, boards by
+// name and each board's lanes in display order. A task is on an existing
+// lane when its own board and lane are one of them.
+func ExistingLanes(boardsDir string) ([]LaneRef, error) {
+	return laneRefs(boardsDir, func(Lane) bool { return true })
+}
+
+// CompletedLanes returns the ExistingLanes that are marked `completed`. A
+// task is finished when its own board and lane are one of them, which a
+// task with no board, no lane, or a dangling reference never is.
+func CompletedLanes(boardsDir string) ([]LaneRef, error) {
+	return laneRefs(boardsDir, func(l Lane) bool { return l.Completed })
+}
+
+func laneRefs(boardsDir string, keep func(Lane) bool) ([]LaneRef, error) {
+	all, err := List(boardsDir)
+	if err != nil {
+		return nil, err
+	}
+	var refs []LaneRef
+	for _, b := range all {
+		for _, l := range b.Lanes {
+			if keep(l) {
+				refs = append(refs, LaneRef{Board: b.Name, Lane: l.Name})
+			}
+		}
+	}
+	return refs, nil
+}
+
 // List returns every board in boardsDir, sorted by name. A boardsDir that
 // does not exist, or holds no subdirectories, yields zero boards.
 func List(boardsDir string) ([]Board, error) {
@@ -73,7 +113,7 @@ func List(boardsDir string) ([]Board, error) {
 // error, when there is no such board — distinct from a board that exists
 // and has no lanes, which is returned with ok true and empty Lanes.
 func Get(boardsDir, name string) (board Board, ok bool, err error) {
-	if !validName(name) {
+	if !ValidName(name) {
 		return Board{}, false, nil
 	}
 	dir := filepath.Join(boardsDir, name)
@@ -161,7 +201,7 @@ func readBoardFile(dir string, board *Board) error {
 // distinct from a lane whose Lane file is empty, which is returned with ok
 // true and an empty Workflow.
 func GetLane(boardsDir, board, lane string) (l Lane, ok bool, err error) {
-	if !validName(board) {
+	if !ValidName(board) {
 		return Lane{}, false, nil
 	}
 	dir := filepath.Join(boardsDir, board)
@@ -183,7 +223,7 @@ const (
 // readLane reads the lane called name from boardDir, preferring the
 // directory form (<name>/lane.md) over the flat form (<name>.md).
 func readLane(boardDir, name string) (Lane, bool, error) {
-	if !validName(name) || name == boardFileStem {
+	if !ValidLaneName(name) {
 		return Lane{}, false, nil
 	}
 	for _, p := range []string{
@@ -231,12 +271,6 @@ func splitFrontmatter(content string) (frontmatter, body string) {
 
 func isFence(line string) bool {
 	return strings.TrimRight(line, " \t\r") == "---"
-}
-
-// validName reports whether name can be a single directory entry, so that
-// a board or lane name can never address a path outside its parent.
-func validName(name string) bool {
-	return name != "" && name != "." && name != ".." && !strings.ContainsAny(name, `/\`+"\x00")
 }
 
 // statIsDir reports whether path is a directory; a missing path is false

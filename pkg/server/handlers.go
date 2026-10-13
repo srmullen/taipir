@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"srmullen/taipir/pkg/boards"
-	"srmullen/taipir/pkg/store"
 	"srmullen/taipir/pkg/task"
 	"srmullen/taipir/pkg/user"
 	"srmullen/taipir/pkg/writepath"
@@ -57,8 +56,8 @@ func (s *Server) handleListTasks(w http.ResponseWriter, r *http.Request) {
 		// The lanes that exist are read from disk on each request, so a
 		// Lane file removed or restored changes the result without a
 		// restart or a rebuild (ADR-0028).
-		var existing []store.BoardLane
-		existing, err = s.existingLanes()
+		var existing []boards.LaneRef
+		existing, err = boards.ExistingLanes(s.config().BoardsDir)
 		if err == nil {
 			tasks, err = s.store.Unassigned(existing)
 		}
@@ -97,22 +96,6 @@ func (s *Server) handleListTasks(w http.ResponseWriter, r *http.Request) {
 		responses = []TaskResponse{}
 	}
 	writeJSON(w, http.StatusOK, map[string][]TaskResponse{"tasks": responses})
-}
-
-// existingLanes returns every lane of every board in boards_dir. A task is
-// on a column when its own board and lane are one of them.
-func (s *Server) existingLanes() ([]store.BoardLane, error) {
-	all, err := boards.List(s.config().BoardsDir)
-	if err != nil {
-		return nil, err
-	}
-	var existing []store.BoardLane
-	for _, b := range all {
-		for _, l := range b.Lanes {
-			existing = append(existing, store.BoardLane{Board: b.Name, Lane: l.Name})
-		}
-	}
-	return existing, nil
 }
 
 func (s *Server) handleGetTask(w http.ResponseWriter, r *http.Request) {

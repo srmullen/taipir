@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"slices"
 
 	"srmullen/taipir/pkg/boards"
 	"srmullen/taipir/pkg/config"
@@ -45,17 +46,17 @@ func newExecuteCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			completed, err := completedLanes(cfg)
+			completed, err := boards.CompletedLanes(cfg.BoardsDir)
 			if err != nil {
-				return err
+				return fmt.Errorf("reading boards: %w", err)
 			}
 			for _, b := range blockers {
-				if !completed[store.BoardLane{Board: b.Board, Lane: b.Lane}] {
+				if !slices.Contains(completed, boards.LaneRef{Board: b.Board, Lane: b.Lane}) {
 					return fmt.Errorf("task %q is blocked by %q (board: %s, lane: %s)", name, b.Name, b.Board, b.Lane)
 				}
 			}
 
-			doneLane, err := firstCompletedLane(cfg, t.Board)
+			completedLane, err := firstCompletedLane(cfg, t.Board)
 			if err != nil {
 				return err
 			}
@@ -67,7 +68,7 @@ func newExecuteCmd() *cobra.Command {
 			}
 
 			// Build the executor
-			ex, err := buildExecutor(execType, cfg, st, doneLane)
+			ex, err := buildExecutor(execType, cfg, st, completedLane)
 			if err != nil {
 				return err
 			}
@@ -84,25 +85,6 @@ func newExecuteCmd() *cobra.Command {
 		},
 	}
 	return cmd
-}
-
-// completedLanes returns every lane marked `completed` across the project's
-// boards. A task is finished when its own board and lane are one of them,
-// which a task with no board, no lane, or a dangling reference never is.
-func completedLanes(cfg *config.Config) (map[store.BoardLane]bool, error) {
-	all, err := boards.List(cfg.BoardsDir)
-	if err != nil {
-		return nil, fmt.Errorf("reading boards: %w", err)
-	}
-	completed := make(map[store.BoardLane]bool)
-	for _, b := range all {
-		for _, l := range b.Lanes {
-			if l.Completed {
-				completed[store.BoardLane{Board: b.Name, Lane: l.Name}] = true
-			}
-		}
-	}
-	return completed, nil
 }
 
 // firstCompletedLane returns the name of board's first `completed` lane in
@@ -127,16 +109,16 @@ func firstCompletedLane(cfg *config.Config, board string) (string, error) {
 	return "", nil
 }
 
-// buildExecutor constructs the right Executor from config. doneLane is the
-// lane a successfully executed task moves to; when empty the executor leaves
-// the task's lane alone.
-func buildExecutor(execType string, cfg *config.Config, st store.Store, doneLane string) (executor.Executor, error) {
+// buildExecutor constructs the right Executor from config. completedLane is
+// the lane a successfully executed task moves to; when empty the executor
+// leaves the task's lane alone.
+func buildExecutor(execType string, cfg *config.Config, st store.Store, completedLane string) (executor.Executor, error) {
 	switch execType {
 	case "local":
 		ec := cfg.Executors[execType] // zero value if absent
 		return &executor.LocalExecutor{
-			ScriptDir: ec.ScriptDir,
-			DoneLane:  doneLane,
+			ScriptDir:     ec.ScriptDir,
+			CompletedLane: completedLane,
 			WriteTask: func(t *task.Task) error {
 				return writeAndSync(t, st)
 			},
