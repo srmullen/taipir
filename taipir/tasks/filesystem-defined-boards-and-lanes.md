@@ -2,7 +2,7 @@
 name: filesystem-defined-boards-and-lanes
 description: 'Spec: boards and lanes are defined by the filesystem; a task''s board and lane are optional, unvalidated references (ADR 0028).'
 board: main
-lane: todo
+lane: done
 tags: spec,ready-for-agent
 created-at: "2026-10-12"
 created-by: seanmullen

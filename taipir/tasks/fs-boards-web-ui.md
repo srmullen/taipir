@@ -2,7 +2,7 @@
 name: fs-boards-web-ui
 description: Web UI follows the new board model
 board: main
-lane: todo
+lane: done
 tags: ready-for-agent
 created-at: "2026-10-13"
 created-by: seanmullen

@@ -2,7 +2,7 @@
 name: fs-boards-module
 description: Boards module reads boards and lanes from a directory
 board: main
-lane: todo
+lane: done
 tags: ready-for-agent
 created-at: "2026-10-13"
 created-by: seanmullen
