@@ -1,6 +1,7 @@
 ---
 name: cli-should-error-if-no-build
 description: If no db exists sync/create/list command should error.
+board: main
 lane: done
 status: complete
 tags: enhancement

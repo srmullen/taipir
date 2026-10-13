@@ -1,6 +1,7 @@
 ---
 name: plan-01a-frontmatter
 description: Define the task markdown format and frontmatter schema
+board: main
 lane: done
 status: complete
 tags: plan, task-01

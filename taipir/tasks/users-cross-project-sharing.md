@@ -1,6 +1,7 @@
 ---
 name: users-cross-project-sharing
 description: Design whether agent definitions (system prompt + skills) are shareable/importable across taipir projects
+board: main
 lane: backlog
 tags: wayfinder:grilling
 created-at: "2026-08-10"

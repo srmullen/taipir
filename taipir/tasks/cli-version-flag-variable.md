@@ -1,6 +1,7 @@
 ---
 name: cli-version-flag-variable
 description: Declare a Version variable in cmd/ that GoReleaser injects at build time via ldflags.
+board: main
 lane: done
 status: complete
 tags: planning

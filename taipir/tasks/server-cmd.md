@@ -1,6 +1,7 @@
 ---
 name: server-cmd
 description: Create the `taipir server` CLI command in cmd/server.go and register it in cmd/root.go.
+board: main
 lane: done
 tags: server
 created-at: 2026-02-20

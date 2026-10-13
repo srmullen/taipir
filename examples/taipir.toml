@@ -1,10 +1,5 @@
+# Where each kind of entity lives, relative to this file. Boards and lanes
+# are not declared here: they are the directories and Lane files in boards_dir.
 tasks_dir = "tasks"
+boards_dir = "boards"
 db_path = ".taipir/index.db"
-lanes = [
-    "backlog",
-    "todo",
-    "in-progress",
-    "review",
-    "done",
-    "cancelled",
-]

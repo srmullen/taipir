@@ -1,6 +1,7 @@
 ---
 name: frontend-svelte-use-runes-leaf-components
 description: Migrate Badge, Button, Spinner, and TaskCard to Svelte 5 runes syntax.
+board: main
 lane: done
 status: complete
 tags: frontend

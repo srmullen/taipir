@@ -1,6 +1,7 @@
 ---
 name: fs-boards-migrate-command
 description: taipir migrate
+board: main
 lane: todo
 tags: ready-for-agent
 created-at: "2026-10-13"

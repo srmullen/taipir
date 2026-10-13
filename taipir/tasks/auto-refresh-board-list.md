@@ -1,6 +1,7 @@
 ---
 name: auto-refresh-board-list
 description: Board and list views silently poll for changes and auto-refresh
+board: main
 lane: done
 tags: ready-for-agent,enhancement
 created-at: "2026-07-28"

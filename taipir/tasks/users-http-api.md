@@ -1,6 +1,7 @@
 ---
 name: users-http-api
 description: Full CRUD on /api/users
+board: main
 lane: done
 tags: ready-for-agent,enhancement
 created-at: "2026-08-10"

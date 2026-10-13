@@ -1,6 +1,7 @@
 ---
 name: cli-list-by-arbitrary-flag-http
 description: Add ?tags, ?priority, and ?parent query params to GET /api/tasks.
+board: main
 lane: done
 status: complete
 tags: enhancement, task

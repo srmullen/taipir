@@ -1,6 +1,7 @@
 ---
 name: plan-01e-linking
 description: Task linking design (parent/child/related)
+board: main
 lane: done
 status: complete
 tags: plan, task-01

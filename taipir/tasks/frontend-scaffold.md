@@ -1,6 +1,7 @@
 ---
 name: frontend-scaffold
 description: Initialize the Svelte+Vite project in web/, configure dev proxy to the taipir server, establish project structure.
+board: main
 lane: done
 status: complete
 tags: frontend, svelte

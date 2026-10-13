@@ -1,6 +1,7 @@
 ---
 name: plan-01b-parser
 description: Build the Go package that parses task markdown files
+board: main
 lane: done
 status: complete
 tags: plan, task-01

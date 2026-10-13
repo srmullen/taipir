@@ -1,6 +1,7 @@
 ---
 name: cli-execute-command-executor-pkg
 description: Create pkg/executor/ with the Executor interface, Result type, and task-to-env helpers.
+board: main
 lane: done
 tags: epic, cli, planning
 created-at: "2026-02-24"

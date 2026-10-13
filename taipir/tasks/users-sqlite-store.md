@@ -1,6 +1,7 @@
 ---
 name: users-sqlite-store
 description: 'Design the SQLite storage layer for users: schema and store interface/methods'
+board: main
 lane: done
 tags: wayfinder:grilling
 created-at: "2026-08-06"

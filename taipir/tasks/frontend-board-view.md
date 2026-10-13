@@ -1,6 +1,7 @@
 ---
 name: frontend-board-view
 description: Kanban board with one column per lane; task cards are drag-and-droppable between lanes.
+board: main
 lane: done
 status: complete
 tags: frontend, svelte

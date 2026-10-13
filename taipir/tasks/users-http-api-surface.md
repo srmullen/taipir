@@ -1,6 +1,7 @@
 ---
 name: users-http-api-surface
 description: Design the HTTP API surface for users, including fetching a runnable agent bundle
+board: main
 lane: done
 tags: wayfinder:grilling
 created-at: "2026-08-06"

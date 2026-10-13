@@ -1,6 +1,7 @@
 ---
 name: users-task-assignment-picker
 description: Task assignment field/filter becomes a picker sourced from Users
+board: main
 lane: done
 tags: ready-for-agent,enhancement
 created-at: "2026-08-10"

@@ -1,6 +1,7 @@
 ---
 name: web-ui-path-based-routing
 description: Move web UI from query-param-only state to real path-based routing so refreshing/deep-linking preserves view, board, task/user, and list filters.
+board: main
 lane: done
 tags: ready-for-agent
 created-at: "2026-08-12"

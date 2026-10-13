@@ -1,6 +1,7 @@
 ---
 name: lane-workflow-docs
 description: Attach filesystem-convention workflow docs to lanes, serve them read-only, and ship a portable execution skill so agents discover and follow them
+board: main
 lane: done
 tags: ready-for-agent, prd
 created-at: "2026-08-14"

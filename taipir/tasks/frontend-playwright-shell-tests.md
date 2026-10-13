@@ -1,6 +1,7 @@
 ---
 name: frontend-playwright-shell-tests
 description: Playwright tests for the app shell — page load, board/list view toggle, Escape key, and new-task button.
+board: main
 lane: done
 status: complete
 tags: frontend, svelte, testing

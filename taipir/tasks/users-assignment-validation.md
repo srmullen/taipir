@@ -1,6 +1,7 @@
 ---
 name: users-assignment-validation
 description: taipir build warns when assigned-to doesn't match a known User
+board: main
 lane: done
 tags: ready-for-agent,enhancement
 created-at: "2026-08-10"

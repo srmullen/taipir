@@ -1,6 +1,7 @@
 ---
 name: frontend
 description: Svelte+Vite frontend for taipir — Kanban board and list view, talking to the taipir HTTP API.
+board: main
 lane: done
 status: complete
 tags: frontend, svelte

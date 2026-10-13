@@ -1,6 +1,7 @@
 ---
 name: plan-01d-cli
 description: CLI commands (build, sync, config)
+board: main
 lane: done
 status: complete
 tags: plan, task-01

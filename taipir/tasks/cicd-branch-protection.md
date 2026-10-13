@@ -1,6 +1,7 @@
 ---
 name: cicd-branch-protection
 description: Configure GitHub branch protection rules so CI must pass before merging to main
+board: main
 lane: done
 status: complete
 tags: cicd

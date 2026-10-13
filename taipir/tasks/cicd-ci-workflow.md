@@ -1,6 +1,7 @@
 ---
 name: cicd-ci-workflow
 description: GitHub Actions CI workflow that runs tests and vet on every push and pull request
+board: main
 lane: done
 status: complete
 tags: cicd

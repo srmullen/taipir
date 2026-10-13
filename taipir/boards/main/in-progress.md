@@ -1,3 +1,7 @@
+---
+order: 3
+---
+
 # In-Progress Lane Workflow
 
 A task in this lane is actively being worked.
@@ -22,5 +26,6 @@ A task in this lane is actively being worked.
      `review`.
 4. If you discover an issue unrelated to this task while implementing it,
    don't act on it. Instead, record it as a new backlog task:
-   `taipir create --name <slug> --lane backlog --description "..."` (or
-   `POST /api/tasks`), so it can be triaged separately.
+   `taipir create --name <slug> --board main --lane backlog --description
+   "..."` (or `POST /api/tasks` with `"board": "main"`), so it can be
+   triaged separately.

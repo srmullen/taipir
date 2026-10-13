@@ -1,6 +1,7 @@
 ---
 name: frontend-list-view
 description: Filterable list/table view of tasks with lane, status, assigned, priority, and tags filters.
+board: main
 lane: done
 status: complete
 tags: frontend, svelte
