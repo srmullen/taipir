@@ -1,6 +1,7 @@
 ---
 name: config-cmd
 description: Add a `taipir config` command that prints the resolved configuration
+board: main
 lane: done
 status: complete
 tags: cli, config

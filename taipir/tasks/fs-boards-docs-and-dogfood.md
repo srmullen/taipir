@@ -1,6 +1,7 @@
 ---
 name: fs-boards-docs-and-dogfood
 description: Docs, Execution skill text, and migrating this repo's own project
+board: main
 lane: todo
 tags: ready-for-agent
 created-at: "2026-10-13"

@@ -1,6 +1,7 @@
 ---
 name: frontend-playwright-setup
 description: Setup playwright for browser automation
+board: main
 lane: done
 status: complete
 tags: frontend, svelte, testing

@@ -1,6 +1,7 @@
 ---
 name: board-hidden-lanes-ux
 description: Hidden lanes stay editable, filterable, and discoverable off the board
+board: main
 lane: done
 tags: ready-for-agent,enhancement
 created-at: "2026-07-27"

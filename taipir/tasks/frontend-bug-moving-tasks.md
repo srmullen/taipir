@@ -1,6 +1,7 @@
 ---
 name: frontend-bug-moving-tasks
 description: Unable to move a task back to previous column.
+board: main
 lane: done
 status: complete
 created-at: "2026-02-25"

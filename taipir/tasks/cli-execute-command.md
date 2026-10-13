@@ -1,6 +1,7 @@
 ---
 name: cli-execute-command
 description: Add --tags, --priority, and --parent flags to taipir list.
+board: main
 lane: done
 status: complete
 tags: epic, cli, planning

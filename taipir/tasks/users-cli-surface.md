@@ -1,6 +1,7 @@
 ---
 name: users-cli-surface
 description: Design the CLI command surface for managing users (create/list/show/update)
+board: main
 lane: done
 tags: wayfinder:grilling
 created-at: "2026-08-06"

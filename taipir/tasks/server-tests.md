@@ -1,6 +1,7 @@
 ---
 name: server-tests
 description: Write httptest-based tests for all HTTP server endpoints.
+board: main
 lane: done
 tags: server
 created-at: 2026-02-20

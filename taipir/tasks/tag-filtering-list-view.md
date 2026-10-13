@@ -1,6 +1,7 @@
 ---
 name: tag-filtering-list-view
 description: Add tag filter (TagInput) and Tags column to the list view
+board: main
 lane: done
 tags: ready-for-agent,enhancement
 created-at: "2026-07-28"

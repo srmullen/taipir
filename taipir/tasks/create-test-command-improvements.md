@@ -1,6 +1,7 @@
 ---
 name: create-test-command-improvements
 description: Improvements to the taipir create command.
+board: main
 lane: done
 status: complete
 created-at: "2026-02-20"

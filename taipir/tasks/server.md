@@ -1,5 +1,6 @@
 ---
 name: server
+board: main
 lane: done
 status: complete
 description: Create an http server for interacting with tasks

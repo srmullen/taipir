@@ -1,6 +1,7 @@
 ---
 name: cicd-release-build
 description: goreleaser config and GitHub Actions release workflow that builds and publishes multi-platform binaries on version tags
+board: main
 lane: done
 status: complete
 tags: cicd, release

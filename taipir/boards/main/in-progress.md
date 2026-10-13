@@ -1,3 +1,7 @@
+---
+order: 3
+---
+
 # In-Progress Lane Workflow
 
 A task in this lane is actively being worked.

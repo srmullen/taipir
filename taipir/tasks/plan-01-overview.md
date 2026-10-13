@@ -1,6 +1,7 @@
 ---
 name: plan-01-overview
 description: Implementation plan overview for task markdown file structure
+board: main
 lane: done
 status: complete
 tags: plan, task-01

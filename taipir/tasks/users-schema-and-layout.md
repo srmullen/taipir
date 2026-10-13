@@ -1,6 +1,7 @@
 ---
 name: users-schema-and-layout
 description: Design the User entity's frontmatter schema and on-disk file/directory layout
+board: main
 lane: done
 tags: wayfinder:grilling
 created-at: "2026-08-06"

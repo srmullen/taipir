@@ -1,6 +1,7 @@
 ---
 name: cli-list-by-arbitrary-flag
 description: List taipir tasks by any arbitrary attributes.
+board: main
 lane: done
 status: complete
 tags: enhancement, planning

@@ -1,6 +1,7 @@
 ---
 name: users-web-ui
 description: Design how the web UI exposes user/agent management and task assignment UX
+board: main
 lane: done
 tags: wayfinder:prototype
 created-at: "2026-08-06"

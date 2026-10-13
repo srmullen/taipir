@@ -1,6 +1,7 @@
 ---
 name: users-agent-bundle-endpoint
 description: GET /api/users/{name}/bundle returns inlined agent content
+board: main
 lane: done
 tags: ready-for-agent,enhancement
 created-at: "2026-08-10"

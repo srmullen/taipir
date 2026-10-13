@@ -1,6 +1,7 @@
 ---
 name: task-01
 description: Create task markdown file structure.
+board: main
 lane: done
 status: complete
 tags: markdown

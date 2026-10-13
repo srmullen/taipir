@@ -1,6 +1,7 @@
 ---
 name: frontend-api-client
 description: TypeScript API client module wrapping all taipir REST endpoints with typed request/response shapes.
+board: main
 lane: done
 status: complete
 tags: frontend, svelte

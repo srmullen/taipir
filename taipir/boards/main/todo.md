@@ -1,3 +1,7 @@
+---
+order: 2
+---
+
 # Todo Lane Workflow
 
 `todo` is a holding stage. A task sitting here has been triaged and is

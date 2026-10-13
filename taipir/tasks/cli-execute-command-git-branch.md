@@ -1,6 +1,7 @@
 ---
 name: cli-execute-command-git-branch
 description: Automatically checkout a git branch named after the task before executing it.
+board: main
 lane: cancelled
 tags: cli
 created-at: "2026-02-24"

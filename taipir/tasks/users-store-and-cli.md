@@ -1,6 +1,7 @@
 ---
 name: users-store-and-cli
 description: User file format/layout, SQLite store, and taipir user create/list/show/sync
+board: main
 lane: done
 tags: ready-for-agent,enhancement
 created-at: "2026-08-10"

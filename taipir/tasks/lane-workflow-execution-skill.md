@@ -1,6 +1,7 @@
 ---
 name: lane-workflow-execution-skill
 description: taipir init scaffolds the canonical Execution skill; taipir skill install projects it into an agent runtime
+board: main
 lane: done
 status: complete
 tags: ready-for-agent
