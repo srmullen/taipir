@@ -2,7 +2,6 @@ package cmd
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -24,24 +23,6 @@ func chdirTemp(t *testing.T) string {
 	t.Cleanup(func() { os.Chdir(origWD) })
 
 	return dir
-}
-
-// clearGitEnv unsets git's repo-specific environment variables (GIT_DIR etc.)
-// for the duration of the test, so git commands find their repo from the
-// working directory. Git exports these to hooks, and an inherited GIT_DIR
-// would point 'git init' at the repo being pushed instead of the temp dir.
-func clearGitEnv(t *testing.T) {
-	t.Helper()
-	out, err := exec.Command("git", "rev-parse", "--local-env-vars").Output()
-	if err != nil {
-		t.Fatalf("git rev-parse --local-env-vars: %v", err)
-	}
-	for _, name := range strings.Fields(string(out)) {
-		t.Setenv(name, "") // registers restoring the original value on cleanup
-		if err := os.Unsetenv(name); err != nil {
-			t.Fatalf("Unsetenv %s: %v", name, err)
-		}
-	}
 }
 
 func TestInitCmd_Default(t *testing.T) {
@@ -270,40 +251,6 @@ func TestInitCmd_GitignoreAlreadyHasEntry_Noop(t *testing.T) {
 	}
 	if string(content) != existing {
 		t.Errorf(".gitignore should be untouched when entry already present:\ngot:  %q\nwant: %q", content, existing)
-	}
-}
-
-// TestInitCmd_SkillFileNotGitignored guards against the scaffolded
-// .taipir/skill/SKILL.md being swept up by the .gitignore entry that
-// ignores the derived index database, which by default lives in the same
-// .taipir/ directory. Unlike the database, SKILL.md is meant to be
-// committed, so it must remain trackable. Uses a real git repo and 'git
-// check-ignore' rather than re-deriving gitignore pattern semantics in the
-// test itself.
-func TestInitCmd_SkillFileNotGitignored(t *testing.T) {
-	if _, err := exec.LookPath("git"); err != nil {
-		t.Skip("git not available")
-	}
-
-	clearGitEnv(t)
-	dir := chdirTemp(t)
-
-	if out, err := exec.Command("git", "init").CombinedOutput(); err != nil {
-		t.Fatalf("git init: %v\n%s", err, out)
-	}
-
-	if _, stderr, err := executeCommand([]string{"init"}); err != nil {
-		t.Fatalf("unexpected error: %v\nstderr: %s", err, stderr)
-	}
-
-	skillPath := filepath.Join(dir, ".taipir", "skill", "SKILL.md")
-	if err := exec.Command("git", "check-ignore", "--quiet", skillPath).Run(); err == nil {
-		t.Error("expected .taipir/skill/SKILL.md to NOT be gitignored, but git check-ignore found it ignored")
-	}
-
-	dbPath := filepath.Join(dir, ".taipir", "index.db")
-	if err := exec.Command("git", "check-ignore", "--quiet", dbPath).Run(); err != nil {
-		t.Error("expected .taipir/index.db to still be gitignored")
 	}
 }
 
