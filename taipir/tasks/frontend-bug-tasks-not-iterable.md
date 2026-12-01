@@ -1,6 +1,7 @@
 ---
 name: frontend-bug-tasks-not-iterable
 description: The frontend is not showing the tasks on the board and is displaying an error message.
+board: main
 lane: done
 status: complete
 tags: frontend, bug

@@ -1,6 +1,7 @@
 ---
 name: users-assignment-mechanism
 description: Design how Task.assigned-to references a User, validation strictness, and migration of existing free-text values
+board: main
 lane: done
 tags: wayfinder:grilling
 created-at: "2026-08-06"

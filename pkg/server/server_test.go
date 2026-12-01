@@ -27,38 +27,39 @@ func newTestServer(t *testing.T) (*Server, string) {
 	}
 	t.Cleanup(func() { s.Close() })
 	cfg := &config.Config{
-		TasksDir: dir,
-		UsersDir: filepath.Join(dir, "users"),
-		DBPath:   ":memory:",
-		Lanes:    config.DefaultLanes,
+		TasksDir:  dir,
+		BoardsDir: t.TempDir(),
+		UsersDir:  filepath.Join(dir, "users"),
+		DBPath:    ":memory:",
 	}
 	return New(cfg, s, s.UserStore(), ConfigSource{}), dir
 }
 
-// newTestServerWithBoard is like newTestServer but configures a "proja"
-// board (with its own lane list and directory) alongside the default board.
+// newTestServerWithBoard is like newTestServer but its boards_dir holds a
+// "proja" board: prefix PROJA, lanes triage then shipped (completed). dir is
+// tasks_dir; boardDir is the board's own directory, for tests that add to it.
 func newTestServerWithBoard(t *testing.T) (srv *Server, dir string, boardDir string) {
 	t.Helper()
-	dir = t.TempDir()
-	boardDir = filepath.Join(dir, "proja")
-	if err := os.MkdirAll(boardDir, 0755); err != nil {
+	srv, dir = newTestServer(t)
+	boardDir = filepath.Join(srv.config().BoardsDir, "proja")
+	writeBoardFile(t, boardDir, "board.md", "---\nprefix: PROJA\ndescription: Project A\n---\n")
+	writeBoardFile(t, boardDir, "triage.md", "---\norder: 1\n---\n")
+	writeBoardFile(t, boardDir, "shipped.md", "---\norder: 2\ncompleted: true\n---\n")
+	return srv, dir, boardDir
+}
+
+// writeBoardFile writes <boardDir>/<rel>, creating the board directory (and
+// a lane directory, for the <lane>/lane.md form) the way a project owner
+// does by hand.
+func writeBoardFile(t *testing.T, boardDir, rel, content string) {
+	t.Helper()
+	p := filepath.Join(boardDir, rel)
+	if err := os.MkdirAll(filepath.Dir(p), 0755); err != nil {
 		t.Fatalf("MkdirAll: %v", err)
 	}
-	s, err := sqlite.Open(":memory:")
-	if err != nil {
-		t.Fatalf("sqlite.Open: %v", err)
+	if err := os.WriteFile(p, []byte(content), 0644); err != nil {
+		t.Fatalf("WriteFile: %v", err)
 	}
-	t.Cleanup(func() { s.Close() })
-	cfg := &config.Config{
-		TasksDir: dir,
-		UsersDir: filepath.Join(dir, "users"),
-		DBPath:   ":memory:",
-		Lanes:    config.Lanes{{Name: "backlog", Hidden: true}, {Name: "todo"}, {Name: "done"}},
-		Boards: map[string]config.BoardConfig{
-			"proja": {Dir: boardDir, Lanes: config.Lanes{{Name: "triage"}, {Name: "shipped", Hidden: true}}, Prefix: "PROJA"},
-		},
-	}
-	return New(cfg, s, s.UserStore(), ConfigSource{}), dir, boardDir
 }
 
 func do(t *testing.T, srv *Server, method, path, body string) *httptest.ResponseRecorder {
@@ -150,11 +151,11 @@ func TestHandleGetProject_set(t *testing.T) {
 	}
 	t.Cleanup(func() { s.Close() })
 	cfg := &config.Config{
-		Title:    "Acme",
-		TasksDir: dir,
-		UsersDir: filepath.Join(dir, "users"),
-		DBPath:   ":memory:",
-		Lanes:    config.DefaultLanes,
+		Title:     "Acme",
+		TasksDir:  dir,
+		BoardsDir: filepath.Join(dir, "boards"),
+		UsersDir:  filepath.Join(dir, "users"),
+		DBPath:    ":memory:",
 	}
 	srv := New(cfg, s, s.UserStore(), ConfigSource{})
 
@@ -173,105 +174,126 @@ func TestHandleGetProject_set(t *testing.T) {
 
 // --- GET /api/boards ---
 
-func TestHandleGetBoards_defaultOnly(t *testing.T) {
+// getJSON decodes a GET response into generic JSON, so a test asserts on
+// the wire shape (field names, nulls) rather than on the server's own types.
+func getJSON(t *testing.T, srv *Server, path string) any {
+	t.Helper()
+	w := do(t, srv, http.MethodGet, path, "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("GET %s status = %d, want 200; body: %s", path, w.Code, w.Body.String())
+	}
+	var v any
+	if err := json.Unmarshal(w.Body.Bytes(), &v); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	return v
+}
+
+func TestHandleGetBoards_noBoards(t *testing.T) {
 	srv, _ := newTestServer(t)
-	w := do(t, srv, http.MethodGet, "/api/boards", "")
-	if w.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200", w.Code)
-	}
-	var boards []boardResponse
-	if err := json.Unmarshal(w.Body.Bytes(), &boards); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	if len(boards) != 1 {
-		t.Fatalf("boards = %v, want exactly the default board", boards)
-	}
-	if boards[0].Name != "" {
-		t.Errorf("boards[0].Name = %q, want \"\"", boards[0].Name)
-	}
-	if len(boards[0].Lanes) == 0 {
-		t.Error("expected non-empty lanes for default board")
+
+	if got := getJSON(t, srv, "/api/boards"); !reflect.DeepEqual(got, []any{}) {
+		t.Errorf("boards = %v, want an empty list (no default board)", got)
 	}
 }
 
-func TestHandleGetBoards_includesNamedBoard(t *testing.T) {
-	srv, _, _ := newTestServerWithBoard(t)
-	w := do(t, srv, http.MethodGet, "/api/boards", "")
-	if w.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200", w.Code)
-	}
-	var boards []boardResponse
-	if err := json.Unmarshal(w.Body.Bytes(), &boards); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	if len(boards) != 2 {
-		t.Fatalf("boards = %v, want default board + proja", boards)
-	}
+func TestHandleGetBoards_missingBoardsDir(t *testing.T) {
+	srv, dir := newTestServer(t)
+	srv.config().BoardsDir = filepath.Join(dir, "no-such-dir")
 
-	byName := make(map[string]boardResponse, len(boards))
-	for _, b := range boards {
-		byName[b.Name] = b
-	}
-
-	def, ok := byName[""]
-	if !ok {
-		t.Fatal("expected default board entry with name \"\"")
-	}
-	if want := []laneResponse{{Name: "backlog", Hidden: true}, {Name: "todo"}, {Name: "done"}}; !reflect.DeepEqual(def.Lanes, want) {
-		t.Errorf("default board Lanes = %v, want %v", def.Lanes, want)
-	}
-
-	proja, ok := byName["proja"]
-	if !ok {
-		t.Fatal("expected \"proja\" board entry")
-	}
-	if want := []laneResponse{{Name: "triage"}, {Name: "shipped", Hidden: true}}; !reflect.DeepEqual(proja.Lanes, want) {
-		t.Errorf("proja.Lanes = %v, want %v", proja.Lanes, want)
-	}
-	if proja.Prefix != "PROJA" {
-		t.Errorf("proja.Prefix = %q, want %q", proja.Prefix, "PROJA")
+	if got := getJSON(t, srv, "/api/boards"); !reflect.DeepEqual(got, []any{}) {
+		t.Errorf("boards = %v, want an empty list", got)
 	}
 }
 
-func TestHandleGetBoards_hasWorkflow(t *testing.T) {
-	srv, dir, boardDir := newTestServerWithBoard(t)
-	// Default board: "todo" has a workflow doc, "backlog" and "done" don't.
-	writeLaneWorkflow(t, dir, "todo", "# Todo")
-	// Named board: "triage" has a workflow doc, matching the default board's
-	// lane name "todo" is absent here — has_workflow is per (board, lane).
-	writeLaneWorkflow(t, boardDir, "triage", "# Triage")
+func TestHandleGetBoards_shape(t *testing.T) {
+	srv, _, boardDir := newTestServerWithBoard(t)
+	// A lane with no order sorts after the ordered ones and reports null.
+	writeBoardFile(t, boardDir, "icebox/lane.md", "Parked work.\n")
+	// A second board with no board.md: its prefix is its directory name.
+	writeBoardFile(t, filepath.Join(filepath.Dir(boardDir), "ops"), "todo.md", "")
 
-	w := do(t, srv, http.MethodGet, "/api/boards", "")
-	if w.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200", w.Code)
+	want := []any{
+		map[string]any{"name": "ops", "prefix": "ops", "description": "", "lanes": []any{
+			map[string]any{"name": "todo", "order": nil, "completed": false},
+		}},
+		map[string]any{"name": "proja", "prefix": "PROJA", "description": "Project A", "lanes": []any{
+			map[string]any{"name": "triage", "order": float64(1), "completed": false},
+			map[string]any{"name": "shipped", "order": float64(2), "completed": true},
+			map[string]any{"name": "icebox", "order": nil, "completed": false},
+		}},
 	}
-	var boards []boardResponse
-	if err := json.Unmarshal(w.Body.Bytes(), &boards); err != nil {
-		t.Fatalf("decode: %v", err)
+	if got := getJSON(t, srv, "/api/boards"); !reflect.DeepEqual(got, want) {
+		t.Errorf("boards =\n %v\nwant\n %v", got, want)
 	}
+}
 
-	byName := make(map[string]boardResponse, len(boards))
-	for _, b := range boards {
-		byName[b.Name] = b
-	}
-
-	def := byName[""]
-	wantDef := []laneResponse{
-		{Name: "backlog", Hidden: true, HasWorkflow: false},
-		{Name: "todo", HasWorkflow: true},
-		{Name: "done", HasWorkflow: false},
-	}
-	if !reflect.DeepEqual(def.Lanes, wantDef) {
-		t.Errorf("default board Lanes = %+v, want %+v", def.Lanes, wantDef)
+func TestHandleGetBoards_boardWithNoLanes(t *testing.T) {
+	srv, _ := newTestServer(t)
+	if err := os.MkdirAll(filepath.Join(srv.config().BoardsDir, "empty"), 0755); err != nil {
+		t.Fatalf("MkdirAll: %v", err)
 	}
 
-	proja := byName["proja"]
-	wantProja := []laneResponse{
-		{Name: "triage", HasWorkflow: true},
-		{Name: "shipped", Hidden: true, HasWorkflow: false},
+	want := []any{map[string]any{"name": "empty", "prefix": "empty", "description": "", "lanes": []any{}}}
+	if got := getJSON(t, srv, "/api/boards"); !reflect.DeepEqual(got, want) {
+		t.Errorf("boards = %v, want %v", got, want)
 	}
-	if !reflect.DeepEqual(proja.Lanes, wantProja) {
-		t.Errorf("proja.Lanes = %+v, want %+v", proja.Lanes, wantProja)
+}
+
+// Boards and lanes are read from disk on each request: no restart, and no
+// taipir.toml reload (this server has hot reload disabled).
+func TestHandleGetBoards_picksUpFilesystemChanges(t *testing.T) {
+	srv, _, boardDir := newTestServerWithBoard(t)
+	boardsDir := filepath.Dir(boardDir)
+	laneNames := func(board string) []string {
+		t.Helper()
+		for _, b := range getBoards(t, srv) {
+			if b.Name == board {
+				names := []string{}
+				for _, l := range b.Lanes {
+					names = append(names, l.Name)
+				}
+				return names
+			}
+		}
+		return nil
+	}
+
+	// A new board directory.
+	writeBoardFile(t, filepath.Join(boardsDir, "ops"), "todo.md", "")
+	if got := laneNames("ops"); !reflect.DeepEqual(got, []string{"todo"}) {
+		t.Errorf("ops lanes after adding the board = %v, want [todo]", got)
+	}
+
+	// A new Lane file on an existing board.
+	writeBoardFile(t, boardDir, "review.md", "")
+	if got := laneNames("proja"); !reflect.DeepEqual(got, []string{"triage", "shipped", "review"}) {
+		t.Errorf("proja lanes after adding review = %v", got)
+	}
+
+	// An edited Lane file: order and completed.
+	writeBoardFile(t, boardDir, "review.md", "---\norder: 0\ncompleted: true\n---\n")
+	if got := laneNames("proja"); !reflect.DeepEqual(got, []string{"review", "triage", "shipped"}) {
+		t.Errorf("proja lanes after reordering review = %v", got)
+	}
+	for _, b := range getBoards(t, srv) {
+		if b.Name == "proja" && !b.Lanes[0].Completed {
+			t.Errorf("review completed = false after edit, want true")
+		}
+	}
+
+	// A removed Lane file, then a removed board.
+	if err := os.Remove(filepath.Join(boardDir, "review.md")); err != nil {
+		t.Fatalf("Remove: %v", err)
+	}
+	if got := laneNames("proja"); !reflect.DeepEqual(got, []string{"triage", "shipped"}) {
+		t.Errorf("proja lanes after removing review = %v", got)
+	}
+	if err := os.RemoveAll(filepath.Join(boardsDir, "ops")); err != nil {
+		t.Fatalf("RemoveAll: %v", err)
+	}
+	if got := getBoards(t, srv); len(got) != 1 || got[0].Name != "proja" {
+		t.Errorf("boards after removing ops = %v, want just proja", got)
 	}
 }
 
@@ -427,19 +449,54 @@ func TestHandleCreateTask_missingName(t *testing.T) {
 	}
 }
 
-func TestHandleCreateTask_missingLane(t *testing.T) {
-	srv, _ := newTestServer(t)
+// readTaskFile returns the contents of the task file for name in tasksDir,
+// where every task lives regardless of its board.
+func readTaskFile(t *testing.T, tasksDir, name string) string {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(tasksDir, name+".md"))
+	if err != nil {
+		t.Fatalf("reading task file for %q in tasks_dir: %v", name, err)
+	}
+	return string(data)
+}
+
+// getTask fetches name through GET /api/tasks/{name}.
+func getTask(t *testing.T, srv *Server, name string) TaskResponse {
+	t.Helper()
+	w := do(t, srv, http.MethodGet, "/api/tasks/"+name, "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("GET %s: status = %d, want 200, body: %s", name, w.Code, w.Body.String())
+	}
+	var tr TaskResponse
+	if err := json.Unmarshal(w.Body.Bytes(), &tr); err != nil {
+		t.Fatalf("GET %s: unmarshal: %v", name, err)
+	}
+	return tr
+}
+
+func TestHandleCreateTask_withoutBoardOrLane(t *testing.T) {
+	srv, dir := newTestServer(t)
 	w := do(t, srv, http.MethodPost, "/api/tasks", `{"name":"x"}`)
-	if w.Code != http.StatusBadRequest {
-		t.Fatalf("status = %d, want 400", w.Code)
+	if w.Code != http.StatusCreated {
+		t.Fatalf("status = %d, want 201, body: %s", w.Code, w.Body.String())
+	}
+
+	if content := readTaskFile(t, dir, "x"); strings.Contains(content, "lane:") || strings.Contains(content, "board:") {
+		t.Errorf("expected no board or lane in the task file:\n%s", content)
+	}
+	if got := getTask(t, srv, "x"); got.Board != "" || got.Lane != "" {
+		t.Errorf("board=%q lane=%q, want both empty", got.Board, got.Lane)
 	}
 }
 
-func TestHandleCreateTask_invalidLane(t *testing.T) {
-	srv, _ := newTestServer(t)
+func TestHandleCreateTask_unknownLaneAccepted(t *testing.T) {
+	srv, dir := newTestServer(t)
 	w := do(t, srv, http.MethodPost, "/api/tasks", `{"name":"x","lane":"fantasy"}`)
-	if w.Code != http.StatusBadRequest {
-		t.Fatalf("status = %d, want 400", w.Code)
+	if w.Code != http.StatusCreated {
+		t.Fatalf("status = %d, want 201, body: %s", w.Code, w.Body.String())
+	}
+	if content := readTaskFile(t, dir, "x"); !strings.Contains(content, "lane: fantasy\n") {
+		t.Errorf("expected the unknown lane recorded as given:\n%s", content)
 	}
 }
 
@@ -512,23 +569,38 @@ func TestHandleUpdateTask_invalidJSON(t *testing.T) {
 	}
 }
 
-func TestHandleUpdateTask_missingLane(t *testing.T) {
+func TestHandleUpdateTask_withoutLane(t *testing.T) {
 	srv, dir := newTestServer(t)
 	seedTask(t, srv, dir, &task.Task{Name: "t1", Lane: "backlog"})
 
 	w := do(t, srv, http.MethodPut, "/api/tasks/t1", `{"name":"t1","lane":""}`)
-	if w.Code != http.StatusBadRequest {
-		t.Fatalf("status = %d, want 400", w.Code)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200, body: %s", w.Code, w.Body.String())
+	}
+	if content := readTaskFile(t, dir, "t1"); strings.Contains(content, "lane:") {
+		t.Errorf("expected the lane to be gone from the task file:\n%s", content)
+	}
+	if got := getTask(t, srv, "t1"); got.Lane != "" {
+		t.Errorf("lane = %q, want empty", got.Lane)
 	}
 }
 
-func TestHandleUpdateTask_invalidLane(t *testing.T) {
+func TestHandleUpdateTask_unknownBoardAndLaneAccepted(t *testing.T) {
 	srv, dir := newTestServer(t)
 	seedTask(t, srv, dir, &task.Task{Name: "t1", Lane: "backlog"})
 
-	w := do(t, srv, http.MethodPut, "/api/tasks/t1", `{"name":"t1","lane":"fantasy"}`)
-	if w.Code != http.StatusBadRequest {
-		t.Fatalf("status = %d, want 400", w.Code)
+	w := do(t, srv, http.MethodPut, "/api/tasks/t1", `{"name":"t1","board":"ghost","lane":"fantasy"}`)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200, body: %s", w.Code, w.Body.String())
+	}
+	content := readTaskFile(t, dir, "t1")
+	for _, want := range []string{"board: ghost\n", "lane: fantasy\n"} {
+		if !strings.Contains(content, want) {
+			t.Errorf("task file missing %q:\n%s", want, content)
+		}
+	}
+	if got := getTask(t, srv, "t1"); got.Board != "ghost" || got.Lane != "fantasy" {
+		t.Errorf("board=%q lane=%q, want board=ghost lane=fantasy", got.Board, got.Lane)
 	}
 }
 
@@ -570,13 +642,137 @@ func TestHandlePatchTask_invalidJSON(t *testing.T) {
 	}
 }
 
-func TestHandlePatchTask_invalidLane(t *testing.T) {
+func TestHandlePatchTask_unknownBoardAndLaneAccepted(t *testing.T) {
 	srv, dir := newTestServer(t)
 	seedTask(t, srv, dir, &task.Task{Name: "p1", Lane: "backlog"})
 
-	w := do(t, srv, http.MethodPatch, "/api/tasks/p1", `{"lane":"fantasy"}`)
-	if w.Code != http.StatusBadRequest {
-		t.Fatalf("status = %d, want 400", w.Code)
+	w := do(t, srv, http.MethodPatch, "/api/tasks/p1", `{"board":"ghost","lane":"fantasy"}`)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200, body: %s", w.Code, w.Body.String())
+	}
+	if got := getTask(t, srv, "p1"); got.Board != "ghost" || got.Lane != "fantasy" {
+		t.Errorf("board=%q lane=%q, want board=ghost lane=fantasy", got.Board, got.Lane)
+	}
+}
+
+func TestHandlePatchTask_changingBoardLeavesLaneUntouched(t *testing.T) {
+	srv, dir, _ := newTestServerWithBoard(t)
+	seedTask(t, srv, dir, &task.Task{Name: "p1", Board: "proja", Lane: "triage"})
+
+	for _, board := range []string{"elsewhere", ""} {
+		w := do(t, srv, http.MethodPatch, "/api/tasks/p1", `{"board":"`+board+`"}`)
+		if w.Code != http.StatusOK {
+			t.Fatalf("board %q: status = %d, want 200, body: %s", board, w.Code, w.Body.String())
+		}
+		if got := getTask(t, srv, "p1"); got.Board != board || got.Lane != "triage" {
+			t.Errorf("board=%q lane=%q, want board=%q lane=triage", got.Board, got.Lane, board)
+		}
+	}
+
+	content := readTaskFile(t, dir, "p1")
+	if strings.Contains(content, "board:") || !strings.Contains(content, "lane: triage\n") {
+		t.Errorf("expected the board cleared and the lane kept in the task file:\n%s", content)
+	}
+}
+
+func TestHandlePatchTask_clearsLane(t *testing.T) {
+	srv, dir, _ := newTestServerWithBoard(t)
+	seedTask(t, srv, dir, &task.Task{Name: "p1", Board: "proja", Lane: "triage"})
+
+	w := do(t, srv, http.MethodPatch, "/api/tasks/p1", `{"lane":""}`)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200, body: %s", w.Code, w.Body.String())
+	}
+	if got := getTask(t, srv, "p1"); got.Board != "proja" || got.Lane != "" {
+		t.Errorf("board=%q lane=%q, want board=proja and no lane", got.Board, got.Lane)
+	}
+	content := readTaskFile(t, dir, "p1")
+	if strings.Contains(content, "lane:") || !strings.Contains(content, "board: proja\n") {
+		t.Errorf("expected the lane cleared and the board kept in the task file:\n%s", content)
+	}
+
+	listed := do(t, srv, http.MethodGet, "/api/tasks?board=proja", "")
+	var body map[string][]TaskResponse
+	json.Unmarshal(listed.Body.Bytes(), &body)
+	if len(body["tasks"]) != 1 || body["tasks"][0].Lane != "" {
+		t.Errorf("expected the lane-less task still listed on its board, got %v", body["tasks"])
+	}
+}
+
+// listedNames returns the names of the tasks GET path lists.
+func listedNames(t *testing.T, srv *Server, path string) []string {
+	t.Helper()
+	w := do(t, srv, http.MethodGet, path, "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("GET %s: status = %d, want 200, body: %s", path, w.Code, w.Body.String())
+	}
+	var body map[string][]TaskResponse
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+		t.Fatalf("GET %s: %v", path, err)
+	}
+	names := []string{}
+	for _, tr := range body["tasks"] {
+		names = append(names, tr.Name)
+	}
+	return names
+}
+
+func TestHandlePatchTask_clearsBoard(t *testing.T) {
+	srv, dir, _ := newTestServerWithBoard(t)
+	seedTask(t, srv, dir, &task.Task{Name: "p1", Board: "proja", Lane: "triage"})
+
+	w := do(t, srv, http.MethodPatch, "/api/tasks/p1", `{"board":""}`)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200, body: %s", w.Code, w.Body.String())
+	}
+	var resp TaskResponse
+	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("decoding response: %v", err)
+	}
+	if resp.Board != "" || resp.Lane != "triage" {
+		t.Errorf("response board=%q lane=%q, want no board and lane=triage", resp.Board, resp.Lane)
+	}
+	if got := getTask(t, srv, "p1"); got.Board != "" || got.Lane != "triage" {
+		t.Errorf("board=%q lane=%q, want no board and lane=triage", got.Board, got.Lane)
+	}
+	content := readTaskFile(t, dir, "p1")
+	if strings.Contains(content, "board:") || !strings.Contains(content, "lane: triage\n") {
+		t.Errorf("expected the board cleared and the lane kept in the task file:\n%s", content)
+	}
+
+	if names := listedNames(t, srv, "/api/tasks?board=proja"); len(names) != 0 {
+		t.Errorf("expected the task off its old board, but ?board=proja lists %v", names)
+	}
+	if names := listedNames(t, srv, "/api/tasks?unassigned=true"); len(names) != 1 || names[0] != "p1" {
+		t.Errorf("expected the board-less task to be unassigned, got %v", names)
+	}
+}
+
+func TestHandlePatchTask_clearsBoardAndLane(t *testing.T) {
+	srv, dir, _ := newTestServerWithBoard(t)
+	seedTask(t, srv, dir, &task.Task{Name: "p1", Description: "Keep me", Board: "proja", Lane: "triage"})
+
+	w := do(t, srv, http.MethodPatch, "/api/tasks/p1", `{"board":"","lane":""}`)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200, body: %s", w.Code, w.Body.String())
+	}
+	got := getTask(t, srv, "p1")
+	if got.Board != "" || got.Lane != "" {
+		t.Errorf("board=%q lane=%q, want neither", got.Board, got.Lane)
+	}
+	if got.Description != "Keep me" {
+		t.Errorf("description = %q, want it untouched", got.Description)
+	}
+	content := readTaskFile(t, dir, "p1")
+	if strings.Contains(content, "board:") || strings.Contains(content, "lane:") {
+		t.Errorf("expected neither board nor lane in the task file:\n%s", content)
+	}
+
+	if names := listedNames(t, srv, "/api/tasks"); len(names) != 1 || names[0] != "p1" {
+		t.Errorf("expected the task still listed with no filter, got %v", names)
+	}
+	if names := listedNames(t, srv, "/api/tasks?unassigned=true"); len(names) != 1 || names[0] != "p1" {
+		t.Errorf("expected the task to be unassigned, got %v", names)
 	}
 }
 
@@ -785,13 +981,11 @@ func TestHandleListTasks_noBoardFilterCombinesAll(t *testing.T) {
 	}
 }
 
-// TestHandleListTasks_explicitEmptyBoardScopesToDefault proves that an
-// explicit ?board= (present, empty value) is distinguished from the board
-// param being absent entirely: it scopes to the default board only, rather
-// than falling back to the no-filter "combine all boards" behavior.
-func TestHandleListTasks_explicitEmptyBoardScopesToDefault(t *testing.T) {
+// A task with no board is on no board: there is no default board for an
+// empty ?board= to select, so it filters nothing, like an absent one.
+func TestHandleListTasks_emptyBoardParamIsNoFilter(t *testing.T) {
 	srv, dir, _ := newTestServerWithBoard(t)
-	seedTask(t, srv, dir, &task.Task{Name: "default-a", Lane: "backlog", Board: ""})
+	seedTask(t, srv, dir, &task.Task{Name: "boardless", Lane: "backlog"})
 	seedTask(t, srv, dir, &task.Task{Name: "proja-1", Lane: "triage", Board: "proja"})
 
 	w := do(t, srv, http.MethodGet, "/api/tasks?board=", "")
@@ -800,13 +994,123 @@ func TestHandleListTasks_explicitEmptyBoardScopesToDefault(t *testing.T) {
 	}
 	var body map[string][]TaskResponse
 	json.Unmarshal(w.Body.Bytes(), &body)
-	if len(body["tasks"]) != 1 || body["tasks"][0].Name != "default-a" {
-		t.Errorf("explicit empty board filter = %v, want only default-a", body["tasks"])
+	if len(body["tasks"]) != 2 {
+		t.Errorf("?board= returned %v, want both tasks", body["tasks"])
+	}
+}
+
+// No board's task list includes a task that names no board.
+func TestHandleListTasks_boardlessTaskIsOnNoBoard(t *testing.T) {
+	srv, dir, _ := newTestServerWithBoard(t)
+	seedTask(t, srv, dir, &task.Task{Name: "boardless", Lane: "triage"})
+
+	for _, b := range getBoards(t, srv) {
+		w := do(t, srv, http.MethodGet, "/api/tasks?board="+b.Name, "")
+		var body map[string][]TaskResponse
+		json.Unmarshal(w.Body.Bytes(), &body)
+		if len(body["tasks"]) != 0 {
+			t.Errorf("board %q lists %v, want no tasks", b.Name, body["tasks"])
+		}
+	}
+}
+
+// listedTaskNames GETs path and returns the names of the tasks it lists, in
+// response order.
+func listedTaskNames(t *testing.T, srv *Server, path string) []string {
+	t.Helper()
+	w := do(t, srv, http.MethodGet, path, "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("GET %s status = %d, want 200: %s", path, w.Code, w.Body.String())
+	}
+	var body map[string][]TaskResponse
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+		t.Fatalf("GET %s: %v", path, err)
+	}
+	names := []string{}
+	for _, tk := range body["tasks"] {
+		names = append(names, tk.Name)
+	}
+	return names
+}
+
+func TestHandleListTasks_unassigned(t *testing.T) {
+	srv, dir, _ := newTestServerWithBoard(t)
+	seedTask(t, srv, dir, &task.Task{Name: "placed", Board: "proja", Lane: "triage"})
+	seedTask(t, srv, dir, &task.Task{Name: "bare"})
+	seedTask(t, srv, dir, &task.Task{Name: "no-board", Lane: "triage"})
+	seedTask(t, srv, dir, &task.Task{Name: "no-lane", Board: "proja"})
+	seedTask(t, srv, dir, &task.Task{Name: "unknown-board", Board: "ghost", Lane: "triage"})
+	seedTask(t, srv, dir, &task.Task{Name: "unknown-lane", Board: "proja", Lane: "nowhere"})
+
+	got := listedTaskNames(t, srv, "/api/tasks?unassigned=true")
+	want := []string{"bare", "no-board", "no-lane", "unknown-board", "unknown-lane"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("?unassigned=true = %v, want %v", got, want)
+	}
+
+	// Anything but a true value leaves the filter off.
+	if got := listedTaskNames(t, srv, "/api/tasks?unassigned=false"); len(got) != 6 {
+		t.Errorf("?unassigned=false = %v, want all 6 tasks", got)
+	}
+}
+
+func TestHandleListTasks_unassignedCombinesWithOtherFilters(t *testing.T) {
+	srv, dir, _ := newTestServerWithBoard(t)
+	seedTask(t, srv, dir, &task.Task{Name: "placed", Board: "proja", Lane: "triage"})
+	seedTask(t, srv, dir, &task.Task{Name: "no-board", Lane: "nowhere"})
+	seedTask(t, srv, dir, &task.Task{Name: "no-lane", Board: "proja", Status: "blocked"})
+	seedTask(t, srv, dir, &task.Task{Name: "unknown-lane", Board: "proja", Lane: "nowhere"})
+
+	cases := []struct {
+		query string
+		want  []string
+	}{
+		{"unassigned=true&board=proja", []string{"no-lane", "unknown-lane"}},
+		{"unassigned=true&lane=nowhere", []string{"no-board", "unknown-lane"}},
+		{"unassigned=true&board=proja&lane=nowhere", []string{"unknown-lane"}},
+		{"unassigned=true&status=blocked", []string{"no-lane"}},
+	}
+	for _, c := range cases {
+		if got := listedTaskNames(t, srv, "/api/tasks?"+c.query); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("?%s = %v, want %v", c.query, got, c.want)
+		}
+	}
+}
+
+// Deleting a Lane file orphans its tasks on the next request and restoring
+// it places them again; the task file is never touched.
+func TestHandleListTasks_unassignedFollowsLaneFile(t *testing.T) {
+	srv, dir, boardDir := newTestServerWithBoard(t)
+	seedTask(t, srv, dir, &task.Task{Name: "placed", Board: "proja", Lane: "triage"})
+	before := readTaskFile(t, dir, "placed")
+	lanePath := filepath.Join(boardDir, "triage.md")
+
+	if got := listedTaskNames(t, srv, "/api/tasks?unassigned=true"); len(got) != 0 {
+		t.Fatalf("unassigned with the lane present = %v, want none", got)
+	}
+
+	if err := os.Remove(lanePath); err != nil {
+		t.Fatalf("Remove: %v", err)
+	}
+	if got := listedTaskNames(t, srv, "/api/tasks?unassigned=true"); !reflect.DeepEqual(got, []string{"placed"}) {
+		t.Errorf("unassigned after deleting the Lane file = %v, want [placed]", got)
+	}
+
+	writeBoardFile(t, boardDir, "triage.md", "---\norder: 1\n---\n")
+	if got := listedTaskNames(t, srv, "/api/tasks?unassigned=true"); len(got) != 0 {
+		t.Errorf("unassigned after restoring the Lane file = %v, want none", got)
+	}
+
+	if after := readTaskFile(t, dir, "placed"); after != before {
+		t.Errorf("task file changed:\nbefore:\n%s\nafter:\n%s", before, after)
+	}
+	if got := getTask(t, srv, "placed"); got.Board != "proja" || got.Lane != "triage" {
+		t.Errorf("placed = board %q lane %q, want proja/triage", got.Board, got.Lane)
 	}
 }
 
 func TestHandleCreateTask_withBoard(t *testing.T) {
-	srv, _, boardDir := newTestServerWithBoard(t)
+	srv, dir, boardDir := newTestServerWithBoard(t)
 
 	w := do(t, srv, http.MethodPost, "/api/tasks", `{"name":"proja-1","lane":"triage","board":"proja"}`)
 	if w.Code != http.StatusCreated {
@@ -818,42 +1122,78 @@ func TestHandleCreateTask_withBoard(t *testing.T) {
 		t.Errorf("Board = %q, want %q", resp.Board, "proja")
 	}
 
-	if _, err := os.Stat(filepath.Join(boardDir, "proja-1.md")); err != nil {
-		t.Errorf("expected task file in board dir: %v", err)
+	// The task lives in tasks_dir and names its board in frontmatter; the
+	// board's own directory is not where it goes.
+	if content := readTaskFile(t, dir, "proja-1"); !strings.Contains(content, "board: proja\n") {
+		t.Errorf("expected board recorded in frontmatter:\n%s", content)
+	}
+	if _, err := os.Stat(filepath.Join(boardDir, "proja-1.md")); !os.IsNotExist(err) {
+		t.Errorf("expected no task file in the board's directory (stat err: %v)", err)
+	}
+	if got := getTask(t, srv, "proja-1"); got.Board != "proja" {
+		t.Errorf("GET Board = %q, want %q", got.Board, "proja")
 	}
 }
 
-func TestHandleCreateTask_unconfiguredBoard(t *testing.T) {
-	srv, _, _ := newTestServerWithBoard(t)
+func TestHandleCreateTask_unknownBoardAndLaneAccepted(t *testing.T) {
+	srv, dir, _ := newTestServerWithBoard(t)
 
-	w := do(t, srv, http.MethodPost, "/api/tasks", `{"name":"t1","lane":"backlog","board":"nope"}`)
-	if w.Code != http.StatusBadRequest {
-		t.Fatalf("status = %d, want 400, body: %s", w.Code, w.Body.String())
+	// "nope" is not a board, and "backlog" is not one of proja's lanes.
+	for name, body := range map[string]string{
+		"t1": `{"name":"t1","lane":"backlog","board":"nope"}`,
+		"t2": `{"name":"t2","lane":"backlog","board":"proja"}`,
+		"t3": `{"name":"t3","board":"nope"}`,
+	} {
+		w := do(t, srv, http.MethodPost, "/api/tasks", body)
+		if w.Code != http.StatusCreated {
+			t.Fatalf("%s: status = %d, want 201, body: %s", name, w.Code, w.Body.String())
+		}
+	}
+
+	if content := readTaskFile(t, dir, "t1"); !strings.Contains(content, "board: nope\n") || !strings.Contains(content, "lane: backlog\n") {
+		t.Errorf("expected board and lane recorded as given:\n%s", content)
+	}
+	if got := getTask(t, srv, "t3"); got.Board != "nope" || got.Lane != "" {
+		t.Errorf("t3: board=%q lane=%q, want board=nope and no lane", got.Board, got.Lane)
 	}
 }
 
-func TestHandleCreateTask_boardOwnLaneValidated(t *testing.T) {
-	srv, _, _ := newTestServerWithBoard(t)
+// TestHandleGetTask_boardFromFrontmatter proves a task's board is whatever
+// its file says, not where the file sits.
+func TestHandleGetTask_boardFromFrontmatter(t *testing.T) {
+	srv, dir, _ := newTestServerWithBoard(t)
+	seedTask(t, srv, dir, &task.Task{Name: "t1", Board: "proja", Lane: "triage"})
 
-	// "backlog" is a default-board lane, not one of proja's lanes.
-	w := do(t, srv, http.MethodPost, "/api/tasks", `{"name":"proja-1","lane":"backlog","board":"proja"}`)
-	if w.Code != http.StatusBadRequest {
-		t.Fatalf("status = %d, want 400, body: %s", w.Code, w.Body.String())
+	// Hand-edit the file to move the task, without re-syncing the index.
+	path := filepath.Join(dir, "t1.md")
+	if err := os.WriteFile(path, []byte("---\nname: t1\nboard: projb\nlane: triage\n---\n"), 0644); err != nil {
+		t.Fatalf("WriteFile: %v", err)
+	}
+
+	if got := getTask(t, srv, "t1"); got.Board != "projb" {
+		t.Errorf("Board = %q, want %q from frontmatter", got.Board, "projb")
 	}
 }
 
-func TestHandleUpdateTask_preservesBoard(t *testing.T) {
+// PUT is a full replace: board is an ordinary field taken from the body.
+func TestHandleUpdateTask_replacesBoard(t *testing.T) {
 	srv, dir, _ := newTestServerWithBoard(t)
 	seedTask(t, srv, dir, &task.Task{Name: "proja-1", Lane: "triage", Board: "proja"})
 
-	w := do(t, srv, http.MethodPut, "/api/tasks/proja-1", `{"name":"proja-1","lane":"shipped"}`)
+	w := do(t, srv, http.MethodPut, "/api/tasks/proja-1", `{"name":"proja-1","lane":"triage","board":"projb"}`)
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200, body: %s", w.Code, w.Body.String())
 	}
-	var resp TaskResponse
-	json.Unmarshal(w.Body.Bytes(), &resp)
-	if resp.Board != "proja" {
-		t.Errorf("Board = %q, want %q (preserved from existing task)", resp.Board, "proja")
+	if got := getTask(t, srv, "proja-1"); got.Board != "projb" || got.Lane != "triage" {
+		t.Errorf("board=%q lane=%q, want board=projb lane=triage", got.Board, got.Lane)
+	}
+
+	w = do(t, srv, http.MethodPut, "/api/tasks/proja-1", `{"name":"proja-1","lane":"triage"}`)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200, body: %s", w.Code, w.Body.String())
+	}
+	if got := getTask(t, srv, "proja-1"); got.Board != "" || got.Lane != "triage" {
+		t.Errorf("board=%q lane=%q, want no board and lane=triage", got.Board, got.Lane)
 	}
 }
 

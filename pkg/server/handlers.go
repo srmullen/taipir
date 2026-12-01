@@ -8,10 +8,11 @@ import (
 	"os"
 	osuser "os/user"
 	"path/filepath"
-	"sort"
+	"strconv"
 	"strings"
 	"time"
 
+	"srmullen/taipir/pkg/boards"
 	"srmullen/taipir/pkg/task"
 	"srmullen/taipir/pkg/user"
 	"srmullen/taipir/pkg/writepath"
@@ -25,16 +26,20 @@ func (s *Server) handleGetProject(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, projectResponse{Title: s.config().Title})
 }
 
+// handleGetBoards serves GET /api/boards: every board in boards_dir with
+// its lanes, read from disk on each request so a board or Lane file added,
+// edited or removed shows up without a restart (ADR-0028).
 func (s *Server) handleGetBoards(w http.ResponseWriter, r *http.Request) {
-	cfg := s.config()
-	boards := []boardResponse{
-		{Name: "", Lanes: lanesToResponse(cfg.Lanes, cfg.TasksDir), Prefix: filepath.Base(cfg.TasksDir)},
+	all, err := boards.List(s.config().BoardsDir)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
 	}
-	for name, b := range cfg.Boards {
-		boards = append(boards, boardResponse{Name: name, Lanes: lanesToResponse(b.Lanes, b.Dir), Prefix: b.Prefix})
+	out := make([]boardResponse, len(all))
+	for i, b := range all {
+		out[i] = boardToResponse(b)
 	}
-	sort.Slice(boards, func(i, j int) bool { return boards[i].Name < boards[j].Name })
-	writeJSON(w, http.StatusOK, boards)
+	writeJSON(w, http.StatusOK, out)
 }
 
 func (s *Server) handleListTasks(w http.ResponseWriter, r *http.Request) {
@@ -42,14 +47,23 @@ func (s *Server) handleListTasks(w http.ResponseWriter, r *http.Request) {
 	lane := q.Get("lane")
 	boardFilter := q.Get("board")
 
+	unassigned, _ := strconv.ParseBool(q.Get("unassigned"))
+
 	var tasks []*task.Task
 	var err error
 	switch {
+	case unassigned:
+		// The lanes that exist are read from disk on each request, so a
+		// Lane file removed or restored changes the result without a
+		// restart or a rebuild (ADR-0028).
+		var existing []boards.LaneRef
+		existing, err = boards.ExistingLanes(s.config().BoardsDir)
+		if err == nil {
+			tasks, err = s.store.Unassigned(existing)
+		}
 	case lane != "":
 		tasks, err = s.store.QueryByLane(lane)
-	case q.Has("board"):
-		// Has, not != "", so an explicit ?board= (empty value) scopes to the
-		// default board rather than falling through to the no-filter case.
+	case boardFilter != "":
 		tasks, err = s.store.QueryByBoard(boardFilter)
 	default:
 		tasks, err = s.store.QueryAll()
@@ -59,12 +73,10 @@ func (s *Server) handleListTasks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Known gap: when ?lane= is also set, the switch above takes the
-	// QueryByLane path and skips QueryByBoard, so an explicit empty ?board=
-	// (the default board) isn't enforced here — Filter.Board=="" is a no-op,
-	// same as "no board filter" (see task.Filter.Apply). Only affects callers
-	// combining lane and an explicit default-board filter; no current caller
-	// does this. Revisit if/when a caller needs both scoped together.
+	// The switch above pushes down one of unassigned, lane or board; the
+	// rest are applied here. An empty board means no board filter: a task
+	// with no board is on no board, so there is nothing for an empty value
+	// to select.
 	f := task.Filter{
 		Status:     q.Get("status"),
 		AssignedTo: q.Get("assigned"),
@@ -72,6 +84,7 @@ func (s *Server) handleListTasks(w http.ResponseWriter, r *http.Request) {
 		Priority:   q.Get("priority"),
 		Parent:     q.Get("parent"),
 		Board:      boardFilter,
+		Lane:       lane,
 	}
 	tasks = f.Apply(tasks)
 
@@ -103,9 +116,6 @@ func (s *Server) handleGetTask(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "failed to read task file")
 		return
 	}
-	// Board is derived from file location, not part of frontmatter, so
-	// ParseFile never populates it (see ADR-0001); carry it over from the DB.
-	full.Board = t.Board
 
 	writeJSON(w, http.StatusOK, taskToResponse(full))
 }
@@ -121,22 +131,10 @@ func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, `"name" is required`)
 		return
 	}
-	if strings.TrimSpace(req.Lane) == "" {
-		writeError(w, http.StatusBadRequest, `"lane" is required`)
-		return
-	}
 
-	bc, ok := s.config().ResolveBoard(req.Board)
-	if !ok {
-		writeError(w, http.StatusBadRequest, fmt.Sprintf("board %q is not configured", req.Board))
-		return
-	}
-	targetDir := bc.Dir
-
-	if !laneValid(req.Lane, bc.Lanes.Names()) {
-		writeError(w, http.StatusBadRequest, fmt.Sprintf("lane %q is not configured", req.Lane))
-		return
-	}
+	// board and lane are ordinary optional fields: neither is validated, and
+	// the task is always written to tasks_dir whatever its board (ADR-0028).
+	targetDir := s.config().TasksDir
 
 	createdAt := req.CreatedAt
 	if createdAt == "" {
@@ -193,10 +191,6 @@ func (s *Server) handleUpdateTask(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "name in body does not match URL")
 		return
 	}
-	if strings.TrimSpace(req.Lane) == "" {
-		writeError(w, http.StatusBadRequest, `"lane" is required`)
-		return
-	}
 
 	existing, err := s.store.QueryByName(name)
 	if err != nil {
@@ -208,16 +202,11 @@ func (s *Server) handleUpdateTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if !laneValid(req.Lane, s.config().LanesForBoard(existing.Board)) {
-		writeError(w, http.StatusBadRequest, fmt.Sprintf("lane %q is not configured", req.Lane))
-		return
-	}
-
 	t := &task.Task{
 		Name:        req.Name,
 		Description: req.Description,
 		Lane:        req.Lane,
-		Board:       existing.Board,
+		Board:       req.Board,
 		Status:      req.Status,
 		Tags:        req.Tags,
 		CreatedAt:   req.CreatedAt,
@@ -260,9 +249,6 @@ func (s *Server) handlePatchTask(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "failed to read task file")
 		return
 	}
-	// Board is derived from file location, not part of frontmatter, so
-	// ParseFile never populates it (see ADR-0001); carry it over from the DB.
-	full.Board = existing.Board
 
 	var patch PatchRequest
 	if err := json.NewDecoder(r.Body).Decode(&patch); err != nil {
@@ -271,11 +257,6 @@ func (s *Server) handlePatchTask(w http.ResponseWriter, r *http.Request) {
 	}
 
 	applyPatch(full, patch)
-
-	if patch.Lane != nil && !laneValid(full.Lane, s.config().LanesForBoard(full.Board)) {
-		writeError(w, http.StatusBadRequest, fmt.Sprintf("lane %q is not configured", full.Lane))
-		return
-	}
 
 	if err := writepath.Update(full, s.store); err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
@@ -309,16 +290,6 @@ func (s *Server) handleDeleteTask(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.WriteHeader(http.StatusNoContent)
-}
-
-// laneValid returns true if lane is in the configured lanes list.
-func laneValid(lane string, lanes []string) bool {
-	for _, l := range lanes {
-		if l == lane {
-			return true
-		}
-	}
-	return false
 }
 
 // writeUserValidationErrors writes a 400 response joining u.Validate()'s

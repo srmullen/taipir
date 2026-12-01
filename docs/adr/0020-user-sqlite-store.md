@@ -1,6 +1,6 @@
 # User gets its own `UserStore` interface, sharing the project's one SQLite schema and connection
 
-With the User entity's file layout fixed (docs/adr/0018-user-schema-and-layout.md), it needed a derived-index counterpart — the same file-is-truth/SQLite-is-projection relationship `Task` already has (see **Task** and **Write path** in CONTEXT.md).
+With the User entity's file layout fixed (docs/adr/0018-user-schema-and-layout.md), it needed a derived-index counterpart — the same file-is-truth/SQLite-is-projection relationship `Task` already has (see **Task** and **Write path** in GLOSSARY.md).
 
 `UserStore` is a new interface, not an extension of the existing `Store`. `Store`'s own doc comment already scopes it to "task persistence backends," and its `Children`/`Blockers`/`Unblocked`/`QueryByLane`/`QueryByBoard` methods exist specifically because `Task` has parent/depends-on hierarchy and lane/board partitioning — none of which `User` has. Folding User into `Store` would force either dead methods on every implementer or an interface that's a grab-bag of two unrelated entities. `UserStore` carries only what `User` actually needs: `Close`, `Build`, `Upsert`, `Delete`, `QueryAll`, `QueryByName`.
 

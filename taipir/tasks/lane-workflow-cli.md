@@ -1,6 +1,7 @@
 ---
 name: lane-workflow-cli
 description: taipir lane workflow CLI command reading via pkg/laneworkflow
+board: main
 lane: done
 status: complete
 tags: ready-for-agent

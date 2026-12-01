@@ -1,6 +1,7 @@
 ---
 name: frontend-playwright-install
 description: Install @playwright/test, write playwright.config.ts, add npm scripts, and confirm a smoke test runs headlessly.
+board: main
 lane: done
 status: complete
 tags: frontend, svelte, testing

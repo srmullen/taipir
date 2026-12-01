@@ -182,12 +182,9 @@ func TestListCmd_ParentFilter(t *testing.T) {
 // (QueryByLane) and board is still enforced via the residual Filter.Apply
 // pass rather than being dropped.
 func TestListCmd_LaneAndBoardPrecedence(t *testing.T) {
-	_, dbPath := seedBoardTasks(t, `
-[boards.proja]
-lanes = ["triage", "done"]
-`, map[string]string{
-		"default-a.md":     "---\nname: default-a\nlane: triage\n---\n",
-		"proja/proja-1.md": "---\nname: proja-1\nlane: triage\n---\n",
+	_, dbPath := seedBoardTasks(t, map[string]string{
+		"boardless.md": "---\nname: boardless\nlane: triage\n---\n",
+		"proja-1.md":   "---\nname: proja-1\nboard: proja\nlane: triage\n---\n",
 	})
 
 	stdout, stderr, err := executeCommand([]string{
@@ -199,8 +196,8 @@ lanes = ["triage", "done"]
 	if !strings.Contains(stdout, "proja-1") {
 		t.Errorf("expected proja-1 (lane triage, board proja):\n%s", stdout)
 	}
-	if strings.Contains(stdout, "default-a") {
-		t.Errorf("default-a is on the default board, should not appear:\n%s", stdout)
+	if strings.Contains(stdout, "boardless") {
+		t.Errorf("boardless is on no board, should not appear:\n%s", stdout)
 	}
 }
 
@@ -216,15 +213,16 @@ func TestListCmd_FlagsInHelp(t *testing.T) {
 	}
 }
 
-// seedBoardTasks chdirs into a fresh temp dir, writes a taipir.toml declaring
-// the given boards, writes the given task files (relative to tasks_dir), and
+// seedBoardTasks chdirs into a fresh temp project whose boards_dir holds
+// projaBoard, writes the given task files (relative to tasks_dir), and
 // builds the index. Returns the temp dir and db path.
-func seedBoardTasks(t *testing.T, boardsTOML string, files map[string]string) (dir, dbPath string) {
+func seedBoardTasks(t *testing.T, files map[string]string) (dir, dbPath string) {
 	t.Helper()
 	dir = chdirTemp(t)
 	tasksDir := filepath.Join(dir, "tasks")
 
-	os.WriteFile(filepath.Join(dir, "taipir.toml"), []byte("tasks_dir = \"tasks\"\n"+boardsTOML), 0644)
+	os.WriteFile(filepath.Join(dir, "taipir.toml"), []byte("tasks_dir = \"tasks\"\n"), 0644)
+	writeBoards(t, filepath.Join(dir, "boards"), projaBoard)
 
 	for rel, content := range files {
 		path := filepath.Join(tasksDir, rel)
@@ -244,12 +242,9 @@ func seedBoardTasks(t *testing.T, boardsTOML string, files map[string]string) (d
 }
 
 func TestListCmd_BoardFilter(t *testing.T) {
-	_, dbPath := seedBoardTasks(t, `
-[boards.proja]
-lanes = ["triage", "done"]
-`, map[string]string{
-		"default-a.md":     "---\nname: default-a\nlane: backlog\n---\n",
-		"proja/proja-1.md": "---\nname: proja-1\nlane: triage\n---\n",
+	_, dbPath := seedBoardTasks(t, map[string]string{
+		"boardless.md": "---\nname: boardless\nlane: backlog\n---\n",
+		"proja-1.md":   "---\nname: proja-1\nboard: proja\nlane: triage\n---\n",
 	})
 
 	stdout, stderr, err := executeCommand([]string{"list", "--db-path", dbPath, "--board", "proja"})
@@ -259,26 +254,23 @@ lanes = ["triage", "done"]
 	if !strings.Contains(stdout, "proja-1") {
 		t.Errorf("expected proja-1 in output:\n%s", stdout)
 	}
-	if strings.Contains(stdout, "default-a") {
-		t.Errorf("default-a should not appear when filtered to board proja:\n%s", stdout)
+	if strings.Contains(stdout, "boardless") {
+		t.Errorf("boardless should not appear when filtered to board proja:\n%s", stdout)
 	}
 }
 
 func TestListCmd_NoBoardFilterCombinesAllBoards(t *testing.T) {
-	_, dbPath := seedBoardTasks(t, `
-[boards.proja]
-lanes = ["triage", "done"]
-`, map[string]string{
-		"default-a.md":     "---\nname: default-a\nlane: backlog\n---\n",
-		"proja/proja-1.md": "---\nname: proja-1\nlane: triage\n---\n",
+	_, dbPath := seedBoardTasks(t, map[string]string{
+		"boardless.md": "---\nname: boardless\nlane: backlog\n---\n",
+		"proja-1.md":   "---\nname: proja-1\nboard: proja\nlane: triage\n---\n",
 	})
 
 	stdout, stderr, err := executeCommand([]string{"list", "--db-path", dbPath})
 	if err != nil {
 		t.Fatalf("unexpected error: %v\nstderr: %s", err, stderr)
 	}
-	if !strings.Contains(stdout, "default-a") {
-		t.Errorf("expected default-a in combined output:\n%s", stdout)
+	if !strings.Contains(stdout, "boardless") {
+		t.Errorf("expected boardless in combined output:\n%s", stdout)
 	}
 	if !strings.Contains(stdout, "proja-1") {
 		t.Errorf("expected proja-1 in combined output:\n%s", stdout)
@@ -288,5 +280,104 @@ lanes = ["triage", "done"]
 	}
 	if !strings.Contains(stdout, "proja") {
 		t.Errorf("expected proja board name in output:\n%s", stdout)
+	}
+}
+
+// listedNames runs `taipir list` with the given extra args and returns the
+// task names it printed, in output order.
+func listedNames(t *testing.T, dbPath string, args ...string) []string {
+	t.Helper()
+	stdout, stderr, err := executeCommand(append([]string{"list", "--db-path", dbPath}, args...))
+	if err != nil {
+		t.Fatalf("list %v: %v\nstderr: %s", args, err, stderr)
+	}
+	names := []string{}
+	lines := strings.Split(strings.TrimSpace(stdout), "\n")
+	for _, line := range lines[1:] { // skip the header row
+		if fields := strings.Fields(line); len(fields) > 0 {
+			names = append(names, fields[0])
+		}
+	}
+	return names
+}
+
+func TestListCmd_Unassigned(t *testing.T) {
+	_, dbPath := seedBoardTasks(t, map[string]string{
+		"placed.md":        "---\nname: placed\nboard: proja\nlane: triage\n---\n",
+		"bare.md":          "---\nname: bare\n---\n",
+		"no-board.md":      "---\nname: no-board\nlane: triage\n---\n",
+		"no-lane.md":       "---\nname: no-lane\nboard: proja\n---\n",
+		"unknown-board.md": "---\nname: unknown-board\nboard: ghost\nlane: triage\n---\n",
+		"unknown-lane.md":  "---\nname: unknown-lane\nboard: proja\nlane: nowhere\n---\n",
+	})
+
+	got := listedNames(t, dbPath, "--unassigned")
+	want := []string{"bare", "no-board", "no-lane", "unknown-board", "unknown-lane"}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Errorf("list --unassigned = %v, want %v", got, want)
+	}
+}
+
+func TestListCmd_UnassignedCombinesWithBoardAndLane(t *testing.T) {
+	_, dbPath := seedBoardTasks(t, map[string]string{
+		"placed.md":        "---\nname: placed\nboard: proja\nlane: triage\n---\n",
+		"no-board.md":      "---\nname: no-board\nlane: nowhere\n---\n",
+		"no-lane.md":       "---\nname: no-lane\nboard: proja\n---\n",
+		"unknown-board.md": "---\nname: unknown-board\nboard: ghost\nlane: nowhere\n---\n",
+		"unknown-lane.md":  "---\nname: unknown-lane\nboard: proja\nlane: nowhere\n---\n",
+	})
+
+	got := listedNames(t, dbPath, "--unassigned", "--board", "proja")
+	if want := "no-lane,unknown-lane"; strings.Join(got, ",") != want {
+		t.Errorf("list --unassigned --board proja = %v, want %s", got, want)
+	}
+
+	got = listedNames(t, dbPath, "--unassigned", "--board", "proja", "--lane", "nowhere")
+	if want := "unknown-lane"; strings.Join(got, ",") != want {
+		t.Errorf("list --unassigned --board proja --lane nowhere = %v, want %s", got, want)
+	}
+}
+
+// Deleting a Lane file orphans its tasks and restoring it places them
+// again, with no rebuild and no change to the task file in between.
+func TestListCmd_UnassignedFollowsLaneFile(t *testing.T) {
+	dir, dbPath := seedBoardTasks(t, map[string]string{
+		"placed.md": "---\nname: placed\nboard: proja\nlane: triage\n---\n",
+	})
+	taskPath := filepath.Join(dir, "tasks", "placed.md")
+	lanePath := filepath.Join(dir, "boards", "proja", "triage.md")
+	before, err := os.ReadFile(taskPath)
+	if err != nil {
+		t.Fatalf("ReadFile: %v", err)
+	}
+	laneFile, err := os.ReadFile(lanePath)
+	if err != nil {
+		t.Fatalf("ReadFile: %v", err)
+	}
+
+	if got := listedNames(t, dbPath, "--unassigned"); len(got) != 0 {
+		t.Fatalf("list --unassigned with the lane present = %v, want none", got)
+	}
+
+	if err := os.Remove(lanePath); err != nil {
+		t.Fatalf("Remove: %v", err)
+	}
+	if got := listedNames(t, dbPath, "--unassigned"); strings.Join(got, ",") != "placed" {
+		t.Errorf("list --unassigned after deleting the Lane file = %v, want [placed]", got)
+	}
+
+	if err := os.WriteFile(lanePath, laneFile, 0644); err != nil {
+		t.Fatalf("WriteFile: %v", err)
+	}
+	if got := listedNames(t, dbPath, "--unassigned"); len(got) != 0 {
+		t.Errorf("list --unassigned after restoring the Lane file = %v, want none", got)
+	}
+
+	after, err := os.ReadFile(taskPath)
+	if err != nil {
+		t.Fatalf("ReadFile: %v", err)
+	}
+	if string(after) != string(before) {
+		t.Errorf("task file changed:\nbefore:\n%s\nafter:\n%s", before, after)
 	}
 }

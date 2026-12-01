@@ -1,6 +1,7 @@
 ---
 name: cli-list-by-arbitrary-flag-filter-helper
 description: Add a ContainsValue helper to pkg/task for CSV-aware field matching.
+board: main
 lane: done
 status: complete
 tags: enhancement, task

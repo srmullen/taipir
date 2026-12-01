@@ -1,6 +1,7 @@
 ---
 name: cli-execute-command-local
 description: Implement LocalExecutor that runs a configured shell script with task fields as env vars.
+board: main
 lane: done
 tags: epic, cli, planning
 created-at: "2026-02-24"

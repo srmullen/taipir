@@ -4,7 +4,9 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"slices"
 
+	"srmullen/taipir/pkg/boards"
 	"srmullen/taipir/pkg/config"
 	"srmullen/taipir/pkg/executor"
 	"srmullen/taipir/pkg/store"
@@ -44,18 +46,19 @@ func newExecuteCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			completedLanes := completedLaneSet(cfg.Lanes.Names())
+			completed, err := boards.CompletedLanes(cfg.BoardsDir)
+			if err != nil {
+				return fmt.Errorf("reading boards: %w", err)
+			}
 			for _, b := range blockers {
-				if !completedLanes[b.Lane] {
-					return fmt.Errorf("task %q is blocked by %q (lane: %s)", name, b.Name, b.Lane)
+				if !slices.Contains(completed, boards.LaneRef{Board: b.Board, Lane: b.Lane}) {
+					return fmt.Errorf("task %q is blocked by %q (board: %s, lane: %s)", name, b.Name, b.Board, b.Lane)
 				}
 			}
 
-			// Move to in-progress
-			inProgressLane := cfg.Lanes[2].Name // third lane by convention
-			t.Lane = inProgressLane
-			if err := writeAndSync(t, st); err != nil {
-				return fmt.Errorf("moving task to in-progress: %w", err)
+			completedLane, err := firstCompletedLane(cfg, t.Board)
+			if err != nil {
+				return err
 			}
 
 			// Resolve executor type
@@ -65,7 +68,7 @@ func newExecuteCmd() *cobra.Command {
 			}
 
 			// Build the executor
-			ex, err := buildExecutor(execType, cfg, st)
+			ex, err := buildExecutor(execType, cfg, st, completedLane)
 			if err != nil {
 				return err
 			}
@@ -84,15 +87,38 @@ func newExecuteCmd() *cobra.Command {
 	return cmd
 }
 
-// buildExecutor constructs the right Executor from config.
-func buildExecutor(execType string, cfg *config.Config, st store.Store) (executor.Executor, error) {
+// firstCompletedLane returns the name of board's first `completed` lane in
+// lane order. It is empty when the task has no board, names one that does
+// not exist, or the board has no completed lane.
+func firstCompletedLane(cfg *config.Config, board string) (string, error) {
+	if board == "" {
+		return "", nil
+	}
+	b, ok, err := boards.Get(cfg.BoardsDir, board)
+	if err != nil {
+		return "", fmt.Errorf("reading board %q: %w", board, err)
+	}
+	if !ok {
+		return "", nil
+	}
+	for _, l := range b.Lanes {
+		if l.Completed {
+			return l.Name, nil
+		}
+	}
+	return "", nil
+}
+
+// buildExecutor constructs the right Executor from config. completedLane is
+// the lane a successfully executed task moves to; when empty the executor
+// leaves the task's lane alone.
+func buildExecutor(execType string, cfg *config.Config, st store.Store, completedLane string) (executor.Executor, error) {
 	switch execType {
 	case "local":
 		ec := cfg.Executors[execType] // zero value if absent
 		return &executor.LocalExecutor{
-			ScriptDir:   ec.ScriptDir,
-			DoneLane:    resolveDoneLane(cfg.Lanes.Names()),
-			BlockedLane: cfg.Lanes[1].Name, // second lane = todo / ready
+			ScriptDir:     ec.ScriptDir,
+			CompletedLane: completedLane,
 			WriteTask: func(t *task.Task) error {
 				return writeAndSync(t, st)
 			},
@@ -109,32 +135,4 @@ func writeAndSync(t *task.Task, st store.Store) error {
 		return fmt.Errorf("writing task file: %w", err)
 	}
 	return st.Upsert(t)
-}
-
-// completedLaneSet returns a set of lane names that are considered "done".
-func completedLaneSet(lanes []string) map[string]bool {
-	set := make(map[string]bool)
-	for _, l := range lanes {
-		if l == "done" || l == "complete" || l == "finished" || l == "shipped" {
-			set[l] = true
-		}
-	}
-	// Fallback: treat the second-to-last lane as done if no match
-	if len(set) == 0 && len(lanes) >= 2 {
-		set[lanes[len(lanes)-2]] = true
-	}
-	return set
-}
-
-// resolveDoneLane returns the first lane whose name looks like "done".
-func resolveDoneLane(lanes []string) string {
-	for _, l := range lanes {
-		if l == "done" || l == "complete" || l == "finished" || l == "shipped" {
-			return l
-		}
-	}
-	if len(lanes) >= 2 {
-		return lanes[len(lanes)-2]
-	}
-	return lanes[len(lanes)-1]
 }

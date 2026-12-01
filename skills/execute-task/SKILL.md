@@ -17,24 +17,17 @@ The argument to this skill is the task name (the `name` field from its frontmatt
 
 ## Step 0 — Discover project configuration
 
-Determine `$TASKS_DIR`, `$LANES`, `$IN_PROGRESS_LANE`, and `$DONE_LANE` before doing anything else.
+Determine `$TASKS_DIR`, `$BOARD`, `$LANES`, `$IN_PROGRESS_LANE`, and `$DONE_LANE` before doing anything else.
 
-**If `taipir config` is available** (run `taipir config --help` to check), run it and read `tasks_dir` and `lanes` from the output.
+Boards and lanes are files, not configuration. Run `taipir config` and read `tasks_dir` (`$TASKS_DIR`) and `boards_dir` from the output.
 
-**Otherwise**, read `taipir.toml` if it exists:
-
-```bash
-cat taipir.toml 2>/dev/null || echo "(no config file)"
-```
-
-Extract `tasks_dir` and `lanes`. If the file is absent or a field is missing, use defaults:
-- `$TASKS_DIR` → `tasks`
-- `$LANES` → `["backlog", "todo", "in-progress", "review", "done", "cancelled"]`
-
-From `$LANES`, determine:
-- **`$IN_PROGRESS_LANE`**: the lane that means "work has started". Look for a lane whose name contains `progress`, `doing`, `active`, or `started`. If none match, use the lane at index 2 (third lane).
-- **`$DONE_LANE`**: the lane that means "work is complete". Look for a lane whose name contains `done`, `complete`, `finished`, or `shipped`. If none match, use the last lane.
+- **`$BOARD`**: the board the work is on. If a task name was given, it is that task's board (`taipir show <task-name>` prints `Board:`). Otherwise it is the only subdirectory of `boards_dir`; if there are several, ask the user which board to work from.
+- **`$LANES`**: `$BOARD`'s lanes, in order. Each lane is a Lane file in `<boards_dir>/$BOARD/` — either `<lane>.md` or `<lane>/lane.md` (`board.md` is not a lane). Order them by the `order` value in each file's frontmatter, lowest first; lanes without one come last, by name. A running `taipir server` returns the same ordered list from `GET /api/boards`.
+- **`$DONE_LANE`**: the first lane in `$LANES` whose Lane file has `completed: true` in its frontmatter. Do not guess from lane names. If no lane is marked completed, ask the user.
+- **`$IN_PROGRESS_LANE`**: the lane that means "work has started". Look for a lane whose name contains `progress`, `doing`, `active`, or `started`. If none match, read the lanes' workflows (`taipir lane workflow <lane> --board $BOARD`) to find it, and ask the user if it is still unclear.
 - **Intake lanes**: the first two lanes in `$LANES` — used in Step 1 to find unstarted work.
+
+Whenever the task is in a lane, read that lane's workflow (`taipir lane workflow <lane> --board $BOARD`) and follow it; where it disagrees with the steps below, the workflow wins.
 
 ---
 
@@ -45,13 +38,13 @@ From `$LANES`, determine:
 **If no task name was provided**, list tasks from the intake lanes. Try the second lane first (typically where ready-to-start tasks live), then the first:
 
 ```bash
-taipir list --lane <second lane from $LANES>
+taipir list --board $BOARD --lane <second lane from $LANES>
 ```
 
 If that returns nothing:
 
 ```bash
-taipir list --lane <first lane from $LANES>
+taipir list --board $BOARD --lane <first lane from $LANES>
 ```
 
 Pick the first task in the list (topmost row). That is the task you will execute. Note its name.
@@ -76,7 +69,7 @@ $TASKS_DIR/<task-name>.md
 
 Study the **Goals**, acceptance criteria, and any other content in the markdown body. You must understand exactly what needs to be built before touching any code.
 
-Also check if the task lists child tasks or `depends-on` links. If any dependency task is not in `$DONE_LANE`, tell the user which tasks are blocking and stop.
+Also check if the task lists child tasks or `depends-on` links. If any dependency task is not in a lane marked `completed: true` on its own board, tell the user which tasks are blocking and stop.
 
 ---
 
@@ -177,6 +170,7 @@ For each follow-up item:
 ---
 name: <follow-up-name>
 description: <the follow-up item text, as a one-line summary>
+board: $BOARD
 lane: <first lane from $LANES>
 tags: <inherit relevant tags from the completed task>
 created-at: <today's date YYYY-MM-DD>

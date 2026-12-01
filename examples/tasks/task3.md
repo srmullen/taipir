@@ -1,6 +1,7 @@
 ---
 name: task3
 description: An example task 3.
+board: main
 lane: in-progress
 status: open
 tags: example, test

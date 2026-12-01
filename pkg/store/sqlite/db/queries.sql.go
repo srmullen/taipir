@@ -137,7 +137,7 @@ const listTasksByBoard = `-- name: ListTasksByBoard :many
 SELECT name, lane, board, description, status, tags, created_at, created_by, assigned_to, priority, parent, depends_on, related, due_date, updated_at, estimate, executor, file_path FROM tasks WHERE board = ? ORDER BY name
 `
 
-func (q *Queries) ListTasksByBoard(ctx context.Context, board string) ([]Task, error) {
+func (q *Queries) ListTasksByBoard(ctx context.Context, board sql.NullString) ([]Task, error) {
 	rows, err := q.db.QueryContext(ctx, listTasksByBoard, board)
 	if err != nil {
 		return nil, err
@@ -183,7 +183,7 @@ const listTasksByLane = `-- name: ListTasksByLane :many
 SELECT name, lane, board, description, status, tags, created_at, created_by, assigned_to, priority, parent, depends_on, related, due_date, updated_at, estimate, executor, file_path FROM tasks WHERE lane = ? ORDER BY name
 `
 
-func (q *Queries) ListTasksByLane(ctx context.Context, lane string) ([]Task, error) {
+func (q *Queries) ListTasksByLane(ctx context.Context, lane sql.NullString) ([]Task, error) {
 	rows, err := q.db.QueryContext(ctx, listTasksByLane, lane)
 	if err != nil {
 		return nil, err
@@ -425,8 +425,8 @@ ON CONFLICT(name) DO UPDATE SET
 
 type UpsertTaskParams struct {
 	Name        string
-	Lane        string
-	Board       string
+	Lane        sql.NullString
+	Board       sql.NullString
 	Description sql.NullString
 	Status      sql.NullString
 	Tags        sql.NullString

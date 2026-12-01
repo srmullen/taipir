@@ -1,12 +1,14 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte'
-  import { getBoards, listTasks, listUsers, lanesForBoard, boardLabel } from '../lib/api'
+  import { getBoards, listTasks, listUsers, lanesForBoard } from '../lib/api'
   import type { Board, Task, TaskListFilters, User } from '../lib/api'
   import { splitCSV, distinctTags } from '../lib/task-fields'
   import { Badge, Spinner, TagInput, UserPicker } from '../lib/components'
   import { startPolling } from '../lib/poll'
-  import { ALL_BOARDS, type ListQuery, type SortState } from '../lib/routes'
+  import type { ListQuery, SortState } from '../lib/routes'
 
+  // board is the scope: a board's name, or '' for "All tasks" — every task,
+  // whether or not it is on a board.
   let {
     board = '',
     initial = {},
@@ -31,13 +33,14 @@
   // filter thereafter, independent of the app-level board switcher.
   let boardFilter = $state(untrack(() => board))
 
-  // Seeded once the same way, from the route (a board-view hidden-lane count
-  // link, or the URL's own query params on a direct load/refresh — ADR-0024).
+  // Seeded once the same way, from the route (the URL's own query params on
+  // a direct load/refresh — ADR-0024).
   let laneFilter     = $state(untrack(() => initial.lane ?? ''))
   let statusFilter   = $state(untrack(() => initial.status ?? ''))
   let assignedFilter = $state(untrack(() => initial.assigned ?? ''))
   let priorityFilter = $state(untrack(() => initial.priority ?? ''))
   let tagsFilter     = $state(untrack(() => initial.tags ?? ''))
+  let unassignedFilter = $state(untrack(() => initial.unassigned ?? false))
 
   let sortCol = $state<keyof Task>(untrack(() => (initial.sort as keyof Task) ?? 'created_at'))
   let sortAsc = $state(untrack(() => initial.dir === 'asc'))
@@ -50,9 +53,13 @@
   let allTasksForTags = $state<Task[]>([])
   let tagCandidates = $derived(distinctTags(allTasksForTags))
 
-  // "All boards" has no single lane set of its own — falls back to the
-  // default board's lanes, matching the dropdown's pre-existing behavior.
-  let lanes = $derived(lanesForBoard(boards, boardFilter === ALL_BOARDS ? '' : boardFilter))
+  // "All tasks" has no single lane set of its own, so it offers every
+  // board's lane names (each once, in first-seen order).
+  let lanes = $derived(
+    boardFilter === ''
+      ? Array.from(new Set(boards.flatMap(b => b.lanes.map(l => l.name))))
+      : lanesForBoard(boards, boardFilter),
+  )
 
   let sorted = $derived([...tasks].sort((a, b) => {
     const av = a[sortCol] ?? ''
@@ -95,7 +102,8 @@
     if (assignedFilter) filters.assigned = assignedFilter
     if (priorityFilter) filters.priority = priorityFilter
     if (tagsFilter)     filters.tags     = tagsFilter
-    if (boardFilter !== ALL_BOARDS) filters.board = boardFilter
+    if (unassignedFilter) filters.unassigned = true
+    if (boardFilter)    filters.board    = boardFilter
     return filters
   }
 
@@ -134,8 +142,8 @@
 
   function onBoardFilterChange() {
     // Unlike the other filters, a board change is a full navigation (to
-    // that board's list route) rather than a query-param replace — "All
-    // boards" now has its own route too (/all/list), so this always fires.
+    // that board's list route, or /list for "All tasks") rather than a
+    // query-param replace.
     onboardchange?.(boardFilter)
     fetchTasks()
   }
@@ -161,7 +169,7 @@
   ]
 
   let cols = $derived(
-    boardFilter === ALL_BOARDS
+    boardFilter === ''
       ? [BASE_COLS[0], { key: 'board' as keyof Task, label: 'Board' }, ...BASE_COLS.slice(1)]
       : BASE_COLS,
   )
@@ -169,12 +177,12 @@
 
 <div class="list-view">
   <div class="filter-bar">
-    {#if boards.length > 1}
+    {#if boards.length > 0}
       <select class="board-filter" aria-label="Filter by board" bind:value={boardFilter} onchange={onBoardFilterChange}>
+        <option value="">All tasks</option>
         {#each boards as b (b.name)}
-          <option value={b.name}>{boardLabel(b.name)}</option>
+          <option value={b.name}>{b.name}</option>
         {/each}
-        <option value={ALL_BOARDS}>All boards</option>
       </select>
     {/if}
 
@@ -209,6 +217,11 @@
     />
 
     <TagInput bind:value={tagsFilter} candidates={tagCandidates} placeholder="Filter by tag…" onchange={() => { fetchTasks(); notifyState() }} />
+
+    <label class="unassigned-filter" title="Tasks on no column: no board, no lane, or a board or lane that does not exist">
+      <input type="checkbox" bind:checked={unassignedFilter} onchange={() => { fetchTasks(); notifyState() }} />
+      Unassigned
+    </label>
   </div>
 
   {#if error}
@@ -241,10 +254,10 @@
           {#each sorted as task}
             <tr onclick={() => onselect?.(task)}>
               <td class="name-cell">{task.name}</td>
-              {#if boardFilter === ALL_BOARDS}
-                <td>{boardLabel(task.board ?? '')}</td>
+              {#if boardFilter === ''}
+                <td>{task.board ?? ''}</td>
               {/if}
-              <td>{task.lane}</td>
+              <td>{task.lane ?? ''}</td>
               <td>{task.status ?? ''}</td>
               <td>{task.priority ?? ''}</td>
               <td class="tags-cell">
@@ -278,6 +291,21 @@
     border-radius: 6px;
     font-size: 0.875rem;
     background: #fff;
+  }
+
+  .filter-bar .unassigned-filter {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 4px;
+    font-size: 0.875rem;
+    color: #374151;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .filter-bar .unassigned-filter input {
+    padding: 0;
+    margin: 0;
   }
 
   .error-banner {

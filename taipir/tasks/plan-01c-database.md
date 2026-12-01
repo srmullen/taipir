@@ -1,6 +1,7 @@
 ---
 name: plan-01c-database
 description: Database interface and SQLite implementation
+board: main
 lane: done
 status: complete
 tags: plan, task-01

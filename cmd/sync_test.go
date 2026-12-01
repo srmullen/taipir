@@ -49,7 +49,7 @@ func TestSyncCmd_InvalidTask(t *testing.T) {
 	initDB(t, dir, dbPath)
 
 	taskFile := filepath.Join(dir, "bad-task.md")
-	content := "---\nname: bad-task\n---\n" // missing lane
+	content := "---\nlane: backlog\n---\n" // missing name
 	if err := os.WriteFile(taskFile, []byte(content), 0644); err != nil {
 		t.Fatalf("writing task file: %v", err)
 	}
@@ -58,13 +58,13 @@ func TestSyncCmd_InvalidTask(t *testing.T) {
 		"sync", "--tasks-dir", dir, "--db-path", dbPath, taskFile,
 	})
 	if err == nil {
-		t.Fatal("expected error for task missing lane, got nil")
+		t.Fatal("expected error for task missing name, got nil")
 	}
 	if !strings.Contains(err.Error(), "validation failed") {
 		t.Errorf("expected 'validation failed' in error, got: %v", err)
 	}
-	if !strings.Contains(stderr, `"lane" is required`) {
-		t.Errorf("expected lane-required message in stderr:\n%s", stderr)
+	if !strings.Contains(stderr, `"name" is required`) {
+		t.Errorf("expected name-required message in stderr:\n%s", stderr)
 	}
 }
 
@@ -91,7 +91,31 @@ func TestSyncCmd_ValidTask(t *testing.T) {
 	}
 }
 
-func TestSyncCmd_DerivesBoardFromPath(t *testing.T) {
+func TestSyncCmd_BoardAndLaneAreOptionalAndUnvalidated(t *testing.T) {
+	dir := writeIsolatedConfig(t)
+	dbPath := filepath.Join(dir, "test.db")
+	initDB(t, dir, dbPath)
+
+	for name, content := range boardLaneCombos {
+		taskFile := filepath.Join(dir, name+".md")
+		if err := os.WriteFile(taskFile, []byte(content), 0644); err != nil {
+			t.Fatalf("writing %s: %v", name, err)
+		}
+
+		_, stderr, err := executeCommand([]string{"sync", "--db-path", dbPath, taskFile})
+		if err != nil {
+			t.Fatalf("sync %s: %v\nstderr: %s", name, err, stderr)
+		}
+		if stderr != "" {
+			t.Errorf("sync %s: expected no errors or warnings, got:\n%s", name, stderr)
+		}
+		assertShowsBoardLaneCombo(t, name, dbPath)
+	}
+}
+
+// A task's board comes from its frontmatter, never from the directory its
+// file sits in — even when that directory is named after a board.
+func TestSyncCmd_BoardIsNotDerivedFromPath(t *testing.T) {
 	dir := chdirTemp(t)
 	tasksDir := filepath.Join(dir, "tasks")
 	boardDir := filepath.Join(tasksDir, "proja")
@@ -100,9 +124,6 @@ func TestSyncCmd_DerivesBoardFromPath(t *testing.T) {
 	}
 	os.WriteFile(filepath.Join(dir, "taipir.toml"), []byte(`
 tasks_dir = "tasks"
-
-[boards.proja]
-lanes = ["triage"]
 `), 0644)
 
 	dbPath := filepath.Join(dir, "test.db")
@@ -111,7 +132,7 @@ lanes = ["triage"]
 	}
 
 	taskFile := filepath.Join(boardDir, "proja-1.md")
-	if err := os.WriteFile(taskFile, []byte("---\nname: proja-1\nlane: triage\n---\n"), 0644); err != nil {
+	if err := os.WriteFile(taskFile, []byte("---\nname: proja-1\nboard: projb\nlane: triage\n---\n"), 0644); err != nil {
 		t.Fatalf("writing task file: %v", err)
 	}
 
@@ -123,7 +144,7 @@ lanes = ["triage"]
 	if err != nil {
 		t.Fatalf("unexpected error: %v\nstderr: %s", err, stderr)
 	}
-	if !strings.Contains(stdout, "Board:       proja") {
-		t.Errorf("expected synced task to be tagged with board proja:\n%s", stdout)
+	if !strings.Contains(stdout, "Board:       projb") {
+		t.Errorf("expected synced task's board to come from frontmatter:\n%s", stdout)
 	}
 }

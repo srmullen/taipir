@@ -17,11 +17,9 @@ type LocalExecutor struct {
 	// Defaults to "taipir/executors/local" relative to the working directory.
 	ScriptDir string
 
-	// DoneLane is the lane to move the task to on success.
-	DoneLane string
-
-	// BlockedLane is the lane to move the task to on exit code 2.
-	BlockedLane string
+	// CompletedLane is the lane to move the task to on success. When empty
+	// the task's lane is left alone.
+	CompletedLane string
 
 	// WriteTask persists an updated task file and syncs the DB.
 	// Callers inject this to avoid circular imports.
@@ -43,8 +41,8 @@ func (e *LocalExecutor) Execute(ctx context.Context, t *task.Task) (Result, erro
 
 	if runErr == nil {
 		// exit 0 — done
-		if e.WriteTask != nil && e.DoneLane != "" {
-			t.Lane = e.DoneLane
+		if e.WriteTask != nil && e.CompletedLane != "" {
+			t.Lane = e.CompletedLane
 			_ = e.WriteTask(t)
 		}
 		return ResultDone, nil
@@ -52,11 +50,7 @@ func (e *LocalExecutor) Execute(ctx context.Context, t *task.Task) (Result, erro
 
 	if exitErr, ok := runErr.(*exec.ExitError); ok {
 		if exitErr.ExitCode() == 2 {
-			// exit 2 — blocked
-			if e.WriteTask != nil && e.BlockedLane != "" {
-				t.Lane = e.BlockedLane
-				_ = e.WriteTask(t)
-			}
+			// exit 2 — blocked; the task's lane is left alone
 			return ResultBlocked, nil
 		}
 	}

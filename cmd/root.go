@@ -21,6 +21,7 @@ func NewRootCommand() *cobra.Command {
 	}
 
 	rootCmd.PersistentFlags().String("tasks-dir", "", "override tasks directory")
+	rootCmd.PersistentFlags().String("boards-dir", "", "override boards directory")
 	rootCmd.PersistentFlags().String("users-dir", "", "override users directory")
 	rootCmd.PersistentFlags().String("db-path", "", "override database path")
 	rootCmd.PersistentFlags().String("root", "", "start directory for locating taipir.toml (like git -C)")
@@ -38,6 +39,7 @@ func NewRootCommand() *cobra.Command {
 	rootCmd.AddCommand(newUserCmd())
 	rootCmd.AddCommand(newLaneCmd())
 	rootCmd.AddCommand(newSkillCmd())
+	rootCmd.AddCommand(newMigrateCmd())
 
 	return rootCmd
 }
@@ -52,11 +54,21 @@ func Execute() {
 // loadConfig resolves the project (walking up from cwd or --root to find
 // taipir.toml, following one pointer hop if the file found is one), loads
 // its config, and resolves paths relative to the resolved project root. If
-// --tasks-dir/--users-dir/--db-path are set, they override the config value,
+// --tasks-dir/--boards-dir/--users-dir/--db-path are set, they override the
+// config value,
 // resolved relative to cwd like any other path-accepting flag.
 func loadConfig(cmd *cobra.Command) (*config.Config, error) {
 	cfg, _, err := loadConfigResolved(cmd)
 	return cfg, err
+}
+
+// absFrom resolves a path given on the command line against cwd, the
+// directory the command was run from, unless it is already absolute.
+func absFrom(cwd, path string) string {
+	if filepath.IsAbs(path) {
+		return path
+	}
+	return filepath.Join(cwd, path)
 }
 
 // loadConfigResolved is loadConfig plus a configReloader describing where
@@ -67,42 +79,23 @@ func loadConfig(cmd *cobra.Command) (*config.Config, error) {
 // hot reload) can call reloader.Load again with identical precedence
 // without re-parsing flags or revisiting cwd.
 func loadConfigResolved(cmd *cobra.Command) (*config.Config, configReloader, error) {
-	cwd, err := os.Getwd()
-	if err != nil {
-		return nil, configReloader{}, fmt.Errorf("getting cwd: %w", err)
-	}
-
-	startDir := cwd
-	if root, _ := cmd.Flags().GetString("root"); root != "" {
-		if !filepath.IsAbs(root) {
-			root = filepath.Join(cwd, root)
-		}
-		startDir = root
-	}
-
-	resolved, err := config.FindProjectRoot(startDir)
+	cwd, resolved, err := findProject(cmd)
 	if err != nil {
 		return nil, configReloader{}, err
 	}
 
 	reloader := configReloader{resolved: resolved}
 	if dir, _ := cmd.Flags().GetString("tasks-dir"); dir != "" {
-		if !filepath.IsAbs(dir) {
-			dir = filepath.Join(cwd, dir)
-		}
-		reloader.tasksDirOverride = dir
+		reloader.tasksDirOverride = absFrom(cwd, dir)
+	}
+	if dir, _ := cmd.Flags().GetString("boards-dir"); dir != "" {
+		reloader.boardsDirOverride = absFrom(cwd, dir)
 	}
 	if dir, _ := cmd.Flags().GetString("users-dir"); dir != "" {
-		if !filepath.IsAbs(dir) {
-			dir = filepath.Join(cwd, dir)
-		}
-		reloader.usersDirOverride = dir
+		reloader.usersDirOverride = absFrom(cwd, dir)
 	}
 	if dbPath, _ := cmd.Flags().GetString("db-path"); dbPath != "" {
-		if !filepath.IsAbs(dbPath) {
-			dbPath = filepath.Join(cwd, dbPath)
-		}
-		reloader.dbPathOverride = dbPath
+		reloader.dbPathOverride = absFrom(cwd, dbPath)
 	}
 
 	cfg, err := reloader.Load()
@@ -113,8 +106,31 @@ func loadConfigResolved(cmd *cobra.Command) (*config.Config, configReloader, err
 	return cfg, reloader, nil
 }
 
+// findProject locates the project a command runs against: it walks up from
+// cwd, or from --root when that is set, to the nearest taipir.toml and
+// follows one pointer hop. It does not load the config, so it also finds a
+// project config.Load would refuse. cwd is returned for resolving the other
+// path-accepting flags.
+func findProject(cmd *cobra.Command) (cwd string, resolved config.ResolvedRoot, err error) {
+	cwd, err = os.Getwd()
+	if err != nil {
+		return "", config.ResolvedRoot{}, fmt.Errorf("getting cwd: %w", err)
+	}
+
+	startDir := cwd
+	if root, _ := cmd.Flags().GetString("root"); root != "" {
+		if !filepath.IsAbs(root) {
+			root = filepath.Join(cwd, root)
+		}
+		startDir = root
+	}
+
+	resolved, err = config.FindProjectRoot(startDir)
+	return cwd, resolved, err
+}
+
 // configReloader captures how a project's config was resolved — its
-// ResolvedRoot plus any --tasks-dir/--users-dir/--db-path overrides,
+// ResolvedRoot plus any --tasks-dir/--boards-dir/--users-dir/--db-path overrides,
 // already made absolute — so Load can be called again later and reproduce
 // the exact same precedence (flags always win over the file) without
 // re-reading flags or cwd, which may no longer match what was in effect at
@@ -122,10 +138,11 @@ func loadConfigResolved(cmd *cobra.Command) (*config.Config, configReloader, err
 // file's target directory stays fixed for the reloader's lifetime even if
 // the pointer itself is later edited to point elsewhere (see ADR-0025).
 type configReloader struct {
-	resolved         config.ResolvedRoot
-	tasksDirOverride string
-	usersDirOverride string
-	dbPathOverride   string
+	resolved          config.ResolvedRoot
+	tasksDirOverride  string
+	boardsDirOverride string
+	usersDirOverride  string
+	dbPathOverride    string
 }
 
 // Load re-reads config from the resolved root and re-applies the captured
@@ -137,6 +154,9 @@ func (r configReloader) Load() (*config.Config, error) {
 	}
 	if r.tasksDirOverride != "" {
 		cfg.TasksDir = r.tasksDirOverride
+	}
+	if r.boardsDirOverride != "" {
+		cfg.BoardsDir = r.boardsDirOverride
 	}
 	if r.usersDirOverride != "" {
 		cfg.UsersDir = r.usersDirOverride

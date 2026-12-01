@@ -1,6 +1,6 @@
 # Create rolls back a failed sync; Update does not
 
-`pkg/writepath` centralizes the "write the task file, then sync to the DB" invariant (see the "Write path" glossary entry in CONTEXT.md) that was previously duplicated across `handleCreateTask`, `handleUpdateTask`, `handlePatchTask`, and `cmd/create.go`. `Create` and `Update` handle a failed `store.Upsert` differently, and the difference is deliberate rather than an inconsistency to fix.
+`pkg/writepath` centralizes the "write the task file, then sync to the DB" invariant (see the "Write path" glossary entry in GLOSSARY.md) that was previously duplicated across `handleCreateTask`, `handleUpdateTask`, `handlePatchTask`, and `cmd/create.go`. `Create` and `Update` handle a failed `store.Upsert` differently, and the difference is deliberate rather than an inconsistency to fix.
 
 `Create` writes a brand-new file and then syncs it. If the sync fails, nothing about the file existed before this call — there is no prior state to preserve — so `Create` deletes the file it just wrote and returns the `Upsert` error. Leaving an unsynced file behind would mean a file exists on disk with no matching DB row, silently invisible to every query path until the next `taipir build`.
 

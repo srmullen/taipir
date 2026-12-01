@@ -1,6 +1,7 @@
 ---
 name: frontend-svelte-use-runes
 description: Upgrade the frontend to use svelte runes rather than the old syntax.
+board: main
 lane: done
 status: complete
 tags: planning, frontend

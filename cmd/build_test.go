@@ -27,7 +27,7 @@ func TestBuildCmd_ValidationErrors(t *testing.T) {
 	dir := t.TempDir()
 	dbPath := filepath.Join(dir, "test.db")
 
-	if err := os.WriteFile(filepath.Join(dir, "bad-task.md"), []byte("---\nname: bad-task\n---\n"), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "bad-task.md"), []byte("---\nlane: backlog\n---\n"), 0644); err != nil {
 		t.Fatalf("writing task file: %v", err)
 	}
 
@@ -35,35 +35,110 @@ func TestBuildCmd_ValidationErrors(t *testing.T) {
 		"build", "--tasks-dir", dir, "--db-path", dbPath,
 	})
 	if err == nil {
-		t.Fatal("expected error for task missing required lane, got nil")
+		t.Fatal("expected error for task missing required name, got nil")
 	}
 	if !strings.Contains(err.Error(), "validation failed") {
 		t.Errorf("expected 'validation failed' in error, got: %v", err)
 	}
-	if !strings.Contains(stderr, `"lane" is required`) {
-		t.Errorf("expected lane-required message in stderr:\n%s", stderr)
+	if !strings.Contains(stderr, `"name" is required`) {
+		t.Errorf("expected name-required message in stderr:\n%s", stderr)
 	}
 }
 
-func TestBuildCmd_LaneWarning(t *testing.T) {
-	dir := t.TempDir()
-	dbPath := filepath.Join(dir, "test.db")
+// boardLaneCombos is every set/unset combination of board and lane, using
+// values that match no configured board or lane: taipir never validates
+// either (ADR 0028).
+var boardLaneCombos = map[string]string{
+	"neither":    "---\nname: neither\n---\n",
+	"lane-only":  "---\nname: lane-only\nlane: nowhere\n---\n",
+	"board-only": "---\nname: board-only\nboard: ghost\n---\n",
+	"both":       "---\nname: both\nboard: ghost\nlane: nowhere\n---\n",
+}
 
-	if err := os.WriteFile(filepath.Join(dir, "odd-lane.md"), []byte("---\nname: odd-lane\nlane: not-configured\n---\n"), 0644); err != nil {
-		t.Fatalf("writing task file: %v", err)
+// boardLaneComboShow is what 'taipir show' prints for each boardLaneCombos
+// task.
+var boardLaneComboShow = map[string][]string{
+	"neither":    {"Lane:        \n"},
+	"lane-only":  {"Lane:        nowhere\n"},
+	"board-only": {"Board:       ghost\n", "Lane:        \n"},
+	"both":       {"Board:       ghost\n", "Lane:        nowhere\n"},
+}
+
+func assertShowsBoardLaneCombo(t *testing.T, name, dbPath string) {
+	t.Helper()
+	out, stderr, err := executeCommand([]string{"show", name, "--db-path", dbPath})
+	if err != nil {
+		t.Fatalf("show %s: %v\nstderr: %s", name, err, stderr)
+	}
+	for _, w := range boardLaneComboShow[name] {
+		if !strings.Contains(out, w) {
+			t.Errorf("show %s: missing %q in:\n%s", name, w, out)
+		}
+	}
+	if (name == "neither" || name == "lane-only") && strings.Contains(out, "Board:") {
+		t.Errorf("show %s: did not expect a Board line:\n%s", name, out)
+	}
+}
+
+func TestBuildCmd_BoardAndLaneAreOptionalAndUnvalidated(t *testing.T) {
+	dir := writeIsolatedConfig(t)
+	dbPath := filepath.Join(dir, "test.db")
+	for name, content := range boardLaneCombos {
+		if err := os.WriteFile(filepath.Join(dir, name+".md"), []byte(content), 0644); err != nil {
+			t.Fatalf("writing %s: %v", name, err)
+		}
 	}
 
-	stdout, stderr, err := executeCommand([]string{
-		"build", "--tasks-dir", dir, "--db-path", dbPath,
-	})
+	stdout, stderr, err := executeCommand([]string{"build", "--db-path", dbPath})
 	if err != nil {
 		t.Fatalf("unexpected error: %v\nstderr: %s", err, stderr)
 	}
-	if !strings.Contains(stderr, "warning:") || !strings.Contains(stderr, `lane "not-configured"`) {
-		t.Errorf("expected lane warning in stderr:\n%s", stderr)
+	if stderr != "" {
+		t.Errorf("expected no errors or warnings, got:\n%s", stderr)
 	}
-	if !strings.Contains(stdout, "Built database at") {
-		t.Errorf("expected build to still succeed:\n%s", stdout)
+	if !strings.Contains(stdout, "Parsed 4 tasks") {
+		t.Errorf("expected all four tasks to be indexed:\n%s", stdout)
+	}
+
+	for name := range boardLaneCombos {
+		assertShowsBoardLaneCombo(t, name, dbPath)
+	}
+}
+
+func TestBuildCmd_ScansTasksDirFlat(t *testing.T) {
+	dir := chdirTemp(t)
+	tasksDir := filepath.Join(dir, "tasks")
+	if err := os.MkdirAll(filepath.Join(tasksDir, "proja"), 0755); err != nil {
+		t.Fatalf("MkdirAll: %v", err)
+	}
+	// A subdirectory of tasks_dir named after a board is not where that
+	// board's tasks live: a task names its board in frontmatter.
+	os.WriteFile(filepath.Join(dir, "taipir.toml"), []byte("tasks_dir = \"tasks\"\n"), 0644)
+	os.WriteFile(filepath.Join(tasksDir, "top.md"), []byte("---\nname: top\nboard: proja\nlane: triage\n---\n"), 0644)
+	os.WriteFile(filepath.Join(tasksDir, "proja", "nested.md"), []byte("---\nname: nested\nlane: triage\n---\n"), 0644)
+
+	dbPath := filepath.Join(dir, "test.db")
+	if _, stderr, err := executeCommand([]string{"build", "--db-path", dbPath}); err != nil {
+		t.Fatalf("build failed: %v\nstderr: %s", err, stderr)
+	}
+
+	stdout, stderr, err := executeCommand([]string{"list", "--db-path", dbPath})
+	if err != nil {
+		t.Fatalf("list failed: %v\nstderr: %s", err, stderr)
+	}
+	if !strings.Contains(stdout, "top") {
+		t.Errorf("expected the flat task to be indexed:\n%s", stdout)
+	}
+	if strings.Contains(stdout, "nested") {
+		t.Errorf("expected tasks in subdirectories of tasks_dir not to be scanned:\n%s", stdout)
+	}
+
+	stdout, _, err = executeCommand([]string{"show", "top", "--db-path", dbPath})
+	if err != nil {
+		t.Fatalf("show failed: %v", err)
+	}
+	if !strings.Contains(stdout, "Board:       proja") {
+		t.Errorf("expected board to come from frontmatter:\n%s", stdout)
 	}
 }
 
@@ -164,19 +239,9 @@ func TestBuildCmd_AssignedToMatchNoWarning(t *testing.T) {
 }
 
 func TestBuildCmd_DuplicateNameAcrossBoards(t *testing.T) {
-	dir := chdirTemp(t)
-	tasksDir := filepath.Join(dir, "tasks")
-	if err := os.MkdirAll(filepath.Join(tasksDir, "proja"), 0755); err != nil {
-		t.Fatalf("MkdirAll: %v", err)
-	}
-	os.WriteFile(filepath.Join(dir, "taipir.toml"), []byte(`
-tasks_dir = "tasks"
-
-[boards.proja]
-lanes = ["triage", "done"]
-`), 0644)
-	os.WriteFile(filepath.Join(tasksDir, "dup.md"), []byte("---\nname: dup\nlane: backlog\n---\n"), 0644)
-	os.WriteFile(filepath.Join(tasksDir, "proja", "dup.md"), []byte("---\nname: dup\nlane: triage\n---\n"), 0644)
+	dir := writeIsolatedConfig(t)
+	os.WriteFile(filepath.Join(dir, "dup-a.md"), []byte("---\nname: dup\nboard: proja\n---\n"), 0644)
+	os.WriteFile(filepath.Join(dir, "dup-b.md"), []byte("---\nname: dup\nboard: projb\n---\n"), 0644)
 
 	dbPath := filepath.Join(dir, "test.db")
 	_, stderr, err := executeCommand([]string{"build", "--db-path", dbPath})
@@ -188,33 +253,5 @@ lanes = ["triage", "done"]
 	}
 	if !strings.Contains(stderr, "duplicate task name") {
 		t.Errorf("expected duplicate task name message in stderr:\n%s", stderr)
-	}
-}
-
-func TestBuildCmd_BoardOwnLanesValidated(t *testing.T) {
-	dir := chdirTemp(t)
-	tasksDir := filepath.Join(dir, "tasks")
-	if err := os.MkdirAll(filepath.Join(tasksDir, "proja"), 0755); err != nil {
-		t.Fatalf("MkdirAll: %v", err)
-	}
-	os.WriteFile(filepath.Join(dir, "taipir.toml"), []byte(`
-tasks_dir = "tasks"
-lanes = ["backlog", "todo", "done"]
-
-[boards.proja]
-lanes = ["triage", "shipped"]
-`), 0644)
-	os.WriteFile(filepath.Join(tasksDir, "proja", "proja-1.md"), []byte("---\nname: proja-1\nlane: triage\n---\n"), 0644)
-
-	dbPath := filepath.Join(dir, "test.db")
-	stdout, stderr, err := executeCommand([]string{"build", "--db-path", dbPath})
-	if err != nil {
-		t.Fatalf("unexpected error: %v\nstderr: %s", err, stderr)
-	}
-	if strings.Contains(stderr, "warning:") {
-		t.Errorf("expected no lane warning for a lane valid in the board's own lane list, got:\n%s", stderr)
-	}
-	if !strings.Contains(stdout, "Built database at") {
-		t.Errorf("expected successful build:\n%s", stdout)
 	}
 }

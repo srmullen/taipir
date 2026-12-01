@@ -1,6 +1,7 @@
 ---
 name: cicd-install-script
 description: Shell install script and README install instructions so users can easily download and install taipir
+board: main
 lane: done
 status: complete
 tags: cicd, release

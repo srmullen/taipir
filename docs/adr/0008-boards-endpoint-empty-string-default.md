@@ -11,4 +11,4 @@ The default board's `name` in that response is the empty string `""`, reusing th
 
 ## Status
 
-accepted
+accepted — the default board and its `""` sentinel are superseded by ADR-0028; `GET /api/boards` replacing `GET /api/lanes` stands

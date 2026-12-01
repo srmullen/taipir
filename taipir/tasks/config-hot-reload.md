@@ -1,6 +1,7 @@
 ---
 name: config-hot-reload
 description: taipir server should hot-reload taipir.toml (title, lanes, boards, tasks_dir, users_dir) without a restart; db_path stays restart-only.
+board: main
 lane: done
 tags: ready-for-agent
 created-at: "2026-08-13"

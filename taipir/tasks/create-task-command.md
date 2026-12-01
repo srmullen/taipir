@@ -1,6 +1,7 @@
 ---
 name: create-task-command
 description: Add a command to the cli that will create a new task.
+board: main
 lane: done
 status: complete
 tags: plan, task-01

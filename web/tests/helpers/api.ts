@@ -8,8 +8,9 @@ interface MockOptions {
   boards?: Board[]
   users?: User[]
   userBundles?: Record<string, { name: string }[]>
-  // Keyed by board name (default board is '') then lane name; a missing
-  // entry mocks GET /api/lanes/{name}/workflow's 404 (no workflow file).
+  // Lane workflow bodies keyed by board name then lane name. A lane the
+  // board has but with no entry here mocks an empty Lane file (200 with
+  // empty content); a lane the board doesn't have mocks a 404.
   laneWorkflows?: Record<string, Record<string, string>>
 }
 
@@ -120,11 +121,15 @@ export async function setupApiMocks(page: Page, opts: MockOptions = {}) {
           const selected = splitCSV(tagsParam).map(t => t.toLowerCase())
           filtered = filtered.filter(t => splitCSV(t.tags).some(tag => selected.includes(tag.toLowerCase())))
         }
-        // Mirrors the backend: an explicit ?board= (even empty, meaning the
-        // default board) scopes results; the param being absent doesn't.
-        if (url.searchParams.has('board')) {
-          const boardParam = url.searchParams.get('board') ?? ''
-          filtered = filtered.filter(t => (t.board ?? '') === boardParam)
+        // Mirrors the backend: an omitted or empty ?board= means no board
+        // filter (every task); a named board scopes results to it.
+        const boardParam = url.searchParams.get('board')
+        if (boardParam) filtered = filtered.filter(t => t.board === boardParam)
+        // Mirrors the backend's unassigned filter: a task is on a column
+        // only when its board has a lane of its lane's name.
+        if (url.searchParams.get('unassigned') === 'true') {
+          filtered = filtered.filter(t =>
+            !boards.some(b => b.name === t.board && b.lanes.some(l => l.name === t.lane)))
         }
         return route.fulfill({
           status: 200,
@@ -175,15 +180,20 @@ export async function setupApiMocks(page: Page, opts: MockOptions = {}) {
 
     if (pathname.startsWith('/api/lanes/') && pathname.endsWith('/workflow') && method === 'GET') {
       const lane = decodeURIComponent(pathname.slice('/api/lanes/'.length, -'/workflow'.length))
-      const boardParam = url.searchParams.get('board') ?? ''
-      const content = laneWorkflows[boardParam]?.[lane]
-      if (content === undefined) {
-        return route.fulfill({ status: 404, body: JSON.stringify({ error: 'no workflow doc' }) })
+      // Mirrors the backend: board is required, a lane the board doesn't
+      // have is a 404, and an empty Lane file is a 200 with empty content.
+      const boardParam = url.searchParams.get('board')
+      if (!boardParam) {
+        return route.fulfill({ status: 400, body: JSON.stringify({ error: 'board is required' }) })
+      }
+      const exists = boards.find(b => b.name === boardParam)?.lanes.some(l => l.name === lane)
+      if (!exists) {
+        return route.fulfill({ status: 404, body: JSON.stringify({ error: 'lane not found' }) })
       }
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ lane, board: boardParam || undefined, content }),
+        body: JSON.stringify({ lane, board: boardParam, content: laneWorkflows[boardParam]?.[lane] ?? '' }),
       })
     }
 

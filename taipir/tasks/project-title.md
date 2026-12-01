@@ -1,6 +1,7 @@
 ---
 name: project-title
 description: Add a project-wide title config field, shown as the leading segment of the browser tab title in the web UI
+board: main
 lane: done
 tags: enhancement
 created-at: "2026-08-11"

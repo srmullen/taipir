@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 
+	"srmullen/taipir/pkg/boards"
 	"srmullen/taipir/pkg/store/sqlite/db"
 	"srmullen/taipir/pkg/task"
 	"srmullen/taipir/pkg/user"
@@ -22,8 +23,8 @@ import (
 const schema = `
 CREATE TABLE IF NOT EXISTS tasks (
     name        TEXT PRIMARY KEY,
-    lane        TEXT NOT NULL,
-    board       TEXT NOT NULL DEFAULT '',
+    lane        TEXT,
+    board       TEXT,
     description TEXT,
     status      TEXT,
     tags        TEXT,
@@ -298,7 +299,7 @@ func (s *SQLiteStore) QueryByName(name string) (*task.Task, error) {
 }
 
 func (s *SQLiteStore) QueryByLane(lane string) ([]*task.Task, error) {
-	rows, err := s.queries.ListTasksByLane(context.Background(), lane)
+	rows, err := s.queries.ListTasksByLane(context.Background(), toNonNullString(lane))
 	if err != nil {
 		return nil, err
 	}
@@ -306,7 +307,7 @@ func (s *SQLiteStore) QueryByLane(lane string) ([]*task.Task, error) {
 }
 
 func (s *SQLiteStore) QueryByBoard(board string) ([]*task.Task, error) {
-	rows, err := s.queries.ListTasksByBoard(context.Background(), board)
+	rows, err := s.queries.ListTasksByBoard(context.Background(), toNonNullString(board))
 	if err != nil {
 		return nil, err
 	}
@@ -352,7 +353,7 @@ func (s *SQLiteStore) Blockers(taskName string) ([]*task.Task, error) {
 	return result, nil
 }
 
-func (s *SQLiteStore) Unblocked(completedLanes []string) ([]*task.Task, error) {
+func (s *SQLiteStore) Unblocked(completed []boards.LaneRef) ([]*task.Task, error) {
 	ctx := context.Background()
 
 	allTasks, err := s.queries.ListTasks(ctx)
@@ -360,29 +361,25 @@ func (s *SQLiteStore) Unblocked(completedLanes []string) ([]*task.Task, error) {
 		return nil, err
 	}
 
-	// Build a map of task name -> lane for quick lookup
-	laneByName := make(map[string]string)
-	for _, t := range allTasks {
-		laneByName[t.Name] = t.Lane
+	completedSet := make(map[boards.LaneRef]bool, len(completed))
+	for _, bl := range completed {
+		completedSet[bl] = true
 	}
 
-	completedSet := make(map[string]bool)
-	for _, l := range completedLanes {
-		completedSet[l] = true
+	// Which tasks sit in a completed lane of their own board. A task with
+	// no board or no lane is never complete, and a dependency naming no
+	// task is absent from the map, so not complete either.
+	isComplete := make(map[string]bool)
+	for _, t := range allTasks {
+		bl := boards.LaneRef{Board: nullStr(t.Board), Lane: nullStr(t.Lane)}
+		isComplete[t.Name] = bl.Board != "" && bl.Lane != "" && completedSet[bl]
 	}
 
 	var result []*task.Task
 	for _, t := range allTasks {
-		deps := splitCSV(nullStr(t.DependsOn))
-		if len(deps) == 0 {
-			result = append(result, fromRow(t))
-			continue
-		}
-
 		allDone := true
-		for _, dep := range deps {
-			lane, exists := laneByName[dep]
-			if !exists || !completedSet[lane] {
+		for _, dep := range splitCSV(nullStr(t.DependsOn)) {
+			if !isComplete[dep] {
 				allDone = false
 				break
 			}
@@ -392,6 +389,27 @@ func (s *SQLiteStore) Unblocked(completedLanes []string) ([]*task.Task, error) {
 		}
 	}
 
+	return result, nil
+}
+
+func (s *SQLiteStore) Unassigned(existing []boards.LaneRef) ([]*task.Task, error) {
+	allTasks, err := s.queries.ListTasks(context.Background())
+	if err != nil {
+		return nil, err
+	}
+
+	existingSet := make(map[boards.LaneRef]bool, len(existing))
+	for _, bl := range existing {
+		existingSet[bl] = true
+	}
+
+	var result []*task.Task
+	for _, t := range allTasks {
+		bl := boards.LaneRef{Board: nullStr(t.Board), Lane: nullStr(t.Lane)}
+		if bl.Board == "" || bl.Lane == "" || !existingSet[bl] {
+			result = append(result, fromRow(t))
+		}
+	}
 	return result, nil
 }
 
@@ -483,8 +501,8 @@ func (s *SQLiteUserStore) Delete(name string) error {
 func toUpsertParams(t *task.Task) db.UpsertTaskParams {
 	return db.UpsertTaskParams{
 		Name:        t.Name,
-		Lane:        t.Lane,
-		Board:       t.Board,
+		Lane:        toNonNullString(t.Lane),
+		Board:       toNonNullString(t.Board),
 		Description: toNullString(t.Description),
 		Status:      toNullString(t.Status),
 		Tags:        toNullString(t.Tags),
@@ -506,8 +524,8 @@ func toUpsertParams(t *task.Task) db.UpsertTaskParams {
 func fromRow(row db.Task) *task.Task {
 	return &task.Task{
 		Name:        row.Name,
-		Lane:        row.Lane,
-		Board:       row.Board,
+		Lane:        nullStr(row.Lane),
+		Board:       nullStr(row.Board),
 		Description: nullStr(row.Description),
 		Status:      nullStr(row.Status),
 		Tags:        nullStr(row.Tags),
@@ -576,6 +594,14 @@ func toNullString(s string) sql.NullString {
 	if s == "" {
 		return sql.NullString{}
 	}
+	return sql.NullString{String: s, Valid: true}
+}
+
+// toNonNullString stores s as-is, the empty string included. board and lane use it
+// rather than toNullString: both are unconstrained text columns, and keeping
+// "unset" as an empty string rather than NULL lets the equality filters (QueryByBoard,
+// QueryByLane) match unset values the same way they match any other.
+func toNonNullString(s string) sql.NullString {
 	return sql.NullString{String: s, Valid: true}
 }
 

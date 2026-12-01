@@ -3,10 +3,9 @@
   import TaskCard from './TaskCard.svelte'
   import LaneWorkflowModal from './LaneWorkflowModal.svelte'
 
-  let { lane, board = '', hasWorkflow = false, tasks, oncardclick, oncardmove, ondragstart, ondragend }: {
+  let { lane, board, tasks, oncardclick, oncardmove, ondragstart, ondragend }: {
     lane: string
-    board?: string
-    hasWorkflow?: boolean
+    board: string
     tasks: Task[]
     oncardclick?: (task: Task) => void
     oncardmove?: (payload: { task: Task; toLane: string }) => void
@@ -53,9 +52,9 @@
 >
   <div class="column-header">
     <span class="lane-name">{lane}</span>
-    {#if hasWorkflow}
-      <button class="workflow-link" onclick={() => (showWorkflow = true)}>Workflow</button>
-    {/if}
+    <!-- Every lane is a Lane file whose body is its workflow (ADR-0028),
+         so every column offers it; an empty one says so in the modal. -->
+    <button class="workflow-link" onclick={() => (showWorkflow = true)}>Workflow</button>
     <span class="count">{tasks.length}</span>
   </div>
   <div class="cards">

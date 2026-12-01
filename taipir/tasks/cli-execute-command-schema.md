@@ -1,6 +1,7 @@
 ---
 name: cli-execute-command-schema
 description: Add executor field to the task data model, DB schema, sqlc codegen, and config.
+board: main
 lane: done
 tags: epic, cli, planning
 created-at: "2026-02-24"

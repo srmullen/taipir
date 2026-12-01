@@ -97,36 +97,31 @@ lane: backlog
 	}
 }
 
-func TestParse_MissingLane(t *testing.T) {
-	content := `---
-name: task-01
----
-`
-	task, err := Parse(content, "test.md")
-	if err != nil {
-		t.Fatalf("unexpected parse error: %v", err)
+func TestParse_BoardAndLaneAreOptional(t *testing.T) {
+	tests := []struct {
+		name, content, wantBoard, wantLane string
+	}{
+		{"neither", "---\nname: task-01\n---\n", "", ""},
+		{"lane only", "---\nname: task-01\nlane: backlog\n---\n", "", "backlog"},
+		{"board only", "---\nname: task-01\nboard: proja\n---\n", "proja", ""},
+		{"both", "---\nname: task-01\nboard: proja\nlane: backlog\n---\n", "proja", "backlog"},
 	}
-	errs := task.Validate()
-	if len(errs) != 1 {
-		t.Fatalf("expected 1 error, got %d: %v", len(errs), errs)
-	}
-	if errs[0].Error() != `"lane" is required` {
-		t.Errorf("unexpected error: %v", errs[0])
-	}
-}
-
-func TestParse_MissingBothRequired(t *testing.T) {
-	content := `---
-description: just a desc
----
-`
-	task, err := Parse(content, "test.md")
-	if err != nil {
-		t.Fatalf("unexpected parse error: %v", err)
-	}
-	errs := task.Validate()
-	if len(errs) != 2 {
-		t.Fatalf("expected 2 errors, got %d: %v", len(errs), errs)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			task, err := Parse(tt.content, "test.md")
+			if err != nil {
+				t.Fatalf("unexpected parse error: %v", err)
+			}
+			if errs := task.Validate(); len(errs) != 0 {
+				t.Errorf("expected no validation errors, got %v", errs)
+			}
+			if task.Board != tt.wantBoard {
+				t.Errorf("Board = %q, want %q", task.Board, tt.wantBoard)
+			}
+			if task.Lane != tt.wantLane {
+				t.Errorf("Lane = %q, want %q", task.Lane, tt.wantLane)
+			}
+		})
 	}
 }
 
@@ -149,29 +144,15 @@ func TestParse_NoFrontmatter(t *testing.T) {
 	}
 }
 
-func TestValidateWithLanes(t *testing.T) {
-	task := &Task{Name: "task-01", Lane: "doing"}
-	lanes := []string{"backlog", "todo", "in-progress", "done"}
+func TestValidateWithWarnings_NameStyle(t *testing.T) {
+	task := &Task{Name: "Task 01"}
 
-	errs, warnings := task.ValidateWithLanes(lanes)
+	errs, warnings := task.ValidateWithWarnings()
 	if len(errs) != 0 {
 		t.Errorf("expected no errors, got %v", errs)
 	}
-	if len(warnings) != 1 {
-		t.Fatalf("expected 1 warning, got %d: %v", len(warnings), warnings)
-	}
-}
-
-func TestValidateWithLanes_ValidLane(t *testing.T) {
-	task := &Task{Name: "task-01", Lane: "backlog"}
-	lanes := []string{"backlog", "todo", "done"}
-
-	errs, warnings := task.ValidateWithLanes(lanes)
-	if len(errs) != 0 {
-		t.Errorf("expected no errors, got %v", errs)
-	}
-	if len(warnings) != 0 {
-		t.Errorf("expected no warnings, got %v", warnings)
+	if len(warnings) != 1 || !strings.Contains(warnings[0], "lowercase-kebab-case") {
+		t.Fatalf("expected one kebab-case warning, got %v", warnings)
 	}
 }
 
@@ -235,6 +216,17 @@ func TestFormat_MinimalTask(t *testing.T) {
 	if strings.Contains(out, "tags:") {
 		t.Errorf("empty tags should be omitted, got:\n%s", out)
 	}
+	if strings.Contains(out, "board:") {
+		t.Errorf("empty board should be omitted, got:\n%s", out)
+	}
+}
+
+func TestFormat_OmitsEmptyLane(t *testing.T) {
+	out := Format(Task{Name: "my-task", Board: "proja"})
+
+	if out != "---\nname: my-task\nboard: proja\n---\n" {
+		t.Errorf("unexpected output:\n%s", out)
+	}
 }
 
 func TestFormat_RoundTrip(t *testing.T) {
@@ -242,6 +234,7 @@ func TestFormat_RoundTrip(t *testing.T) {
 		Name:        "my-task",
 		Description: "A test task",
 		Lane:        "backlog",
+		Board:       "proja",
 		Status:      "blocked",
 		Tags:        "backend, database",
 		CreatedAt:   "2026-02-20",
@@ -270,6 +263,7 @@ func TestFormat_RoundTrip(t *testing.T) {
 		{"Name", parsed.Name, original.Name},
 		{"Description", parsed.Description, original.Description},
 		{"Lane", parsed.Lane, original.Lane},
+		{"Board", parsed.Board, original.Board},
 		{"Status", parsed.Status, original.Status},
 		{"Tags", parsed.Tags, original.Tags},
 		{"CreatedAt", parsed.CreatedAt, original.CreatedAt},
@@ -316,103 +310,41 @@ Body B
 	os.WriteFile(filepath.Join(dir, "task-b.md"), []byte(task2), 0644)
 	os.WriteFile(filepath.Join(dir, "readme.txt"), []byte(notMD), 0644)
 
-	tasks, err := ParseDir(dir, nil)
+	tasks, err := ParseDir(dir)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if len(tasks) != 2 {
 		t.Fatalf("expected 2 tasks, got %d", len(tasks))
 	}
-	for _, tk := range tasks {
-		if tk.Board != "" {
-			t.Errorf("expected default board (empty string) for %s, got %q", tk.Name, tk.Board)
-		}
-	}
 }
 
-func TestParseDir_SkipsUnconfiguredSubdirectory(t *testing.T) {
+func TestParseDir_IsFlat(t *testing.T) {
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "task-a.md"), []byte("---\nname: task-a\nlane: backlog\n---\n"), 0644)
+	os.WriteFile(filepath.Join(dir, "task-a.md"), []byte("---\nname: task-a\nboard: proja\n---\n"), 0644)
 
-	sub := filepath.Join(dir, "not-a-board")
+	sub := filepath.Join(dir, "proja")
 	os.Mkdir(sub, 0755)
-	os.WriteFile(filepath.Join(sub, "orphan.md"), []byte("---\nname: orphan\nlane: backlog\n---\n"), 0644)
+	os.WriteFile(filepath.Join(sub, "nested.md"), []byte("---\nname: nested\nlane: backlog\n---\n"), 0644)
 
-	tasks, err := ParseDir(dir, nil)
+	tasks, err := ParseDir(dir)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if len(tasks) != 1 {
-		t.Fatalf("expected 1 task (subdirectory not a configured board should be skipped), got %d", len(tasks))
+	if len(tasks) != 1 || tasks[0].Name != "task-a" {
+		t.Fatalf("expected only task-a (subdirectories are not scanned), got %d tasks", len(tasks))
+	}
+	if tasks[0].Board != "proja" {
+		t.Errorf("Board = %q, want %q from frontmatter", tasks[0].Board, "proja")
 	}
 }
 
-func TestParseDir_BoardTagging(t *testing.T) {
-	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "top.md"), []byte("---\nname: top\nlane: backlog\n---\n"), 0644)
-
-	boardDir := filepath.Join(dir, "proja")
-	os.Mkdir(boardDir, 0755)
-	os.WriteFile(filepath.Join(boardDir, "proja-1.md"), []byte("---\nname: proja-1\nlane: triage\n---\n"), 0644)
-
-	tasks, err := ParseDir(dir, map[string]string{"proja": boardDir})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if len(tasks) != 2 {
-		t.Fatalf("expected 2 tasks, got %d", len(tasks))
-	}
-
-	byName := make(map[string]*Task)
-	for _, tk := range tasks {
-		byName[tk.Name] = tk
-	}
-	if byName["top"].Board != "" {
-		t.Errorf("top-level task Board = %q, want empty (default board)", byName["top"].Board)
-	}
-	if byName["proja-1"].Board != "proja" {
-		t.Errorf("board task Board = %q, want %q", byName["proja-1"].Board, "proja")
-	}
-}
-
-func TestParseDir_BoardDirOutsideTasksDir(t *testing.T) {
-	dir := t.TempDir()
-	external := t.TempDir()
-	os.WriteFile(filepath.Join(external, "ext-1.md"), []byte("---\nname: ext-1\nlane: triage\n---\n"), 0644)
-
-	tasks, err := ParseDir(dir, map[string]string{"ext": external})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if len(tasks) != 1 {
-		t.Fatalf("expected 1 task from external board dir, got %d", len(tasks))
-	}
-	if tasks[0].Board != "ext" {
-		t.Errorf("Board = %q, want %q", tasks[0].Board, "ext")
-	}
-}
-
-func TestParseDir_MissingBoardDirIsTolerated(t *testing.T) {
-	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "top.md"), []byte("---\nname: top\nlane: backlog\n---\n"), 0644)
-
-	notYetCreated := filepath.Join(dir, "proja")
-
-	tasks, err := ParseDir(dir, map[string]string{"proja": notYetCreated})
-	if err != nil {
-		t.Fatalf("unexpected error for a board directory that doesn't exist yet: %v", err)
-	}
-	if len(tasks) != 1 {
-		t.Fatalf("expected 1 task (only the default board), got %d", len(tasks))
-	}
-}
-
-func TestParseDir_MissingDefaultDirIsError(t *testing.T) {
+func TestParseDir_MissingDirIsError(t *testing.T) {
 	missing := filepath.Join(t.TempDir(), "does-not-exist")
 
-	_, err := ParseDir(missing, nil)
+	_, err := ParseDir(missing)
 	if err == nil {
-		t.Fatal("expected error when the default board (top-level) dir does not exist, got nil")
+		t.Fatal("expected error when tasks dir does not exist, got nil")
 	}
 }
 

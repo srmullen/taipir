@@ -1,6 +1,7 @@
 ---
 name: lane-workflow-read-path
 description: Core pkg/laneworkflow package, GET /api/lanes/{name}/workflow endpoint, and has_workflow flag on GET /api/boards
+board: main
 lane: done
 status: complete
 tags: ready-for-agent

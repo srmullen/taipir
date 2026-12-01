@@ -8,7 +8,44 @@ Tasks are markdown files. A sqlite database can be built from the md files so th
 Markdown tasks can be commited to git.
 
 Tasks can be linked together.
-Tasks can be in any number of states/swim-lanes/columns.
+Tasks can sit in the lanes (columns) of a board. Boards and lanes are files too.
+
+## How a project is laid out
+
+Every entity is a file or a directory. `taipir.toml` only says where they live:
+
+```toml
+title      = "My Project"        # optional
+tasks_dir  = "tasks"
+boards_dir = "boards"
+users_dir  = "users"
+db_path    = ".taipir/index.db"
+```
+
+```
+tasks/<task>.md                 # a task; optional board: and lane: in its frontmatter
+boards/<board>/                 # a board: every subdirectory of boards_dir is one
+boards/<board>/board.md         # optional: the board's prefix and description
+boards/<board>/<lane>.md        # a Lane file: the lane exists because this file does
+boards/<board>/<lane>/lane.md   # the same, as a directory with room for scripts and other files
+users/<name>/user.md            # a user (human or agent)
+```
+
+- **Add a board** by making a directory in `boards_dir`. **Add a lane** by adding a Lane file to a board's directory. There is no list of boards or lanes anywhere else, and a running `taipir server` picks the change up on the next request.
+- A **Lane file**'s optional frontmatter sets `order` (the column's position; lanes without it come last, by name) and `completed` (`true` on a lane that means "finished"; default `false`). Its body is the **Lane workflow**: how the lane is meant to be used. An empty file is still a lane. Read a workflow with `taipir lane workflow <lane> --board <board>`.
+- A task's `board:` and `lane:` are both **optional and never validated**. A task with neither is fine — a way to keep backlog or finished work off the board — and a value that matches nothing is accepted as written. `taipir list` shows every task; `taipir list --unassigned` shows the ones on no column: no board, no lane, or a board or lane that does not exist. The web UI's list view has the same "All tasks" scope and unassigned filter.
+
+`taipir init` scaffolds all of this: the config, the three directories, one board (`--board`, default `main`) with a starter `todo` lane whose workflow explains how to add your own, and a first task asking you to do that. [`examples/`](examples) is a small project in this layout, and [docs/how-to.md](docs/how-to.md) walks through the commands.
+
+### Upgrading a project that declares lanes in `taipir.toml`
+
+Older projects listed `lanes` (and `[boards.<name>]` tables) in `taipir.toml`. Taipir now refuses such a file and tells you to run:
+
+```sh
+taipir migrate --default-board <name>
+```
+
+`migrate` turns each old board into a directory under `boards_dir` and each lane into a Lane file in the same order, moves `workflows/<lane>.md` docs into the Lane files, marks the lanes the old `taipir execute` treated as done `completed: true`, moves every task into the flat `tasks_dir` with `board:` set, rewrites `taipir.toml` and rebuilds the index. No task's lane changes. `--default-board` names the board that receives the tasks that sat directly in `tasks_dir`; taipir will not invent that name. Commit first: it edits and moves files in place.
 
 ## Installation
 
@@ -44,7 +81,6 @@ on why the web UI must be built before the Go binary.
 
 ## TODO
 
-- An agent should be able to create tasks and determine what needs to be worked on next.
 - The ./taipir.toml config file should be able to list typically used statuses and tags.
 - Should probably have different skills depending on the type of work to be done, (ex backend dev, planning, qa) rather than just execute task. Execute task could do the delegation.
 - Alerting/notifications for when tasks move or end in certain states.
@@ -61,12 +97,11 @@ on why the web UI must be built before the Go binary.
 - Changes to taipir config should reflect without needing to restart the server
 - Every story should get an id. Should be same as the default name of a task if not name is provided. Tasks can be referenced by their id, which will be more wieldy the the title.
 - Improve task cards. (Don't need to display column in the card. add other tags. add assigned to.)
-- There should be a way to see tickets that don't have a lane, or have a lane that isn't on a board (ex. misspelled lane).
 - Filter by parent tasks
 - button to copy task title
 - `taipir scaffold` command - build out project directories/files (if they dont exist) based on taipir.toml config.
 
-- Should boards be configured via the taipir.toml file? Or should it be entirely directory driven? Add a board/lane means adding board directory and lane files.
+- The board page should have a way of searching tickets to pull them into lanes.
 
 ## Usage
 

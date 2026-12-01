@@ -4,4 +4,4 @@ A board could have been a `board:` field on each task's frontmatter (flat storag
 
 ## Status
 
-accepted
+superseded by ADR-0028

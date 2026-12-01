@@ -1,6 +1,7 @@
 ---
 name: frontend-keyboard-shortcuts
 description: Add keyboard shortcuts for power-user efficiency (n to create, / to focus filter, Escape to close)
+board: main
 lane: backlog
 tags: frontend, svelte
 created-at: "2026-02-24"

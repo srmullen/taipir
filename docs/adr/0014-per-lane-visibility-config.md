@@ -15,4 +15,4 @@ Hidden lanes are per-board (a board's own lane list, like today) and strictly op
 
 ## Status
 
-accepted
+superseded by ADR-0028

@@ -1,6 +1,7 @@
 ---
 name: lane-workflow-web-ui
 description: Board view affordance to view a lane's workflow, rendered read-only
+board: main
 lane: done
 status: complete
 tags: ready-for-agent

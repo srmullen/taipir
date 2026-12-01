@@ -141,16 +141,17 @@ func TestConfigReloader_Load_PointerStaysFixed(t *testing.T) {
 }
 
 // TestConfigReloader_Load_OverrideWinsAcrossReloads confirms a captured
-// --tasks-dir/--users-dir/--db-path override keeps winning over the file on
+// --tasks-dir/--boards-dir/--users-dir/--db-path override keeps winning over the file on
 // every call to Load, not just the first — the flag's precedence must
 // survive a hot reload exactly as it holds at startup.
 func TestConfigReloader_Load_OverrideWinsAcrossReloads(t *testing.T) {
-	dir := setupProject(t, "tasks_dir = \"tasks-a\"\nusers_dir = \"users-a\"\ndb_path = \"db-a\"\n")
+	dir := setupProject(t, "tasks_dir = \"tasks-a\"\nboards_dir = \"boards-a\"\nusers_dir = \"users-a\"\ndb_path = \"db-a\"\n")
 	r := configReloader{
-		resolved:         config.ResolvedRoot{Dir: dir},
-		tasksDirOverride: filepath.Join(dir, "override-tasks"),
-		usersDirOverride: filepath.Join(dir, "override-users"),
-		dbPathOverride:   filepath.Join(dir, "override.db"),
+		resolved:          config.ResolvedRoot{Dir: dir},
+		tasksDirOverride:  filepath.Join(dir, "override-tasks"),
+		boardsDirOverride: filepath.Join(dir, "override-boards"),
+		usersDirOverride:  filepath.Join(dir, "override-users"),
+		dbPathOverride:    filepath.Join(dir, "override.db"),
 	}
 
 	assertOverridesWin := func(t *testing.T) {
@@ -161,6 +162,9 @@ func TestConfigReloader_Load_OverrideWinsAcrossReloads(t *testing.T) {
 		}
 		if cfg.TasksDir != r.tasksDirOverride {
 			t.Errorf("TasksDir = %q, want override %q", cfg.TasksDir, r.tasksDirOverride)
+		}
+		if cfg.BoardsDir != r.boardsDirOverride {
+			t.Errorf("BoardsDir = %q, want override %q", cfg.BoardsDir, r.boardsDirOverride)
 		}
 		if cfg.UsersDir != r.usersDirOverride {
 			t.Errorf("UsersDir = %q, want override %q", cfg.UsersDir, r.usersDirOverride)
@@ -174,7 +178,7 @@ func TestConfigReloader_Load_OverrideWinsAcrossReloads(t *testing.T) {
 
 	// Rewriting the file to different values must not dislodge the
 	// overrides on a subsequent reload.
-	if err := os.WriteFile(filepath.Join(dir, "taipir.toml"), []byte("tasks_dir = \"tasks-c\"\nusers_dir = \"users-c\"\ndb_path = \"db-c\"\n"), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "taipir.toml"), []byte("tasks_dir = \"tasks-c\"\nboards_dir = \"boards-c\"\nusers_dir = \"users-c\"\ndb_path = \"db-c\"\n"), 0644); err != nil {
 		t.Fatalf("rewriting taipir.toml: %v", err)
 	}
 	assertOverridesWin(t)

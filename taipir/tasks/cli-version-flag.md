@@ -1,6 +1,7 @@
 ---
 name: cli-version-flag
 description: Add a command/flag to get the cli version.
+board: main
 lane: done
 status: complete
 tags: planning

@@ -1,6 +1,7 @@
 ---
 name: users-access-control
 description: Design whether an access-control/permissions model is needed for User records
+board: main
 lane: backlog
 tags: wayfinder:grilling
 created-at: "2026-08-10"

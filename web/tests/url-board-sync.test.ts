@@ -29,9 +29,9 @@ test.describe('with multiple boards', () => {
     await expect(page.locator('[data-lane="triage"]')).toBeVisible()
     await expect(page).toHaveURL(/\/b\/proja$/)
 
-    await page.locator('.board-switcher').selectOption('')
+    await page.locator('.board-switcher').selectOption('main')
     await expect(page.locator('[data-lane="backlog"]')).toBeVisible()
-    await expect(page).toHaveURL(/\/$/)
+    await expect(page).toHaveURL(/\/b\/main$/)
   })
 
   test('the view toggle is reflected in the URL', async ({ page }) => {
@@ -62,11 +62,11 @@ test.describe('with multiple boards', () => {
     await expect(page.locator('.board-filter')).toHaveValue('proja')
   })
 
-  test('refreshing on /all/list stays on the All boards list', async ({ page }) => {
-    await page.goto('/all/list')
-    await expect(page.locator('.board-filter')).toHaveValue('__all__')
+  test('refreshing on /list stays on the All tasks list', async ({ page }) => {
+    await page.goto('/list')
+    await expect(page.locator('.board-filter option:checked')).toHaveText('All tasks')
     await page.reload()
-    await expect(page.locator('.board-filter')).toHaveValue('__all__')
+    await expect(page.locator('.board-filter option:checked')).toHaveText('All tasks')
   })
 
   test('changing the board via List view\'s filter navigates to that board\'s list route', async ({ page }) => {
@@ -78,10 +78,11 @@ test.describe('with multiple boards', () => {
     await expect(page).toHaveURL(/\/b\/proja\/list$/)
   })
 
-  test('selecting "All boards" in List view\'s filter navigates to /all/list', async ({ page }) => {
-    await page.goto('/list')
-    await page.locator('.board-filter').selectOption('__all__')
-    await expect(page).toHaveURL(/\/all\/list$/)
+  test('selecting "All tasks" in List view\'s filter navigates to /list', async ({ page }) => {
+    await page.goto('/b/proja/list')
+    await page.locator('.board-filter').selectOption({ label: 'All tasks' })
+    await expect(page).toHaveURL(/\/list$/)
+    await expect(page).not.toHaveURL(/\/b\//)
   })
 
   test('the board switcher stays visible and usable on a task detail page', async ({ page }) => {
@@ -90,22 +91,31 @@ test.describe('with multiple boards', () => {
     await expect(page.locator('.task-page .task-name')).toHaveText('proja-task')
 
     await expect(page.locator('.board-switcher')).toBeVisible()
-    await page.locator('.board-switcher').selectOption('')
-    await expect(page).toHaveURL(/\/$/)
+    await page.locator('.board-switcher').selectOption('main')
+    await expect(page).toHaveURL(/\/b\/main$/)
     await expect(page.locator('.board-view')).toBeVisible()
   })
 })
 
-test.describe('with a single (default) board', () => {
+test.describe('with a single board', () => {
   test.beforeEach(async ({ page }) => {
     await setupApiMocks(page)
   })
 
-  test('refreshing on the default Board view stays there', async ({ page }) => {
-    await page.goto('/')
+  test('refreshing on a Board view stays there', async ({ page }) => {
+    await page.goto('/b/main')
     await expect(page.locator('.board-view')).toBeVisible()
     await page.reload()
     await expect(page.locator('.board-view')).toBeVisible()
+    await expect(page).toHaveURL(/\/b\/main$/)
+  })
+
+  test('landing on / replaces it with the first board, so Back does not bounce', async ({ page }) => {
+    await page.goto('/users')
+    await page.getByRole('button', { name: 'Board' }).click()
+    await expect(page).toHaveURL(/\/b\/main$/)
+    await page.goBack()
+    await expect(page).toHaveURL(/\/users$/)
   })
 
   test('refreshing on Users view stays on Users instead of bouncing to Board', async ({ page }) => {

@@ -1,6 +1,7 @@
 ---
 name: frontend-bug-tasks-not-iterable-fix
 description: "Fix listTasks() API client to unwrap the { tasks: [...] } envelope returned by the backend"
+board: main
 lane: done
 status: complete
 tags: frontend, bug

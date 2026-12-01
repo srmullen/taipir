@@ -7,12 +7,11 @@ import (
 	"io"
 	"os/user"
 	"path/filepath"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
 
-	"srmullen/taipir/pkg/config"
+	"srmullen/taipir/pkg/boards"
 	"srmullen/taipir/pkg/task"
 	"srmullen/taipir/pkg/writepath"
 
@@ -51,24 +50,58 @@ func newCreateCmd() *cobra.Command {
 
 			reader := bufio.NewReader(cmd.InOrStdin())
 
-			if interactive && board == "" && len(cfg.Boards) > 0 {
-				board, err = promptBoard(cmd, reader, cfg.Boards)
+			if interactive && board == "" {
+				all, err := boards.List(cfg.BoardsDir)
 				if err != nil {
-					return err
+					return fmt.Errorf("reading boards: %w", err)
+				}
+				if len(all) > 0 {
+					board, err = promptBoard(cmd, reader, all)
+					if err != nil {
+						return err
+					}
 				}
 			}
 
-			bc, ok := cfg.ResolveBoard(board)
-			if !ok {
-				return fmt.Errorf("board %q is not configured", board)
+			// Tasks always live flat in tasks_dir; the board is recorded in
+			// frontmatter and never validated (ADR-0028). A board that
+			// exists in boards_dir only contributes conveniences: its name
+			// prefix and the lanes offered by the interactive prompt. A
+			// task with no board has no prefix to suggest a name from.
+			targetDir := cfg.TasksDir
+			prefix, lanes := board, []string(nil)
+			if board != "" {
+				b, ok, err := boards.Get(cfg.BoardsDir, board)
+				if err != nil {
+					return fmt.Errorf("reading board %q: %w", board, err)
+				}
+				if ok {
+					prefix = b.Prefix
+					for _, l := range b.Lanes {
+						lanes = append(lanes, l.Name)
+					}
+				}
 			}
-			targetDir, lanes := bc.Dir, bc.Lanes.Names()
 
-			if name == "" {
-				suggested, err := task.SuggestName(targetDir, bc.Prefix)
+			switch {
+			case name != "":
+			case prefix == "" && !interactive:
+				return errors.New("--name is required when no --board is given: only a board has a prefix to suggest a name from")
+			case prefix == "":
+				fmt.Fprint(cmd.OutOrStdout(), "Name: ")
+				line, err := reader.ReadString('\n')
+				if err != nil && err != io.EOF {
+					return fmt.Errorf("reading name: %w", err)
+				}
+				if name = strings.TrimSpace(line); name == "" {
+					return errors.New("a name is required for a task with no board")
+				}
+			default:
+				suggested, err := task.SuggestName(targetDir, prefix)
 				if err != nil {
 					return fmt.Errorf("suggesting name: %w", err)
 				}
+				name = suggested
 				if interactive {
 					fmt.Fprintf(cmd.OutOrStdout(), "Name [%s]: ", suggested)
 					line, err := reader.ReadString('\n')
@@ -77,11 +110,7 @@ func newCreateCmd() *cobra.Command {
 					}
 					if trimmed := strings.TrimSpace(line); trimmed != "" {
 						name = trimmed
-					} else {
-						name = suggested
 					}
-				} else {
-					name = suggested
 				}
 			}
 
@@ -94,28 +123,11 @@ func newCreateCmd() *cobra.Command {
 				description = strings.TrimSpace(line)
 			}
 
-			if lane == "" {
-				if interactive {
-					lane, err = promptLane(cmd, reader, lanes)
-					if err != nil {
-						return err
-					}
-				} else {
-					lane = lanes[0]
-				}
-			}
-
-			// Validate lane is in the configured set
-			if len(lanes) > 0 {
-				valid := false
-				for _, l := range lanes {
-					if l == lane {
-						valid = true
-						break
-					}
-				}
-				if !valid {
-					return fmt.Errorf("lane %q is not configured; valid lanes: %v", lane, lanes)
+			// Lane is optional and, like board, never validated.
+			if lane == "" && interactive {
+				lane, err = promptLane(cmd, reader, lanes)
+				if err != nil {
+					return err
 				}
 			}
 
@@ -161,9 +173,9 @@ func newCreateCmd() *cobra.Command {
 		},
 	}
 
-	cmd.Flags().StringP("name", "n", "", "task name")
+	cmd.Flags().StringP("name", "n", "", "task name (required unless --board is given)")
 	cmd.Flags().StringP("description", "d", "", "short description")
-	cmd.Flags().StringP("lane", "l", "", "kanban lane")
+	cmd.Flags().StringP("lane", "l", "", "kanban lane (optional, not validated)")
 	cmd.Flags().String("created-by", "", "task creator (defaults to current user)")
 	cmd.Flags().String("tags", "", "comma-separated tags")
 	cmd.Flags().String("priority", "", "priority level")
@@ -173,64 +185,60 @@ func newCreateCmd() *cobra.Command {
 	cmd.Flags().String("related", "", "comma-separated related task names")
 	cmd.Flags().String("estimate", "", "time estimate (e.g. 3h)")
 	cmd.Flags().String("due-date", "", "due date in ISO format")
-	cmd.Flags().String("board", "", "board to create the task in (suggests a name and uses the board's lanes)")
+	cmd.Flags().String("board", "", "board to record in the task's frontmatter (optional, not validated; suggests a name from the board's prefix)")
 	cmd.Flags().BoolP("interactive", "i", false, "prompt for any fields not given as flags, instead of using defaults")
 
 	return cmd
 }
 
-// promptLane shows a numbered list of lanes and returns the selected one.
+// promptLane asks for the task's lane, offering lanes as a numbered list.
+// The lane is optional: a blank answer returns "". When no lanes are known
+// (the task has no board, or one that matches nothing), the answer is taken
+// as the lane name itself.
 func promptLane(cmd *cobra.Command, reader *bufio.Reader, lanes []string) (string, error) {
-	out := cmd.OutOrStdout()
-	fmt.Fprintln(out, "Lane:")
-	for i, l := range lanes {
-		fmt.Fprintf(out, "  %d. %s\n", i+1, l)
-	}
-	fmt.Fprint(out, "Select: ")
-
-	input, err := reader.ReadString('\n')
-	if err != nil {
-		return "", fmt.Errorf("reading lane: %w", err)
-	}
-	input = strings.TrimSpace(input)
-
-	n, err := strconv.Atoi(input)
-	if err != nil || n < 1 || n > len(lanes) {
-		return "", fmt.Errorf("invalid selection %q, enter a number between 1 and %d", input, len(lanes))
-	}
-	return lanes[n-1], nil
+	return promptOptional(cmd, reader, "lane", lanes)
 }
 
-// promptBoard shows a numbered list of boards ("Default" first, followed by
-// each configured named board sorted by name) and returns the selected
-// board name, or "" for the default board.
-func promptBoard(cmd *cobra.Command, reader *bufio.Reader, boards map[string]config.BoardConfig) (string, error) {
-	names := make([]string, 0, len(boards))
-	for name := range boards {
-		names = append(names, name)
+// promptBoard asks for the task's board, offering every board (already
+// sorted by name) as a numbered list. The board is optional: a blank answer
+// returns "".
+func promptBoard(cmd *cobra.Command, reader *bufio.Reader, all []boards.Board) (string, error) {
+	names := make([]string, len(all))
+	for i, b := range all {
+		names[i] = b.Name
 	}
-	sort.Strings(names)
+	return promptOptional(cmd, reader, "board", names)
+}
 
+// promptOptional asks for an optional field (field is its lowercase name).
+// With options it shows them as a numbered list and returns the selected
+// one; without, it returns the typed text as-is. A blank answer, or EOF,
+// skips the field and returns "".
+func promptOptional(cmd *cobra.Command, reader *bufio.Reader, field string, options []string) (string, error) {
 	out := cmd.OutOrStdout()
-	fmt.Fprintln(out, "Board:")
-	fmt.Fprintln(out, "  1. Default")
-	for i, n := range names {
-		fmt.Fprintf(out, "  %d. %s\n", i+2, n)
+	label := strings.ToUpper(field[:1]) + field[1:]
+	if len(options) == 0 {
+		fmt.Fprintf(out, "%s (optional): ", label)
+	} else {
+		fmt.Fprintf(out, "%s:\n", label)
+		for i, o := range options {
+			fmt.Fprintf(out, "  %d. %s\n", i+1, o)
+		}
+		fmt.Fprint(out, "Select (blank for none): ")
 	}
-	fmt.Fprint(out, "Select: ")
 
 	input, err := reader.ReadString('\n')
-	if err != nil {
-		return "", fmt.Errorf("reading board: %w", err)
+	if err != nil && err != io.EOF {
+		return "", fmt.Errorf("reading %s: %w", field, err)
 	}
 	input = strings.TrimSpace(input)
+	if input == "" || len(options) == 0 {
+		return input, nil
+	}
 
 	n, err := strconv.Atoi(input)
-	if err != nil || n < 1 || n > len(names)+1 {
-		return "", fmt.Errorf("invalid selection %q, enter a number between 1 and %d", input, len(names)+1)
+	if err != nil || n < 1 || n > len(options) {
+		return "", fmt.Errorf("invalid selection %q, enter a number between 1 and %d, or leave blank for none", input, len(options))
 	}
-	if n == 1 {
-		return "", nil
-	}
-	return names[n-2], nil
+	return options[n-1], nil
 }

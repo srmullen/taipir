@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"srmullen/taipir/pkg/boards"
 	"srmullen/taipir/pkg/config"
 
 	"github.com/spf13/cobra"
@@ -19,22 +20,15 @@ const initConfigTemplate = `# Taipir configuration
 # Directory containing task markdown files (relative to project root)
 tasks_dir = %q
 
+# Directory containing boards: each subdirectory is a board, and each
+# <lane>.md (or <lane>/lane.md) inside one is a lane (relative to project root)
+boards_dir = %q
+
 # Directory containing user markdown files (relative to project root)
 users_dir = %q
 
 # Path to the SQLite index database (relative to project root)
 db_path = %q
-
-# Ordered list of board lanes. Order defines workflow progression
-# (first = earliest stage, last = most complete).
-lanes = [
-    "backlog",
-    "todo",
-    "in-progress",
-    "review",
-    "done",
-    "cancelled",
-]
 `
 
 func newInitCmd() *cobra.Command {
@@ -51,6 +45,10 @@ func newInitCmd() *cobra.Command {
 			if tasksDir == "" {
 				tasksDir = config.DefaultTasksDir
 			}
+			boardsDir, _ := cmd.Flags().GetString("boards-dir")
+			if boardsDir == "" {
+				boardsDir = config.DefaultBoardsDir
+			}
 			usersDir, _ := cmd.Flags().GetString("users-dir")
 			if usersDir == "" {
 				usersDir = config.DefaultUsersDir
@@ -60,6 +58,10 @@ func newInitCmd() *cobra.Command {
 				dbPath = config.DefaultDBPath
 			}
 			force, _ := cmd.Flags().GetBool("force")
+			board, _ := cmd.Flags().GetString("board")
+			if !boards.ValidName(board) {
+				return fmt.Errorf("invalid --board %q: a board name is a single directory name", board)
+			}
 
 			configPath := filepath.Join(root, "taipir.toml")
 			if _, err := os.Stat(configPath); err == nil && !force {
@@ -67,24 +69,31 @@ func newInitCmd() *cobra.Command {
 				return nil
 			}
 
-			content := fmt.Sprintf(initConfigTemplate, filepath.ToSlash(tasksDir), filepath.ToSlash(usersDir), filepath.ToSlash(dbPath))
+			content := fmt.Sprintf(initConfigTemplate, filepath.ToSlash(tasksDir), filepath.ToSlash(boardsDir), filepath.ToSlash(usersDir), filepath.ToSlash(dbPath))
 			if err := os.WriteFile(configPath, []byte(content), 0644); err != nil {
 				return fmt.Errorf("writing %s: %w", configPath, err)
 			}
 
 			cfg := &config.Config{
-				TasksDir: tasksDir,
-				UsersDir: usersDir,
-				DBPath:   dbPath,
-				Lanes:    config.DefaultLanes,
+				TasksDir:  tasksDir,
+				BoardsDir: boardsDir,
+				UsersDir:  usersDir,
+				DBPath:    dbPath,
 			}
 			cfg.Resolve(root)
 
 			if err := os.MkdirAll(cfg.TasksDir, 0755); err != nil {
 				return fmt.Errorf("creating tasks directory: %w", err)
 			}
+			if err := os.MkdirAll(cfg.BoardsDir, 0755); err != nil {
+				return fmt.Errorf("creating boards directory: %w", err)
+			}
 			if err := os.MkdirAll(cfg.UsersDir, 0755); err != nil {
 				return fmt.Errorf("creating users directory: %w", err)
+			}
+
+			if err := scaffoldBoard(root, cfg, board); err != nil {
+				return err
 			}
 
 			skillPath := canonicalSkillPath(root)
@@ -122,6 +131,7 @@ func newInitCmd() *cobra.Command {
 	}
 
 	cmd.Flags().Bool("force", false, "overwrite an existing taipir.toml")
+	cmd.Flags().String("board", initBoardDefault, "name of the board to scaffold, with a starter todo lane and a seed task")
 	return cmd
 }
 

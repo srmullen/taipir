@@ -3,16 +3,14 @@
 // scattered across route components.
 import type { Task } from './api'
 
-// Sentinel for List view's "All boards" aggregate — not a real board name,
-// never sent to the API as a `board` filter (see ListView's currentFilters).
-export const ALL_BOARDS = '__all__'
-
+// '' means no board selected: '/' for the Board view (which lands on the
+// first board — see BoardRoute) and '/list' for the List view's "All tasks"
+// scope (every task, on a board or not).
 export function boardViewPath(board: string): string {
   return board ? `/b/${encodeURIComponent(board)}` : '/'
 }
 
 export function listViewPath(board: string): string {
-  if (board === ALL_BOARDS) return '/all/list'
   return board ? `/b/${encodeURIComponent(board)}/list` : '/list'
 }
 
@@ -39,6 +37,7 @@ export interface ListQuery {
   assigned?: string
   priority?: string
   tags?: string
+  unassigned?: boolean
   sort?: string
   dir?: 'asc' | 'desc'
 }
@@ -53,6 +52,7 @@ export function buildListQuery(q: ListQuery): string {
   if (q.assigned) params.set('assigned', q.assigned)
   if (q.priority) params.set('priority', q.priority)
   if (q.tags) params.set('tags', q.tags)
+  if (q.unassigned) params.set('unassigned', 'true')
   if (q.sort) params.set('sort', q.sort)
   if (q.dir) params.set('dir', q.dir)
   const s = params.toString()
@@ -67,6 +67,7 @@ export function parseListQuery(search: string): ListQuery {
   const assigned = params.get('assigned'); if (assigned) q.assigned = assigned
   const priority = params.get('priority'); if (priority) q.priority = priority
   const tags = params.get('tags'); if (tags) q.tags = tags
+  if (params.get('unassigned') === 'true') q.unassigned = true
   const sort = params.get('sort'); if (sort) q.sort = sort
   const dir = params.get('dir'); if (dir === 'asc' || dir === 'desc') q.dir = dir
   return q
