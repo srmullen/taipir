@@ -7,6 +7,11 @@ set -euo pipefail
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 cd "$REPO_ROOT"
 
+# When pushing from a linked worktree, git exports GIT_DIR to this hook. Clear
+# it and the other repo-specific variables so that tests which run git can't
+# act on this repo (a stray 'git init' would set core.bare=true on it).
+unset $(git rev-parse --local-env-vars)
+
 echo "pre-push: running 'make ci'..."
 if ! make ci; then
     echo ""
