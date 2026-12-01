@@ -81,7 +81,6 @@ on why the web UI must be built before the Go binary.
 
 ## TODO
 
-- An agent should be able to create tasks and determine what needs to be worked on next.
 - The ./taipir.toml config file should be able to list typically used statuses and tags.
 - Should probably have different skills depending on the type of work to be done, (ex backend dev, planning, qa) rather than just execute task. Execute task could do the delegation.
 - Alerting/notifications for when tasks move or end in certain states.
@@ -101,6 +100,8 @@ on why the web UI must be built before the Go binary.
 - Filter by parent tasks
 - button to copy task title
 - `taipir scaffold` command - build out project directories/files (if they dont exist) based on taipir.toml config.
+
+- The board page should have a way of searching tickets to pull them into lanes.
 
 ## Usage
 
