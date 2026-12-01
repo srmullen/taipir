@@ -26,6 +26,24 @@ func chdirTemp(t *testing.T) string {
 	return dir
 }
 
+// clearGitEnv unsets git's repo-specific environment variables (GIT_DIR etc.)
+// for the duration of the test, so git commands find their repo from the
+// working directory. Git exports these to hooks, and an inherited GIT_DIR
+// would point 'git init' at the repo being pushed instead of the temp dir.
+func clearGitEnv(t *testing.T) {
+	t.Helper()
+	out, err := exec.Command("git", "rev-parse", "--local-env-vars").Output()
+	if err != nil {
+		t.Fatalf("git rev-parse --local-env-vars: %v", err)
+	}
+	for _, name := range strings.Fields(string(out)) {
+		t.Setenv(name, "") // registers restoring the original value on cleanup
+		if err := os.Unsetenv(name); err != nil {
+			t.Fatalf("Unsetenv %s: %v", name, err)
+		}
+	}
+}
+
 func TestInitCmd_Default(t *testing.T) {
 	dir := chdirTemp(t)
 
@@ -267,6 +285,7 @@ func TestInitCmd_SkillFileNotGitignored(t *testing.T) {
 		t.Skip("git not available")
 	}
 
+	clearGitEnv(t)
 	dir := chdirTemp(t)
 
 	if out, err := exec.Command("git", "init").CombinedOutput(); err != nil {
