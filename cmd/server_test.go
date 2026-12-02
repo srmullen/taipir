@@ -1,8 +1,10 @@
 package cmd
 
 import (
+	"net"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -94,5 +96,77 @@ func TestServerCmd_PortFlagShorthand(t *testing.T) {
 	}
 	if port != 9092 {
 		t.Errorf("port = %d, want 9092", port)
+	}
+}
+
+// holdPort occupies a free TCP port for the rest of the test, so a 'taipir
+// server' told to use it fails in ListenAndServe instead of blocking.
+func holdPort(t *testing.T) int {
+	t.Helper()
+	ln, err := net.Listen("tcp", ":0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	t.Cleanup(func() { ln.Close() })
+	return ln.Addr().(*net.TCPAddr).Port
+}
+
+// A task file changed since the last 'taipir build' (by a git pull, say) is
+// served as it is on disk, not as the stale index has it.
+func TestServerCmd_RebuildsIndexOnStartup(t *testing.T) {
+	dir := t.TempDir()
+	tasksDir := filepath.Join(dir, "tasks")
+	if err := os.MkdirAll(tasksDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	dbPath := filepath.Join(dir, "index.db")
+	taskFile := filepath.Join(tasksDir, "moved.md")
+	flags := []string{"--tasks-dir", tasksDir, "--db-path", dbPath}
+
+	if err := os.WriteFile(taskFile, []byte("---\nname: moved\nlane: todo\n---\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := executeCommand(append([]string{"build"}, flags...)); err != nil {
+		t.Fatalf("build: %v", err)
+	}
+	if err := os.WriteFile(taskFile, []byte("---\nname: moved\nboard: main\nlane: todo\n---\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	port := holdPort(t)
+	_, _, err := executeCommand(append([]string{"server", "--port", strconv.Itoa(port)}, flags...))
+	if err == nil {
+		t.Fatal("expected server to fail on the held port, got nil")
+	}
+
+	out, _, err := executeCommand(append([]string{"list", "--board", "main"}, flags...))
+	if err != nil {
+		t.Fatalf("list: %v", err)
+	}
+	if !strings.Contains(out, "moved") {
+		t.Errorf("task not on board main after server startup; list output:\n%s", out)
+	}
+}
+
+// The server refuses to start on a project that 'taipir build' would refuse,
+// rather than serve an index that no longer matches the files.
+func TestServerCmd_StartupBuildValidationError(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "bad.md"), []byte("---\nlane: todo\n---\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	port := holdPort(t)
+	_, stderr, err := executeCommand([]string{
+		"server", "--port", strconv.Itoa(port), "--tasks-dir", dir, "--db-path", filepath.Join(dir, "index.db"),
+	})
+	if err == nil {
+		t.Fatal("expected error for invalid task, got nil")
+	}
+	if !strings.Contains(err.Error(), "validation failed") {
+		t.Errorf("expected 'validation failed' in error, got: %v", err)
+	}
+	if !strings.Contains(stderr, `"name" is required`) {
+		t.Errorf("expected name-required message in stderr:\n%s", stderr)
 	}
 }

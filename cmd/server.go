@@ -13,10 +13,17 @@ import (
 func newServerCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "server",
-		Short: "Start the HTTP API server",
+		Short: "Rebuild the index, then start the HTTP API server",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			cfg, reloader, err := loadConfigResolved(cmd)
 			if err != nil {
+				return err
+			}
+
+			// The index is derived and gitignored, so task files changed by a
+			// pull, a merge or another worktree leave it stale: rebuild it
+			// from the files before serving, as 'taipir build' would.
+			if err := buildIndex(cmd, cfg, false); err != nil {
 				return err
 			}
 

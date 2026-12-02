@@ -48,7 +48,7 @@ taipir migrate        # One-shot conversion of a legacy project (lanes/boards in
 taipir user ...       # create / list / show / sync users
 taipir skill install  # Copy the Execution skill (and an Agent's skills) into an agent runtime's skill directory
 taipir config         # Print the resolved configuration
-taipir server         # Start the HTTP API server (default port 8080, --port to override)
+taipir server         # Rebuild the index (as build does), then start the HTTP API server (default port 8080, --port to override)
 ```
 
 Global flags: `--root`, `--tasks-dir`, `--boards-dir`, `--users-dir`, `--db-path`
