@@ -399,6 +399,8 @@ Task names are unique across the whole project, so a link names a task the same 
 taipir server            # http://localhost:8080, --port to change
 ```
 
+The server rebuilds the index from the task and user files when it starts, the same as `taipir build`, so task files changed by a `git pull` or in another worktree are picked up by restarting it. If `taipir build` would fail on the project, the server reports the same errors and doesn't start.
+
 - `GET /api/boards` -- every board with its `name`, `prefix`, `description` and its lanes in display order, each with `name`, `order` and `completed`.
 - `GET /api/tasks` -- every task. Narrow with `?board=`, `?lane=`, `?status=`, `?assigned=`, `?tags=`, `?priority=`, `?parent=`, or `?unassigned=true` for tasks on no column.
 - `POST /api/tasks`, `PUT /api/tasks/{name}`, `PATCH /api/tasks/{name}` -- `board` and `lane` are ordinary optional fields, stored as given. `PATCH` with `"board": ""` or `"lane": ""` clears one.
