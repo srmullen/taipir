@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"srmullen/taipir/pkg/boards"
@@ -36,22 +37,27 @@ func newInitCmd() *cobra.Command {
 		Use:   "init",
 		Short: "Scaffold a new taipir project",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			root, err := os.Getwd()
+			// Unlike findProject, init takes this as the exact project root:
+			// it neither walks up nor follows a pointer.
+			_, root, err := startDir(cmd)
 			if err != nil {
-				return fmt.Errorf("getting cwd: %w", err)
+				return err
 			}
 
+			// --base-dir only moves the defaults; it is expanded here into
+			// the three existing keys and recorded nowhere else.
+			baseDir, _ := cmd.Flags().GetString("base-dir")
 			tasksDir, _ := cmd.Flags().GetString("tasks-dir")
 			if tasksDir == "" {
-				tasksDir = config.DefaultTasksDir
+				tasksDir = filepath.Join(baseDir, config.DefaultTasksDir)
 			}
 			boardsDir, _ := cmd.Flags().GetString("boards-dir")
 			if boardsDir == "" {
-				boardsDir = config.DefaultBoardsDir
+				boardsDir = filepath.Join(baseDir, config.DefaultBoardsDir)
 			}
 			usersDir, _ := cmd.Flags().GetString("users-dir")
 			if usersDir == "" {
-				usersDir = config.DefaultUsersDir
+				usersDir = filepath.Join(baseDir, config.DefaultUsersDir)
 			}
 			dbPath, _ := cmd.Flags().GetString("db-path")
 			if dbPath == "" {
@@ -69,11 +75,11 @@ func newInitCmd() *cobra.Command {
 				return nil
 			}
 
-			content := fmt.Sprintf(initConfigTemplate, filepath.ToSlash(tasksDir), filepath.ToSlash(boardsDir), filepath.ToSlash(usersDir), filepath.ToSlash(dbPath))
-			if err := os.WriteFile(configPath, []byte(content), 0644); err != nil {
-				return fmt.Errorf("writing %s: %w", configPath, err)
-			}
+			previous := existingEntityDirs(root)
 
+			if err := os.MkdirAll(root, 0755); err != nil {
+				return fmt.Errorf("creating project root: %w", err)
+			}
 			cfg := &config.Config{
 				TasksDir:  tasksDir,
 				BoardsDir: boardsDir,
@@ -82,15 +88,18 @@ func newInitCmd() *cobra.Command {
 			}
 			cfg.Resolve(root)
 
-			if err := os.MkdirAll(cfg.TasksDir, 0755); err != nil {
-				return fmt.Errorf("creating tasks directory: %w", err)
+			// The directories come before taipir.toml, so that failing to
+			// create one leaves a previous taipir.toml in effect.
+			for _, d := range entityDirs(cfg) {
+				if err := os.MkdirAll(d.path, 0755); err != nil {
+					return fmt.Errorf("creating %s: %w", d.key, err)
+				}
 			}
-			if err := os.MkdirAll(cfg.BoardsDir, 0755); err != nil {
-				return fmt.Errorf("creating boards directory: %w", err)
+			content := fmt.Sprintf(initConfigTemplate, filepath.ToSlash(tasksDir), filepath.ToSlash(boardsDir), filepath.ToSlash(usersDir), filepath.ToSlash(dbPath))
+			if err := os.WriteFile(configPath, []byte(content), 0644); err != nil {
+				return fmt.Errorf("writing %s: %w", configPath, err)
 			}
-			if err := os.MkdirAll(cfg.UsersDir, 0755); err != nil {
-				return fmt.Errorf("creating users directory: %w", err)
-			}
+			warnOrphanedDirs(cmd, previous, cfg)
 
 			if err := scaffoldBoard(root, cfg, board); err != nil {
 				return err
@@ -130,9 +139,74 @@ func newInitCmd() *cobra.Command {
 		},
 	}
 
-	cmd.Flags().Bool("force", false, "overwrite an existing taipir.toml")
+	cmd.Flags().Bool("force", false, "overwrite an existing taipir.toml; directories only the old one referred to are left in place, with a warning")
 	cmd.Flags().String("board", initBoardDefault, "name of the board to scaffold, with a starter todo lane and a seed task")
+	cmd.Flags().String("base-dir", "", "directory to nest the default tasks, boards and users directories under")
 	return cmd
+}
+
+// entityDir is a directory a taipir.toml names for one kind of entity.
+type entityDir struct {
+	key  string      // the taipir.toml key naming it
+	path string      // absolute
+	info os.FileInfo // set only by existingEntityDirs
+}
+
+// entityDirs lists the entity directories of cfg, which must be resolved.
+func entityDirs(cfg *config.Config) []entityDir {
+	return []entityDir{
+		{key: "tasks_dir", path: cfg.TasksDir},
+		{key: "boards_dir", path: cfg.BoardsDir},
+		{key: "users_dir", path: cfg.UsersDir},
+	}
+}
+
+// existingEntityDirs returns the entity directories that the taipir.toml
+// already in root refers to and that exist on disk. It returns none if there
+// is no such file, or if it does not define a project here that taipir can
+// load: a pointer, a legacy layout or a broken file.
+func existingEntityDirs(root string) []entityDir {
+	// A Dir other than root means root's taipir.toml is a pointer, or that
+	// root has none and the walk up found a parent's.
+	resolved, err := config.FindProjectRoot(root)
+	if err != nil || resolved.Dir != root {
+		return nil
+	}
+	cfg, err := config.Load(root)
+	if err != nil {
+		return nil
+	}
+	cfg.Resolve(root)
+
+	var dirs []entityDir
+	for _, d := range entityDirs(cfg) {
+		if info, err := os.Stat(d.path); err == nil && info.IsDir() {
+			d.info = info
+			dirs = append(dirs, d)
+		}
+	}
+	return dirs
+}
+
+// warnOrphanedDirs warns about each previous entity directory that cfg, the
+// project's new config, no longer refers to. cfg's directories must already
+// exist: they are compared by file identity, so that another spelling of the
+// same path (or a symlink to it) is not reported.
+func warnOrphanedDirs(cmd *cobra.Command, previous []entityDir, cfg *config.Config) {
+	var current []os.FileInfo
+	for _, d := range entityDirs(cfg) {
+		if info, err := os.Stat(d.path); err == nil {
+			current = append(current, info)
+		}
+	}
+	for _, d := range previous {
+		referenced := slices.ContainsFunc(current, func(info os.FileInfo) bool {
+			return os.SameFile(d.info, info)
+		})
+		if !referenced {
+			fmt.Fprintf(cmd.ErrOrStderr(), "warning: %s is no longer part of the project (it was %s in the previous taipir.toml); its files were left in place\n", d.path, d.key)
+		}
+	}
 }
 
 // ensureGitignoreEntry makes sure the .gitignore file in root ignores
