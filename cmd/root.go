@@ -112,21 +112,25 @@ func loadConfigResolved(cmd *cobra.Command) (*config.Config, configReloader, err
 // project config.Load would refuse. cwd is returned for resolving the other
 // path-accepting flags.
 func findProject(cmd *cobra.Command) (cwd string, resolved config.ResolvedRoot, err error) {
+	cwd, start, err := startDir(cmd)
+	if err != nil {
+		return "", config.ResolvedRoot{}, err
+	}
+	resolved, err = config.FindProjectRoot(start)
+	return cwd, resolved, err
+}
+
+// startDir returns cwd and the directory a command starts from: --root,
+// made absolute against cwd, if it is set, else cwd itself.
+func startDir(cmd *cobra.Command) (cwd, start string, err error) {
 	cwd, err = os.Getwd()
 	if err != nil {
-		return "", config.ResolvedRoot{}, fmt.Errorf("getting cwd: %w", err)
+		return "", "", fmt.Errorf("getting cwd: %w", err)
 	}
-
-	startDir := cwd
 	if root, _ := cmd.Flags().GetString("root"); root != "" {
-		if !filepath.IsAbs(root) {
-			root = filepath.Join(cwd, root)
-		}
-		startDir = root
+		return cwd, filepath.Clean(absFrom(cwd, root)), nil
 	}
-
-	resolved, err = config.FindProjectRoot(startDir)
-	return cwd, resolved, err
+	return cwd, cwd, nil
 }
 
 // configReloader captures how a project's config was resolved — its

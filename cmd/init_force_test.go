@@ -56,6 +56,7 @@ func TestInitCmd_Force_OrphanWarningCases(t *testing.T) {
 		previous string   // the taipir.toml being replaced
 		dirs     []string // directories that exist beforehand
 		args     []string
+		pointsTo string // directory to make a project, for a pointer to resolve to
 		want     string // directories warned about
 	}{
 		"omitted keys were using the defaults": {
@@ -91,6 +92,7 @@ func TestInitCmd_Force_OrphanWarningCases(t *testing.T) {
 		},
 		"pointer": {
 			previous: "project_dir = \"other\"\n",
+			pointsTo: "other",
 			dirs:     []string{"tasks", "boards", "users", "other"},
 			args:     []string{"--base-dir", "taipir"},
 		},
@@ -113,10 +115,10 @@ func TestInitCmd_Force_OrphanWarningCases(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if tc.previous == "project_dir = \"other\"\n" {
+			if tc.pointsTo != "" {
 				// The pointer resolves, so it is not skipped merely for
 				// being broken.
-				if err := os.WriteFile(filepath.Join(dir, "other", "taipir.toml"), nil, 0644); err != nil {
+				if err := os.WriteFile(filepath.Join(dir, tc.pointsTo, "taipir.toml"), nil, 0644); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -145,4 +147,20 @@ func TestInitCmd_Force_NoWarningForParentProject(t *testing.T) {
 	if stderr != "" {
 		t.Errorf("expected no warnings, got:\n%s", stderr)
 	}
+}
+
+// If the new layout cannot be created, the old taipir.toml stays in effect,
+// so the project keeps working and a retry still warns.
+func TestInitCmd_Force_FailureKeepsPreviousConfig(t *testing.T) {
+	dir := chdirTemp(t)
+	mustInit(t)
+	if err := os.WriteFile(filepath.Join(dir, "file"), nil, 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, _, err := executeCommand([]string{"init", "--force", "--base-dir", "file"}); err == nil {
+		t.Fatal("expected an error when --base-dir is a regular file")
+	}
+
+	assertConfigHas(t, dir, `tasks_dir = "tasks"`)
 }

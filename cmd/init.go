@@ -37,7 +37,9 @@ func newInitCmd() *cobra.Command {
 		Use:   "init",
 		Short: "Scaffold a new taipir project",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			root, err := initRoot(cmd)
+			// Unlike findProject, init takes this as the exact project root:
+			// it neither walks up nor follows a pointer.
+			_, root, err := startDir(cmd)
 			if err != nil {
 				return err
 			}
@@ -78,11 +80,6 @@ func newInitCmd() *cobra.Command {
 			if err := os.MkdirAll(root, 0755); err != nil {
 				return fmt.Errorf("creating project root: %w", err)
 			}
-			content := fmt.Sprintf(initConfigTemplate, filepath.ToSlash(tasksDir), filepath.ToSlash(boardsDir), filepath.ToSlash(usersDir), filepath.ToSlash(dbPath))
-			if err := os.WriteFile(configPath, []byte(content), 0644); err != nil {
-				return fmt.Errorf("writing %s: %w", configPath, err)
-			}
-
 			cfg := &config.Config{
 				TasksDir:  tasksDir,
 				BoardsDir: boardsDir,
@@ -91,16 +88,17 @@ func newInitCmd() *cobra.Command {
 			}
 			cfg.Resolve(root)
 
-			if err := os.MkdirAll(cfg.TasksDir, 0755); err != nil {
-				return fmt.Errorf("creating tasks directory: %w", err)
+			// The directories come before taipir.toml, so that failing to
+			// create one leaves a previous taipir.toml in effect.
+			for _, d := range entityDirs(cfg) {
+				if err := os.MkdirAll(d.path, 0755); err != nil {
+					return fmt.Errorf("creating %s: %w", d.key, err)
+				}
 			}
-			if err := os.MkdirAll(cfg.BoardsDir, 0755); err != nil {
-				return fmt.Errorf("creating boards directory: %w", err)
+			content := fmt.Sprintf(initConfigTemplate, filepath.ToSlash(tasksDir), filepath.ToSlash(boardsDir), filepath.ToSlash(usersDir), filepath.ToSlash(dbPath))
+			if err := os.WriteFile(configPath, []byte(content), 0644); err != nil {
+				return fmt.Errorf("writing %s: %w", configPath, err)
 			}
-			if err := os.MkdirAll(cfg.UsersDir, 0755); err != nil {
-				return fmt.Errorf("creating users directory: %w", err)
-			}
-
 			warnOrphanedDirs(cmd, previous, cfg)
 
 			if err := scaffoldBoard(root, cfg, board); err != nil {
@@ -147,26 +145,20 @@ func newInitCmd() *cobra.Command {
 	return cmd
 }
 
-// initRoot returns the absolute path of the directory init creates the
-// project in: --root if given, else cwd. Unlike findProject, it treats
-// --root as the exact project root, so it neither walks up nor follows a
-// pointer.
-func initRoot(cmd *cobra.Command) (string, error) {
-	cwd, err := os.Getwd()
-	if err != nil {
-		return "", fmt.Errorf("getting cwd: %w", err)
-	}
-	if root, _ := cmd.Flags().GetString("root"); root != "" {
-		return filepath.Clean(absFrom(cwd, root)), nil
-	}
-	return cwd, nil
-}
-
 // entityDir is a directory a taipir.toml names for one kind of entity.
 type entityDir struct {
-	key  string // the taipir.toml key naming it
-	path string // absolute
-	info os.FileInfo
+	key  string      // the taipir.toml key naming it
+	path string      // absolute
+	info os.FileInfo // set only by existingEntityDirs
+}
+
+// entityDirs lists the entity directories of cfg, which must be resolved.
+func entityDirs(cfg *config.Config) []entityDir {
+	return []entityDir{
+		{key: "tasks_dir", path: cfg.TasksDir},
+		{key: "boards_dir", path: cfg.BoardsDir},
+		{key: "users_dir", path: cfg.UsersDir},
+	}
 }
 
 // existingEntityDirs returns the entity directories that the taipir.toml
@@ -187,11 +179,7 @@ func existingEntityDirs(root string) []entityDir {
 	cfg.Resolve(root)
 
 	var dirs []entityDir
-	for _, d := range []entityDir{
-		{key: "tasks_dir", path: cfg.TasksDir},
-		{key: "boards_dir", path: cfg.BoardsDir},
-		{key: "users_dir", path: cfg.UsersDir},
-	} {
+	for _, d := range entityDirs(cfg) {
 		if info, err := os.Stat(d.path); err == nil && info.IsDir() {
 			d.info = info
 			dirs = append(dirs, d)
@@ -206,8 +194,8 @@ func existingEntityDirs(root string) []entityDir {
 // same path (or a symlink to it) is not reported.
 func warnOrphanedDirs(cmd *cobra.Command, previous []entityDir, cfg *config.Config) {
 	var current []os.FileInfo
-	for _, path := range []string{cfg.TasksDir, cfg.BoardsDir, cfg.UsersDir} {
-		if info, err := os.Stat(path); err == nil {
+	for _, d := range entityDirs(cfg) {
+		if info, err := os.Stat(d.path); err == nil {
 			current = append(current, info)
 		}
 	}
