@@ -35,7 +35,7 @@ users/<name>/user.md            # a user (human or agent)
 - A **Lane file**'s optional frontmatter sets `order` (the column's position; lanes without it come last, by name) and `completed` (`true` on a lane that means "finished"; default `false`). Its body is the **Lane workflow**: how the lane is meant to be used. An empty file is still a lane. Read a workflow with `taipir lane workflow <lane> --board <board>`.
 - A task's `board:` and `lane:` are both **optional and never validated**. A task with neither is fine — a way to keep backlog or finished work off the board — and a value that matches nothing is accepted as written. `taipir list` shows every task; `taipir list --unassigned` shows the ones on no column: no board, no lane, or a board or lane that does not exist. The web UI's list view has the same "All tasks" scope and unassigned filter.
 
-`taipir init` scaffolds all of this: the config, the three directories, one board (`--board`, default `main`) with a starter `todo` lane whose workflow explains how to add your own, and a first task asking you to do that. [`examples/`](examples) is a small project in this layout, and [docs/how-to.md](docs/how-to.md) walks through the commands.
+`taipir init` scaffolds all of this: the config, the three directories, one board (`--board`, default `main`) with a starter `todo` lane whose workflow explains how to add your own, and a first task asking you to do that. `--base-dir <path>` nests the three directories under one. [`examples/`](examples) is a small project in this layout, and [docs/how-to.md](docs/how-to.md) walks through the commands.
 
 ### Upgrading a project that declares lanes in `taipir.toml`
 

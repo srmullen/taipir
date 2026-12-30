@@ -31,6 +31,14 @@ taipir lane workflow todo --board main
 taipir init --board web --tasks-dir my-tasks --boards-dir my-boards --db-path data/index.db
 ```
 
+To keep the three entity directories together, nest them under one directory with `--base-dir`:
+
+```bash
+taipir init --base-dir taipir    # taipir/tasks, taipir/boards, taipir/users
+```
+
+This only changes the defaults written to `tasks_dir`, `boards_dir` and `users_dir`; there is no base directory setting in `taipir.toml`. An explicit `--tasks-dir`, `--boards-dir` or `--users-dir` is used exactly as given, not nested. `taipir.toml`, `.gitignore` and `.taipir/` stay at the project root.
+
 To create the project somewhere other than the current directory, pass `--root`:
 
 ```bash

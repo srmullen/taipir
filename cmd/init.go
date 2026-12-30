@@ -41,17 +41,20 @@ func newInitCmd() *cobra.Command {
 				return err
 			}
 
+			// --base-dir only moves the defaults; it is expanded here into
+			// the three existing keys and recorded nowhere else.
+			baseDir, _ := cmd.Flags().GetString("base-dir")
 			tasksDir, _ := cmd.Flags().GetString("tasks-dir")
 			if tasksDir == "" {
-				tasksDir = config.DefaultTasksDir
+				tasksDir = filepath.Join(baseDir, config.DefaultTasksDir)
 			}
 			boardsDir, _ := cmd.Flags().GetString("boards-dir")
 			if boardsDir == "" {
-				boardsDir = config.DefaultBoardsDir
+				boardsDir = filepath.Join(baseDir, config.DefaultBoardsDir)
 			}
 			usersDir, _ := cmd.Flags().GetString("users-dir")
 			if usersDir == "" {
-				usersDir = config.DefaultUsersDir
+				usersDir = filepath.Join(baseDir, config.DefaultUsersDir)
 			}
 			dbPath, _ := cmd.Flags().GetString("db-path")
 			if dbPath == "" {
@@ -135,6 +138,7 @@ func newInitCmd() *cobra.Command {
 
 	cmd.Flags().Bool("force", false, "overwrite an existing taipir.toml")
 	cmd.Flags().String("board", initBoardDefault, "name of the board to scaffold, with a starter todo lane and a seed task")
+	cmd.Flags().String("base-dir", "", "directory to nest the default tasks, boards and users directories under")
 	return cmd
 }
 
