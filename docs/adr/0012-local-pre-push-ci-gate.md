@@ -25,3 +25,12 @@ private repos. So the "required status check" and "required PR review"
 rules CONTRIBUTING.md previously documented were never actually enforceable
 on the current plan. That makes this hook not just a replacement for the
 Actions-based check, but the only real enforcement `main` has ever had.
+
+**Update (2026-12-30):** the repo is now public, so GitHub does enforce rules
+on `main`, and the previous paragraph no longer holds. The six
+required status checks from the deleted `ci.yml` turned out to be still
+configured, in both a repository ruleset and classic branch protection, and
+blocked PRs waiting for results nothing would report. We removed them from
+both places, as this decision intended. The remaining rules stay: changes to
+`main` need a PR (no approvals required), and force-pushes and deletion are
+blocked. The hook is still the only thing that runs the tests before a merge.

@@ -47,7 +47,13 @@ Actions workflow tested. See docs/adr/0012-local-pre-push-ci-gate.md.
 
 ## Branch protection
 
-There is no GitHub-side branch protection on `main` — this is a private
-repo on the free plan, and GitHub's branch-protection API requires Pro for
-private repos. The `pre-push` hook (see above) is the only enforcement:
-it gates every push, so nothing untested reaches GitHub in the first place.
+GitHub enforces a few rules on `main`, through both a repository ruleset and
+classic branch protection:
+
+- Changes go through a pull request; no approvals are required.
+- Force-pushes to `main` and deleting it are blocked.
+
+No status checks are required, because there is no cloud CI to report them:
+a required check would leave every PR waiting forever. GitHub therefore does
+not verify that a PR passes the tests. The `pre-push` hook (see above) does
+that, and only in clones where it is enabled.
