@@ -2,7 +2,7 @@
 name: init-honours-root
 description: taipir init --root creates the Project there
 board: main
-lane: review
+lane: done
 tags: ready-for-agent
 created-at: "2026-12-30"
 created-by: seanmullen

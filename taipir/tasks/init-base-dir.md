@@ -2,7 +2,7 @@
 name: init-base-dir
 description: taipir init --base-dir nests the entity directories
 board: main
-lane: review
+lane: done
 tags: ready-for-agent
 created-at: "2026-12-30"
 created-by: seanmullen

@@ -2,7 +2,7 @@
 name: init-force-warns-orphaned-dirs
 description: taipir init --force warns about directories it stops referencing
 board: main
-lane: review
+lane: done
 tags: ready-for-agent
 created-at: "2026-12-30"
 created-by: seanmullen
