@@ -36,9 +36,9 @@ func newInitCmd() *cobra.Command {
 		Use:   "init",
 		Short: "Scaffold a new taipir project",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			root, err := os.Getwd()
+			root, err := initRoot(cmd)
 			if err != nil {
-				return fmt.Errorf("getting cwd: %w", err)
+				return err
 			}
 
 			tasksDir, _ := cmd.Flags().GetString("tasks-dir")
@@ -69,6 +69,9 @@ func newInitCmd() *cobra.Command {
 				return nil
 			}
 
+			if err := os.MkdirAll(root, 0755); err != nil {
+				return fmt.Errorf("creating project root: %w", err)
+			}
 			content := fmt.Sprintf(initConfigTemplate, filepath.ToSlash(tasksDir), filepath.ToSlash(boardsDir), filepath.ToSlash(usersDir), filepath.ToSlash(dbPath))
 			if err := os.WriteFile(configPath, []byte(content), 0644); err != nil {
 				return fmt.Errorf("writing %s: %w", configPath, err)
@@ -133,6 +136,21 @@ func newInitCmd() *cobra.Command {
 	cmd.Flags().Bool("force", false, "overwrite an existing taipir.toml")
 	cmd.Flags().String("board", initBoardDefault, "name of the board to scaffold, with a starter todo lane and a seed task")
 	return cmd
+}
+
+// initRoot returns the absolute path of the directory init creates the
+// project in: --root if given, else cwd. Unlike findProject, it treats
+// --root as the exact project root, so it neither walks up nor follows a
+// pointer.
+func initRoot(cmd *cobra.Command) (string, error) {
+	cwd, err := os.Getwd()
+	if err != nil {
+		return "", fmt.Errorf("getting cwd: %w", err)
+	}
+	if root, _ := cmd.Flags().GetString("root"); root != "" {
+		return filepath.Clean(absFrom(cwd, root)), nil
+	}
+	return cwd, nil
 }
 
 // ensureGitignoreEntry makes sure the .gitignore file in root ignores

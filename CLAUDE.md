@@ -37,6 +37,7 @@ go vet ./...          # Static analysis
 ```
 taipir init           # Scaffold a new project: config, tasks/boards/users dirs, one board (--board, default "main")
                       #   with a starter todo Lane file and a seed task, the Execution skill, index, .gitignore
+                      #   --root is the exact directory to create it in (default: cwd; no walk-up)
 taipir build          # Scan tasks_dir and rebuild the SQLite index
 taipir sync <file>    # Sync a single task file to the SQLite index
 taipir list           # List every task (filters: --board, --lane, --unassigned, --status, --assigned, --tags, --priority, --parent)

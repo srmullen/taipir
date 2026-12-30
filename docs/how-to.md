@@ -31,6 +31,14 @@ taipir lane workflow todo --board main
 taipir init --board web --tasks-dir my-tasks --boards-dir my-boards --db-path data/index.db
 ```
 
+To create the project somewhere other than the current directory, pass `--root`:
+
+```bash
+taipir init --root path/to/project
+```
+
+For `init`, `--root` is the exact project root: the directory is created if it does not exist, and a `taipir.toml` in a parent directory is ignored. Relative paths in the other flags are relative to it, not to the current directory.
+
 ### Manual setup
 
 `taipir init` covers the common case, but a project is only files, so you can also set one up by hand.
@@ -363,7 +371,7 @@ File:        /path/to/project/tasks/setup-ci.md
 
 ## Override the Directories
 
-All commands accept `--tasks-dir`, `--boards-dir`, `--users-dir` and `--db-path` to override the configured locations, and `--root` to say where to start looking for `taipir.toml`:
+All commands accept `--tasks-dir`, `--boards-dir`, `--users-dir` and `--db-path` to override the configured locations, and `--root` to say where to start looking for `taipir.toml` (for `init`, it is [the directory to create the project in](#set-up-a-taipir-project)):
 
 ```bash
 taipir build --tasks-dir path/to/other/tasks

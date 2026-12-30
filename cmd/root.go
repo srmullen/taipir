@@ -24,7 +24,7 @@ func NewRootCommand() *cobra.Command {
 	rootCmd.PersistentFlags().String("boards-dir", "", "override boards directory")
 	rootCmd.PersistentFlags().String("users-dir", "", "override users directory")
 	rootCmd.PersistentFlags().String("db-path", "", "override database path")
-	rootCmd.PersistentFlags().String("root", "", "start directory for locating taipir.toml (like git -C)")
+	rootCmd.PersistentFlags().String("root", "", "start directory for locating taipir.toml (like git -C); for init, the directory to create the project in")
 
 	rootCmd.AddCommand(newInitCmd())
 	rootCmd.AddCommand(newBuildCmd())
