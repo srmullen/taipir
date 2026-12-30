@@ -31,6 +31,8 @@ taipir lane workflow todo --board main
 taipir init --board web --tasks-dir my-tasks --boards-dir my-boards --db-path data/index.db
 ```
 
+`--force` rewrites `taipir.toml` but never moves or deletes anything. If the new layout stops referring to a tasks, boards or users directory that the old one used, `init` prints a warning naming it; move its files yourself if you still want them in the project.
+
 To keep the three entity directories together, nest them under one directory with `--base-dir`:
 
 ```bash
