@@ -22,8 +22,13 @@ else
     INSTALL_DIR="$HOME/go/bin"
 fi
 
-echo "Building taipir from source..."
 cd "$REPO_ROOT"
+
+# Identify the build by commit, e.g. "0.0.2-3-g1a2b3c4-dirty": 3 commits after
+# tag 0.0.2, at commit 1a2b3c4, with uncommitted changes to tracked files.
+VERSION="$(git describe --tags --always --dirty)"
+
+echo "Building taipir $VERSION from source..."
 
 git config core.hooksPath .githooks
 
@@ -34,7 +39,7 @@ go vet ./...
 TMPBIN="$(mktemp)"
 trap 'rm -f "$TMPBIN"' EXIT
 
-go build -o "$TMPBIN" .
+go build -ldflags "-X srmullen/taipir/cmd.Version=$VERSION" -o "$TMPBIN" .
 
 echo "Installing to $INSTALL_DIR/$BIN_NAME..."
 if [ -w "$INSTALL_DIR" ]; then
@@ -44,5 +49,4 @@ else
 fi
 
 echo "Done. Verifying..."
-"$INSTALL_DIR/$BIN_NAME" help >/dev/null
-echo "$("$INSTALL_DIR/$BIN_NAME" help 2>&1 | head -1)"
+"$INSTALL_DIR/$BIN_NAME" --version
